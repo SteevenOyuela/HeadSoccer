@@ -1,0 +1,65 @@
+package domain;
+
+/**
+ * Excepción centralizada de POOBSoccer.
+ * Toda regla de negocio o restricción técnica del sistema se controla mediante esta clase.
+ */
+public class POOBSoccerException extends Exception {
+
+    // ---------- Configuración de partido ----------
+    public static final String INVALID_MODALITY_FOR_SURVIVAL =
+            "El modo Supervivencia solo está disponible en la modalidad Jugador vs Máquina (PvsM).";
+    public static final String INVALID_GOAL_LIMIT =
+            "El límite de goles para un partido por goles debe ser exactamente 3, 5 o 7.";
+    public static final String INVALID_STAT_RANGE =
+            "Las estadísticas de velocidad, salto y fuerza deben estar entre 1 y 5.";
+    public static final String CHARACTER_NOT_SELECTED =
+            "Ambos jugadores deben contar con un personaje y país válido seleccionado.";
+
+    // ---------- Reglas de juego ----------
+    public static final String ENERGY_NOT_FULL =
+            "No se puede activar el poder especial: la barra de poder debe estar al 100%.";
+    public static final String PLAYER_STUNNED =
+            "El personaje se encuentra aturdido (3s) y no puede moverse, saltar ni patear.";
+    public static final String MATCH_PAUSED =
+            "No se pueden ejecutar acciones físicas mientras el partido está en pausa.";
+    public static final String SURRENDER_NOT_ALLOWED =
+            "No es posible rendirse cuando el partido ya ha finalizado o en modo MvsM.";
+
+    // ---------- Tienda e inventario ----------
+    public static final String INSUFFICIENT_COINS =
+            "Monedas insuficientes en el perfil para adquirir el artículo seleccionado.";
+    public static final String ITEM_ALREADY_PURCHASED =
+            "El artículo seleccionado ya fue desbloqueado previamente en el inventario.";
+    public static final String ITEM_NOT_UNLOCKED =
+            "No se puede equipar un personaje o guayo que no ha sido desbloqueado.";
+
+    // ---------- Persistencia ----------
+    public static final String FILE_NOT_FOUND =
+            "El archivo especificado no existe o no pudo ser localizado en la ruta.";
+    public static final String INVALID_FILE_FORMAT =
+            "El formato o la extensión del archivo seleccionado no es válido.";
+    public static final String CORRUPTED_DATA_LINE =
+            "Error de estructura o tipos de datos al importar en la línea: ";
+    public static final String IO_ACCESS_ERROR =
+            "Error de entrada/salida o permisos insuficientes al procesar el archivo.";
+    public static final String CLASS_REFLECTION_ERROR =
+            "No se pudo instanciar dinámicamente la clase de dominio especificada.";
+
+    /**
+     * Crea la excepción con uno de los mensajes constantes de la clase.
+     * @param message mensaje descriptivo del error
+     */
+    public POOBSoccerException(String message) {
+        super(message);
+    }
+
+    /**
+     * Crea la excepción conservando la causa original (útil en persistencia y reflexión).
+     * @param message mensaje descriptivo del error
+     * @param cause excepción original que provocó el error
+     */
+    public POOBSoccerException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
