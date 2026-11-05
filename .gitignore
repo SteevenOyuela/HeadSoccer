@@ -1,0 +1,16 @@
+# Claude Code: copias de trabajo (worktrees) y ajustes personales
+**/.claude/worktrees/
+**/.claude/settings.local.json
+CLAUDE.local.md
+
+# Compilación y cobertura (bin/ sigue versionado a propósito)
+out/
+*.exec
+
+# Editor
+.vscode/
+
+# Sistema operativo
+Thumbs.db
+desktop.ini
+.DS_Store
