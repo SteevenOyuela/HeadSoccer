@@ -2,15 +2,21 @@ package presentation;
 
 import domain.HeadSoccer;
 import domain.Match;
+import domain.ScoreBoard;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import javax.swing.BorderFactory;
@@ -22,20 +28,23 @@ import javax.swing.JProgressBar;
 import javax.swing.SwingConstants;
 
 /**
- * Pantalla de partido: HUD superior transparente y lienzo 2D de la cancha.
+ * Pantalla de partido: HUD superior con tarjetas translúcidas y lienzo 2D de la cancha.
  */
 public class MatchPanel extends JPanel {
 
+    private static final int HUD_BUTTON_HEIGHT = 40;
+
     private HeadSoccerGUI gui;
 
-    private JLabel lblScoreBoard;
+    private JLabel lblScoreP1;
+    private JLabel lblScoreP2;
     private JLabel lblTimer;
     private JLabel lblPlayer1Info;
     private JLabel lblPlayer2Info;
     private JProgressBar barEnergyP1;
     private JProgressBar barEnergyP2;
-    private JLabel lblActiveSkillP1;
-    private JLabel lblActiveSkillP2;
+    private JProgressBar barPowerP1;
+    private JProgressBar barPowerP2;
     private JButton btnPause;
     private JButton btnSurrender;
 
@@ -48,41 +57,35 @@ public class MatchPanel extends JPanel {
     public void prepareElements() {
         setLayout(new BorderLayout());
 
-        lblScoreBoard = hudLabel("0 - 0", 30);
-        lblTimer = hudLabel("01:00", 20);
-        lblPlayer1Info = hudLabel("Jugador 1", 14);
-        lblPlayer2Info = hudLabel("Jugador 2", 14);
-        lblActiveSkillP1 = hudLabel("Poder: -", 12);
-        lblActiveSkillP2 = hudLabel("Poder: -", 12);
-        barEnergyP1 = energyBar(new Color(0, 160, 255));
-        barEnergyP2 = energyBar(new Color(255, 90, 60));
-        btnPause = new JButton("Pausa");
-        btnSurrender = new JButton("Rendirse");
+        lblPlayer1Info = textLabel("Jugador 1", Theme.SECTION, Theme.PLAYER_ONE);
+        lblPlayer2Info = textLabel("Jugador 2", Theme.SECTION, Theme.PLAYER_TWO);
+        barEnergyP1 = new EnergyBar(Theme.PLAYER_ONE);
+        barEnergyP2 = new EnergyBar(Theme.PLAYER_TWO);
+        barPowerP1 = new EnergyBar(Theme.POWER);
+        barPowerP2 = new EnergyBar(Theme.POWER);
 
-        JPanel left = column(lblPlayer1Info, barEnergyP1, lblActiveSkillP1);
-        JPanel right = column(lblPlayer2Info, barEnergyP2, lblActiveSkillP2);
+        lblScoreP1 = textLabel("0", Theme.SCORE, Theme.TEXT_ON_DARK);
+        lblScoreP2 = textLabel("0", Theme.SCORE, Theme.TEXT_ON_DARK);
+        lblTimer = textLabel("01:00", Theme.SECTION, Theme.TEXT_ON_DARK);
 
-        JPanel center = new JPanel(new GridLayout(3, 1));
-        center.setOpaque(false);
-        JPanel buttons = new JPanel(new GridLayout(1, 2, 6, 0));
-        buttons.setOpaque(false);
-        buttons.add(btnPause);
-        buttons.add(btnSurrender);
-        center.add(lblScoreBoard);
-        center.add(lblTimer);
-        center.add(buttons);
+        btnPause = new ArcadeButton("Pausa");
+        btnSurrender = new ArcadeButton("Rendirse");
+        for (JButton button : new JButton[] { btnPause, btnSurrender }) {
+            button.setFont(Theme.HUD_BUTTON);
+            button.setPreferredSize(new Dimension(0, HUD_BUTTON_HEIGHT));
+        }
 
-        JPanel hud = new JPanel(new GridLayout(1, 3, 40, 0));
-        hud.setOpaque(false);
-        hud.setBorder(BorderFactory.createEmptyBorder(8, 40, 0, 40));
-        hud.add(left);
-        hud.add(center);
-        hud.add(right);
-        add(hud, BorderLayout.NORTH);
+        JPanel pnlHud = new JPanel(new GridLayout(1, 3, Theme.SPACE_16, 0));
+        pnlHud.setOpaque(false);
+        pnlHud.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_8, Theme.SPACE_16, 0, Theme.SPACE_16));
+        pnlHud.add(playerCard(lblPlayer1Info, barEnergyP1, barPowerP1, true));
+        pnlHud.add(scoreCard());
+        pnlHud.add(playerCard(lblPlayer2Info, barEnergyP2, barPowerP2, false));
+        add(pnlHud, BorderLayout.NORTH);
 
-        JPanel canvas = new JPanel();
-        canvas.setOpaque(false);
-        add(canvas, BorderLayout.CENTER);
+        JPanel pnlCanvas = new JPanel();
+        pnlCanvas.setOpaque(false);
+        add(pnlCanvas, BorderLayout.CENTER);
     }
 
     private void prepareActions() {
@@ -169,39 +172,91 @@ public class MatchPanel extends JPanel {
     /** Sincroniza los textos y barras del HUD con el estado del dominio. */
     public void updateHUD() {
         HeadSoccer domain = gui.getDomain();
-        lblScoreBoard.setText(domain.getScoreText());
-        lblTimer.setText(domain.getFormattedTime());
         Match match = domain.getCurrentMatch();
+        ScoreBoard scoreBoard = match != null ? match.getScoreBoard() : null;
+        lblScoreP1.setText(String.valueOf(scoreBoard != null ? scoreBoard.getScorePlayer1() : 0));
+        lblScoreP2.setText(String.valueOf(scoreBoard != null ? scoreBoard.getScorePlayer2() : 0));
+        lblTimer.setText(domain.getFormattedTime());
         String modality = match != null ? match.getModality() : "PvsP";
         lblPlayer1Info.setText(modality.startsWith("M") ? "Máquina 1" : "Jugador 1");
         lblPlayer2Info.setText(modality.endsWith("M") ? "Máquina 2" : "Jugador 2");
         barEnergyP1.setValue(0);
         barEnergyP2.setValue(0);
-        lblActiveSkillP1.setText("Poder: -");
-        lblActiveSkillP2.setText("Poder: -");
+        barPowerP1.setValue(0);
+        barPowerP2.setValue(0);
     }
 
-    private static JLabel hudLabel(String text, int size) {
+    /** Marcador central: goles a cada lado del tiempo y, debajo, los botones del partido. */
+    private JPanel scoreCard() {
+        JPanel pnlButtons = new JPanel(new GridLayout(1, 2, Theme.SPACE_16, 0));
+        pnlButtons.setOpaque(false);
+        pnlButtons.add(btnPause);
+        pnlButtons.add(btnSurrender);
+
+        RoundedPanel card = hudCard();
+        card.add(lblScoreP1, cell(0, 0, 1, 0, GridBagConstraints.NONE));
+        card.add(pill(lblTimer, Theme.SPACE_16), cell(1, 0, 1, 0, GridBagConstraints.NONE));
+        card.add(lblScoreP2, cell(2, 0, 1, 0, GridBagConstraints.NONE));
+        card.add(pnlButtons, cell(0, 1, 3, Theme.SPACE_8, GridBagConstraints.HORIZONTAL));
+        return card;
+    }
+
+    /**
+     * Tarjeta de jugador: nombre y, debajo, las barras de energía y de poder con su título.
+     * La del jugador 2 se alinea a la derecha para que quede hacia el borde de la pantalla.
+     */
+    private static JPanel playerCard(JLabel name, JProgressBar energy, JProgressBar power, boolean leftSide) {
+        int alignment = leftSide ? SwingConstants.LEFT : SwingConstants.RIGHT;
+        name.setHorizontalAlignment(alignment);
+        JLabel lblEnergy = textLabel("Vida", Theme.LABEL, Theme.TEXT_MUTED);
+        lblEnergy.setHorizontalAlignment(alignment);
+        JLabel lblPower = textLabel("Poder", Theme.LABEL, Theme.TEXT_MUTED);
+        lblPower.setHorizontalAlignment(alignment);
+
+        RoundedPanel card = hudCard();
+        card.add(name, row(0, 0));
+        card.add(lblEnergy, row(1, Theme.SPACE_8));
+        card.add(energy, row(2, 4));
+        card.add(lblPower, row(3, Theme.SPACE_8));
+        card.add(power, row(4, 4));
+        return card;
+    }
+
+    private static RoundedPanel hudCard() {
+        RoundedPanel card = new RoundedPanel(new GridBagLayout(), Theme.HUD_CARD, Theme.HUD_CARD_BORDER, Theme.RADIUS);
+        card.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_8, Theme.SPACE_16, Theme.SPACE_8, Theme.SPACE_16));
+        return card;
+    }
+
+    /** Envuelve una etiqueta en una píldora translúcida con el acento del tema. */
+    private static RoundedPanel pill(JLabel label, int horizontalPadding) {
+        RoundedPanel pill = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0), Theme.HUD_PILL, null, Theme.RADIUS);
+        pill.setBorder(BorderFactory.createEmptyBorder(2, horizontalPadding, 2, horizontalPadding));
+        pill.add(label);
+        return pill;
+    }
+
+    /** Fila de una sola columna que ocupa todo el ancho de la tarjeta. */
+    private static GridBagConstraints row(int index, int topGap) {
+        return cell(0, index, 1, topGap, GridBagConstraints.HORIZONTAL);
+    }
+
+    /** Celda de la rejilla de una tarjeta; el contenido queda centrado verticalmente. */
+    private static GridBagConstraints cell(int column, int rowIndex, int columnSpan, int topGap, int fill) {
+        GridBagConstraints constraints = new GridBagConstraints();
+        constraints.gridx = column;
+        constraints.gridy = rowIndex;
+        constraints.gridwidth = columnSpan;
+        constraints.weightx = 1;
+        constraints.fill = fill;
+        constraints.insets = new Insets(topGap, 0, 0, 0);
+        return constraints;
+    }
+
+    private static JLabel textLabel(String text, Font font, Color color) {
         JLabel label = new JLabel(text, SwingConstants.CENTER);
-        label.setFont(new Font("SansSerif", Font.BOLD, size));
-        label.setForeground(Color.WHITE);
+        label.setFont(font);
+        label.setForeground(color);
         return label;
-    }
-
-    private static JProgressBar energyBar(Color color) {
-        JProgressBar bar = new JProgressBar(0, 100);
-        bar.setValue(0);
-        bar.setStringPainted(true);
-        bar.setForeground(color);
-        return bar;
-    }
-
-    private static JPanel column(JLabel info, JProgressBar bar, JLabel skill) {
-        JPanel panel = new JPanel(new GridLayout(3, 1, 0, 4));
-        panel.setOpaque(false);
-        panel.add(info);
-        panel.add(bar);
-        panel.add(skill);
-        return panel;
     }
 }

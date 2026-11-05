@@ -1,7 +1,6 @@
 package presentation;
 
 import domain.HeadSoccer;
-
 import java.awt.CardLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -15,12 +14,14 @@ import javax.swing.SwingUtilities;
  */
 public class HeadSoccerGUI extends JFrame {
 
+    public static final String START = "START";
     public static final String MENU = "MENU";
     public static final String MATCH = "MATCH";
 
     private HeadSoccer domain;
     private CardLayout cardLayout;
     private JPanel pnlMainContainer;
+    private StartPanel pnlStart;
     private MenuPanel pnlMenu;
     private MatchPanel pnlMatch;
 
@@ -40,13 +41,15 @@ public class HeadSoccerGUI extends JFrame {
 
         cardLayout = new CardLayout();
         pnlMainContainer = new JPanel(cardLayout);
+        pnlStart = new StartPanel(this);
         pnlMenu = new MenuPanel(this);
         pnlMatch = new MatchPanel(this);
+        pnlMainContainer.add(pnlStart, START);
         pnlMainContainer.add(pnlMenu, MENU);
         pnlMainContainer.add(pnlMatch, MATCH);
         setContentPane(pnlMainContainer);
 
-        showScreen(MENU);
+        showScreen(START);
     }
 
     public void prepareActions() {
