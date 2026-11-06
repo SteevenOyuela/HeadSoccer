@@ -16,6 +16,7 @@ public class HeadSoccerGUI extends JFrame {
 
     public static final String START = "START";
     public static final String MENU = "MENU";
+    public static final String PLAYER_SELECT = "PLAYER_SELECT";
     public static final String MATCH = "MATCH";
 
     private HeadSoccer domain;
@@ -23,6 +24,7 @@ public class HeadSoccerGUI extends JFrame {
     private JPanel pnlMainContainer;
     private StartPanel pnlStart;
     private MenuPanel pnlMenu;
+    private PlayerSelectPanel pnlPlayerSelect;
     private MatchPanel pnlMatch;
 
     public HeadSoccerGUI() {
@@ -43,9 +45,11 @@ public class HeadSoccerGUI extends JFrame {
         pnlMainContainer = new JPanel(cardLayout);
         pnlStart = new StartPanel(this);
         pnlMenu = new MenuPanel(this);
+        pnlPlayerSelect = new PlayerSelectPanel(this);
         pnlMatch = new MatchPanel(this);
         pnlMainContainer.add(pnlStart, START);
         pnlMainContainer.add(pnlMenu, MENU);
+        pnlMainContainer.add(pnlPlayerSelect, PLAYER_SELECT);
         pnlMainContainer.add(pnlMatch, MATCH);
         setContentPane(pnlMainContainer);
 
@@ -56,19 +60,46 @@ public class HeadSoccerGUI extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                int option = JOptionPane.showConfirmDialog(HeadSoccerGUI.this,
-                        "¿Desea salir de POOBSoccer?", "Salir",
-                        JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-                if (option == JOptionPane.YES_OPTION) {
-                    dispose();
-                    System.exit(0);
-                }
+                requestExit();
             }
         });
     }
 
+    /** Pide confirmación y, si el usuario acepta, cierra la ventana y termina la aplicación. */
+    public void requestExit() {
+        int option = JOptionPane.showConfirmDialog(this,
+                "¿Desea salir de POOBSoccer?", "Salir",
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (option == JOptionPane.YES_OPTION) {
+            dispose();
+            System.exit(0);
+        }
+    }
+
     public void showScreen(String screenName) {
         cardLayout.show(pnlMainContainer, screenName);
+    }
+
+    /**
+     * Muestra la selección de jugadores de la "Partida Casual" con la modalidad y el tipo de
+     * partido elegidos en el menú.
+     */
+    public void showPlayerSelect(String modality, String matchType) {
+        showScreen(PLAYER_SELECT);
+        pnlPlayerSelect.prepareSelection(modality, matchType);
+    }
+
+    /** Detiene el bucle de juego si está activo (por ejemplo, al volver al menú). */
+    public void stopMatchLoop() {
+        pnlMatch.stopMatchLoop();
+    }
+
+    /** Muestra la pantalla de partido con el siguiente estadio de la rotación. */
+    public void showMatch() {
+        pnlMatch.nextStadium();
+        refresh();
+        showScreen(MATCH);
+        pnlMatch.startMatchLoop();
     }
 
     /** Actualiza las vistas con el estado actual del dominio. */
