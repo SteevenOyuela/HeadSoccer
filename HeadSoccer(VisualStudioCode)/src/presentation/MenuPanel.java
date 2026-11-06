@@ -1,13 +1,7 @@
 package presentation;
 
-import domain.HeadSoccer;
-import domain.POOBSoccerException;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FontMetrics;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
@@ -18,6 +12,7 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 
 /**
     * Menú principal: perfil, selección de modalidad/tipo de partido y accesos.
@@ -30,7 +25,7 @@ public class MenuPanel extends BackgroundPanel {
     public static final String MODALITY_PVP = "PvsP";
     public static final String MODALITY_PVM = "PvsM";
     public static final String MODALITY_MVM = "MvsM";
-    public static final String MODALITY_IN_PROGRESS = "Esta modalidad se encuentra en proceso de creación";
+    public static final String MODALITY_IN_PROGRESS = "Para acceder a esta modalidad tienes que adquirir una menbresía";
 
     /*
         * Recuadro azul medido sobre Imagen_Capa_2, como fracción del ancho/alto de la imagen
@@ -42,6 +37,7 @@ public class MenuPanel extends BackgroundPanel {
     private static final double BOX_BOTTOM = 0.875;
 
     private static final int BUTTON_HEIGHT = 50; // Aumentado para los ArcadeButtons
+    private static final int EXIT_BUTTON_WIDTH = 136;
     private static final int COMBO_HEIGHT = 32;
 
     private final HeadSoccerGUI gui;
@@ -54,6 +50,7 @@ public class MenuPanel extends BackgroundPanel {
     private JButton btnTournament;
     private JButton btnShop;
     private JButton btnInventory;
+    private JButton btnExit;
 
     public MenuPanel(HeadSoccerGUI gui) {
         super(BACKGROUND_IMAGE);
@@ -121,6 +118,10 @@ public class MenuPanel extends BackgroundPanel {
         pnlContent.add(pnlActions, BorderLayout.SOUTH);
 
         add(pnlContent);
+
+        // Fuera del recuadro azul, anclado a la esquina inferior derecha (ver doLayout).
+        btnExit = new ArcadeButton("Salir");
+        add(btnExit);
     }
 
     public void prepareActions() {
@@ -129,7 +130,8 @@ public class MenuPanel extends BackgroundPanel {
                 ensureAvailableModality();
             }
         });
-        btnCasual.addActionListener(e -> startCasualMatch());
+        btnCasual.addActionListener(e -> openPlayerSelect());
+        btnExit.addActionListener(e -> gui.requestExit());
     }
 
     /** Ubica el contenido sobre el recuadro azul del fondo, sea cual sea el tamaño del panel. */
@@ -140,6 +142,10 @@ public class MenuPanel extends BackgroundPanel {
         int width = (int) Math.round(getWidth() * BOX_RIGHT) - x;
         int height = (int) Math.round(getHeight() * BOX_BOTTOM) - y;
         pnlContent.setBounds(x, y, width, height);
+        // Margen de 8 px: con 16 el botón se monta sobre el marco verde del menú.
+        btnExit.setBounds(getWidth() - Theme.SPACE_8 - EXIT_BUTTON_WIDTH,
+                getHeight() - Theme.SPACE_8 - BUTTON_HEIGHT,
+                EXIT_BUTTON_WIDTH, BUTTON_HEIGHT);
     }
 
     /**
@@ -157,18 +163,15 @@ public class MenuPanel extends BackgroundPanel {
         return false;
     }
 
-    private void startCasualMatch() {
+    /**
+     * "Partida Casual": pasa a la selección de jugadores con la modalidad y el tipo de partido
+     * elegidos aquí. El partido se crea allí, en {@link PlayerSelectPanel#startCasualMatch()}.
+     */
+    private void openPlayerSelect() {
         if (!ensureAvailableModality()) {
             return;
         }
-        try {
-            gui.getDomain().createNewMatch((String) cmbModality.getSelectedItem(),
-                    (String) cmbMatchType.getSelectedItem(), HeadSoccer.DEFAULT_STADIUM);
-            gui.refresh();
-            gui.showScreen(HeadSoccerGUI.MATCH);
-        } catch (POOBSoccerException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "POOBSoccer", JOptionPane.ERROR_MESSAGE);
-        }
+        gui.showPlayerSelect((String) cmbModality.getSelectedItem(), (String) cmbMatchType.getSelectedItem());
     }
 
     public void updateProfileHeader(String username, int coins, int wins) {
@@ -177,24 +180,7 @@ public class MenuPanel extends BackgroundPanel {
 
     /** Título de sección con la misma escala que el perfil y una sombra suave para leerse sobre el fondo. */
     private static JLabel sectionLabel(String text) {
-        JLabel label = new JLabel(text) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setFont(getFont());
-                FontMetrics metrics = g2.getFontMetrics();
-                int baseline = (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent();
-                g2.setColor(Theme.TEXT_SHADOW);
-                g2.drawString(getText(), 1, baseline + 1);
-                g2.setColor(getForeground());
-                g2.drawString(getText(), 0, baseline);
-                g2.dispose();
-            }
-        };
-        label.setFont(Theme.SECTION);
-        label.setForeground(Theme.TEXT_ON_DARK);
-        return label;
+        return new ShadowLabel(text, Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.LEFT);
     }
 
     private static void styleCombo(JComboBox<String> combo) {

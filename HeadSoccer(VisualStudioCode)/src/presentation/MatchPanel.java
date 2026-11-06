@@ -2,15 +2,14 @@ package presentation;
 
 import domain.HeadSoccer;
 import domain.Match;
+import domain.POOBSoccerException;
 import domain.ScoreBoard;
-
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
@@ -19,7 +18,18 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import javax.swing.BorderFactory;
+import javax.swing.Timer;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -34,7 +44,49 @@ public class MatchPanel extends JPanel {
 
     private static final int HUD_BUTTON_HEIGHT = 40;
 
+    /** 16 ms por cuadro ≈ 60 FPS. */
+    private static final int FRAME_DELAY_MS = 16;
+    /** Paso nominal (0.016 s) y tope del paso real, para que un cuadro tardío no teletransporte. */
+    private static final float FRAME_DT = FRAME_DELAY_MS / 1000f;
+    private static final float MAX_FRAME_DT = 1f / 30f;
+
+    private static final String CONTROLS_TEXT =
+            "Jugador 1:  A / D mover  ·  W saltar          Jugador 2:  ← / → mover  ·  ↑ saltar";
+
+    /** Filas inferiores de cada imagen que se descartan porque traen un borde claro. */
+    private static final int STADIUM_BOTTOM_TRIM = 4;
+
+    /**
+     * Fondos de estadio que se alternan en cada partida nueva, en este orden.
+     * {@code groundLine} es la fila de la línea del suelo como fracción del alto de la imagen,
+     * medida sobre cada archivo: ahí se apoya el suelo de la cancha del dominio.
+     */
+    private enum StadiumBackground {
+        STADIUM_1("Imagen_Capa_3(Estadio1)", 0.949),
+        STADIUM_2("Imagen_Capa_3(Estadio2)", 0.949),
+        STADIUM_3("Imagen_Capa_3(Estadio3)", 0.935),
+        STADIUM_4("Imagen_Capa_3(Estadio4)", 0.972),
+        STADIUM_5("Imagen_Capa_3(Estadio5)", 0.900),
+        STADIUM_6("Imagen_Capa_3(Estadio6)", 0.949),
+        STADIUM_7("Imagen_Capa_3(Estadio7)", 0.949),
+        STADIUM_8("Imagen_Capa_3(Estadio8)", 0.949);
+
+        private final String imageName;
+        private final double groundLine;
+
+        StadiumBackground(String imageName, double groundLine) {
+            this.imageName = imageName;
+            this.groundLine = groundLine;
+        }
+    }
+
+    private static final StadiumBackground[] STADIUMS = StadiumBackground.values();
+
     private HeadSoccerGUI gui;
+    /** Imágenes precargadas, en el mismo orden que {@link #STADIUMS}. */
+    private final BufferedImage[] imgStadiums = new BufferedImage[STADIUMS.length];
+    /** Arranca en el último para que la primera partida use el primer estadio. */
+    private int currentStadium = STADIUMS.length - 1;
 
     private JLabel lblScoreP1;
     private JLabel lblScoreP2;
@@ -47,15 +99,37 @@ public class MatchPanel extends JPanel {
     private JProgressBar barPowerP2;
     private JButton btnPause;
     private JButton btnSurrender;
+    private JLabel lblControlsFooter;
+
+    private Timer renderTimer;
+    /** Teclas presionadas en este momento; permite que ambos jugadores actúen a la vez. */
+    private final Set<Integer> activeKeys = Collections.synchronizedSet(new HashSet<>());
+    private CharacterSprite spriteP1;
+    private CharacterSprite spriteP2;
+    /** Instante (System.nanoTime) del cuadro anterior; 0 antes del primer cuadro. */
+    private long lastTickNanos;
 
     public MatchPanel(HeadSoccerGUI gui) {
         this.gui = gui;
+        for (int i = 0; i < STADIUMS.length; i++) {
+            imgStadiums[i] = ImageLoader.load(STADIUMS[i].imageName);
+        }
         prepareElements();
         prepareActions();
     }
 
+    /** Pasa al siguiente estadio de la rotación; se llama al empezar cada partida. */
+    public void nextStadium() {
+        currentStadium = (currentStadium + 1) % STADIUMS.length;
+        repaint();
+    }
+
     public void prepareElements() {
         setLayout(new BorderLayout());
+        setFocusable(true);
+
+        spriteP1 = new CharacterSprite(1);
+        spriteP2 = new CharacterSprite(2);
 
         lblPlayer1Info = textLabel("Jugador 1", Theme.SECTION, Theme.PLAYER_ONE);
         lblPlayer2Info = textLabel("Jugador 2", Theme.SECTION, Theme.PLAYER_TWO);
@@ -73,6 +147,8 @@ public class MatchPanel extends JPanel {
         for (JButton button : new JButton[] { btnPause, btnSurrender }) {
             button.setFont(Theme.HUD_BUTTON);
             button.setPreferredSize(new Dimension(0, HUD_BUTTON_HEIGHT));
+            // Sin foco propio: así el teclado sigue llegando al panel después de un clic.
+            button.setFocusable(false);
         }
 
         JPanel pnlHud = new JPanel(new GridLayout(1, 3, Theme.SPACE_16, 0));
@@ -86,17 +162,120 @@ public class MatchPanel extends JPanel {
         JPanel pnlCanvas = new JPanel();
         pnlCanvas.setOpaque(false);
         add(pnlCanvas, BorderLayout.CENTER);
+
+        lblControlsFooter = textLabel(CONTROLS_TEXT, Theme.LABEL, Theme.TEXT_ON_DARK);
+        RoundedPanel pnlControls = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0),
+                Theme.HUD_CARD, Theme.HUD_CARD_BORDER, Theme.RADIUS);
+        pnlControls.setBorder(BorderFactory.createEmptyBorder(4, Theme.SPACE_16, 4, Theme.SPACE_16));
+        pnlControls.add(lblControlsFooter);
+        JPanel pnlFooter = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        pnlFooter.setOpaque(false);
+        pnlFooter.setBorder(BorderFactory.createEmptyBorder(0, 0, Theme.SPACE_8, 0));
+        pnlFooter.add(pnlControls);
+        add(pnlFooter, BorderLayout.SOUTH);
     }
 
     private void prepareActions() {
+        addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                activeKeys.add(e.getKeyCode());
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                activeKeys.remove(e.getKeyCode());
+            }
+        });
+        // Si se pierde el foco (un diálogo, otra ventana) no se reciben los keyReleased:
+        // se vacía el conjunto para que ningún jugador quede "pegado" moviéndose.
+        addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                activeKeys.clear();
+            }
+        });
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
+            }
+        });
+
+        renderTimer = new Timer(FRAME_DELAY_MS, e -> gameTick());
+
         // Temporal hasta implementar la rendición: vuelve al menú.
         btnSurrender.addActionListener(e -> {
             int option = JOptionPane.showConfirmDialog(this, "¿Volver al menú principal?",
                     "Rendirse", JOptionPane.YES_NO_OPTION);
             if (option == JOptionPane.YES_OPTION) {
+                stopMatchLoop();
                 gui.showScreen(HeadSoccerGUI.MENU);
+            } else {
+                requestFocusInWindow();
             }
         });
+    }
+
+    /** Arranca el bucle de juego a 60 FPS y toma el foco del teclado. */
+    public void startMatchLoop() {
+        activeKeys.clear();
+        spriteP1.resetFacing();
+        spriteP2.resetFacing();
+        lastTickNanos = 0;
+        renderTimer.start();
+        requestFocusInWindow();
+    }
+
+    public void stopMatchLoop() {
+        renderTimer.stop();
+        activeKeys.clear();
+    }
+
+    /** Un cuadro: entrada → física del dominio → HUD → repintado. */
+    private void gameTick() {
+        HeadSoccer domain = gui.getDomain();
+        processSimultaneousInput(domain);
+        domain.updateMatchLogic(elapsedSeconds());
+        updateHUD();
+        repaint();
+    }
+
+    /**
+     * Segundos reales desde el cuadro anterior. El Timer de Swing no garantiza 16 ms exactos
+     * (en Windows suele dispararse cada 16–31 ms); usar el tiempo real mantiene la velocidad del
+     * juego constante. El primer cuadro usa el paso nominal.
+     */
+    private float elapsedSeconds() {
+        long now = System.nanoTime();
+        float dt = lastTickNanos == 0 ? FRAME_DT : (now - lastTickNanos) / 1_000_000_000f;
+        lastTickNanos = now;
+        return Math.min(dt, MAX_FRAME_DT);
+    }
+
+    /**
+     * Lee las teclas presionadas de los dos jugadores en el mismo cuadro:
+     * A / D / W para el jugador 1 y ← / → / ↑ para el jugador 2.
+     */
+    private void processSimultaneousInput(HeadSoccer domain) {
+        applyPlayerInput(domain, 1, spriteP1, KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_W);
+        applyPlayerInput(domain, 2, spriteP2, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP);
+    }
+
+    private void applyPlayerInput(HeadSoccer domain, int playerId, CharacterSprite sprite,
+            int leftKey, int rightKey, int jumpKey) {
+        int direction = (activeKeys.contains(rightKey) ? 1 : 0) - (activeKeys.contains(leftKey) ? 1 : 0);
+        try {
+            if (direction != 0) {
+                domain.movePlayer(playerId, direction);
+                sprite.setFacingRight(direction > 0);
+            }
+            if (activeKeys.contains(jumpKey)) {
+                domain.jumpPlayer(playerId);
+            }
+        } catch (POOBSoccerException e) {
+            // Aturdido o partido en pausa: el dominio rechaza la acción y el jugador no se mueve.
+        }
     }
 
     @Override
@@ -109,46 +288,53 @@ public class MatchPanel extends JPanel {
         Rectangle field = domain.getStadiumBounds();
         int groundY = field.y + field.height;
 
-        // Cielo
-        g2.setPaint(new GradientPaint(0, 0, new Color(90, 160, 230), 0, groundY, new Color(190, 225, 255)));
-        g2.fillRect(0, 0, getWidth(), getHeight());
+        drawStadiumImage(g2, groundY);
 
-        // Gradas
-        int standsTop = field.y + 40;
-        int standsHeight = 140;
-        g2.setColor(new Color(70, 70, 90));
-        g2.fillRect(0, standsTop, getWidth(), standsHeight);
-        for (int row = 0; row < 4; row++) {
-            int y = standsTop + 15 + row * 32;
-            for (int x = 10 + (row % 2) * 12; x < getWidth(); x += 24) {
-                g2.setColor(new Color[] { new Color(220, 60, 60), new Color(240, 200, 60),
-                        new Color(60, 120, 220), new Color(230, 230, 230) }[(x / 24 + row) % 4]);
-                g2.fillOval(x, y, 12, 12);
-            }
-        }
-
-        // Césped según los límites de la cancha
-        int grassTop = standsTop + standsHeight;
-        g2.setColor(new Color(60, 150, 60));
-        g2.fillRect(field.x, grassTop, field.width, groundY - grassTop);
-        g2.setColor(new Color(70, 165, 70));
-        for (int x = field.x; x < field.x + field.width; x += 118) {
-            g2.fillRect(x, grassTop, 59, groundY - grassTop);
-        }
-        g2.setColor(new Color(110, 80, 50));
-        g2.fillRect(0, groundY, getWidth(), getHeight() - groundY);
-
-        // Línea central y límites
-        g2.setColor(Color.WHITE);
-        g2.setStroke(new BasicStroke(3));
-        g2.drawLine(field.x + field.width / 2, grassTop, field.x + field.width / 2, groundY);
-        g2.drawLine(field.x, groundY, field.x + field.width, groundY);
-
-        // Porterías
+        // Porterías: siempre desde los límites del dominio, que son los que evalúan el gol.
         drawGoal(g2, domain.getLeftGoalBounds(), true);
         drawGoal(g2, domain.getRightGoalBounds(), false);
 
+        drawPlayer(g2, domain, 1, spriteP1);
+        drawPlayer(g2, domain, 2, spriteP2);
+
         g2.dispose();
+    }
+
+    /** Dibuja al jugador en la caja de colisión que le asigna el dominio. */
+    private static void drawPlayer(Graphics2D g2, HeadSoccer domain, int playerId, CharacterSprite sprite) {
+        if (domain.getCurrentMatch() == null) {
+            return;
+        }
+        Rectangle bounds = domain.getPlayerBounds(playerId);
+        sprite.draw(g2, bounds.x, bounds.y, domain.getPlayerCountry(playerId),
+                domain.getPlayerScale(playerId), domain.isPlayerStunned(playerId), false);
+    }
+
+    /**
+     * Pinta el estadio actual escalado sin deformarlo, de modo que su línea del suelo caiga
+     * exactamente en el suelo de la cancha ({@code groundY}). Si la imagen no llega al borde
+     * inferior, estira la franja de suelo para cubrir el hueco.
+     */
+    private void drawStadiumImage(Graphics2D g2, int groundY) {
+        BufferedImage imgStadium = imgStadiums[currentStadium];
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        int sourceWidth = imgStadium.getWidth();
+        int sourceHeight = imgStadium.getHeight() - STADIUM_BOTTOM_TRIM;
+        double groundRow = imgStadium.getHeight() * STADIUMS[currentStadium].groundLine;
+
+        double scale = Math.max(groundY / groundRow, getWidth() / (double) sourceWidth);
+        int width = (int) Math.round(sourceWidth * scale);
+        int height = (int) Math.round(sourceHeight * scale);
+        int x = (getWidth() - width) / 2;
+        int y = groundY - (int) Math.round(groundRow * scale);
+        g2.drawImage(imgStadium, x, y, x + width, y + height, 0, 0, sourceWidth, sourceHeight, null);
+
+        int imageBottom = y + height;
+        if (imageBottom < getHeight()) {
+            int grassTop = (int) Math.round(groundRow) + STADIUM_BOTTOM_TRIM;
+            g2.drawImage(imgStadium, x, imageBottom, x + width, getHeight(),
+                    0, grassTop, sourceWidth, sourceHeight, null);
+        }
     }
 
     private void drawGoal(Graphics2D g2, Rectangle goal, boolean left) {
@@ -178,12 +364,14 @@ public class MatchPanel extends JPanel {
         lblScoreP2.setText(String.valueOf(scoreBoard != null ? scoreBoard.getScorePlayer2() : 0));
         lblTimer.setText(domain.getFormattedTime());
         String modality = match != null ? match.getModality() : "PvsP";
-        lblPlayer1Info.setText(modality.startsWith("M") ? "Máquina 1" : "Jugador 1");
-        lblPlayer2Info.setText(modality.endsWith("M") ? "Máquina 2" : "Jugador 2");
+        lblPlayer1Info.setText(modality.startsWith("M") ? "Máquina 1"
+                : nameOrDefault(domain.getPlayerName(1), HeadSoccer.DEFAULT_PLAYER1_NAME));
+        lblPlayer2Info.setText(modality.endsWith("M") ? "Máquina 2"
+                : nameOrDefault(domain.getPlayerName(2), HeadSoccer.DEFAULT_PLAYER2_NAME));
         barEnergyP1.setValue(0);
         barEnergyP2.setValue(0);
-        barPowerP1.setValue(0);
-        barPowerP2.setValue(0);
+        barPowerP1.setValue(Math.round(domain.getPlayerEnergy(1)));
+        barPowerP2.setValue(Math.round(domain.getPlayerEnergy(2)));
     }
 
     /** Marcador central: goles a cada lado del tiempo y, debajo, los botones del partido. */
@@ -251,6 +439,10 @@ public class MatchPanel extends JPanel {
         constraints.fill = fill;
         constraints.insets = new Insets(topGap, 0, 0, 0);
         return constraints;
+    }
+
+    private static String nameOrDefault(String name, String defaultName) {
+        return name == null || name.isEmpty() ? defaultName : name;
     }
 
     private static JLabel textLabel(String text, Font font, Color color) {

@@ -27,6 +27,7 @@ public final class Theme {
     public static final Color CARD_BORDER = new Color(186, 230, 253, 200);
     public static final Color COINS = new Color(0xB45309);
     public static final Color WINS = new Color(0x15803D);
+
     /** Sombra suave bajo los títulos de sección para que se lean sobre el fondo. */
     public static final Color TEXT_SHADOW = new Color(15, 23, 42, 160);
 
@@ -37,22 +38,41 @@ public final class Theme {
     public static final Color PLAYER_ONE = new Color(0xFF9800);
     public static final Color PLAYER_TWO = new Color(255, 90, 60);
     public static final Color ENERGY_TRACK = new Color(255, 255, 255, 40);
+
     /** Barra de poder: mismo tono para ambos jugadores, distinto de la energía. */
     public static final Color POWER = new Color(0xFBBF24);
     public static final Color TEXT_MUTED = new Color(0xCBD5E1);
+    /** Texto negro sobre el césped claro de la selección de jugadores. */
+    public static final Color TEXT_BLACK = new Color(0x000000);
 
     public static final String FONT_FAMILY = "SansSerif";
+
     /** Goles del marcador. */
     public static final Font SCORE = new Font(FONT_FAMILY, Font.BOLD, 48);
     public static final Font TITLE = new Font(FONT_FAMILY, Font.BOLD, 32);
     public static final Font SUBTITLE = new Font(FONT_FAMILY, Font.BOLD, 20);
+
     /** Títulos de sección y datos del perfil: misma escala para todos. */
     public static final Font SECTION = new Font(FONT_FAMILY, Font.BOLD, 16);
     public static final Font BODY = new Font(FONT_FAMILY, Font.PLAIN, 14);
     public static final Font BODY_BOLD = new Font(FONT_FAMILY, Font.BOLD, 14);
     public static final Font LABEL = new Font(FONT_FAMILY, Font.BOLD, 12);
+    
     /** Botones arcade compactos del HUD. */
     public static final Font HUD_BUTTON = new Font("Impact", Font.ITALIC, 16);
+
+    /** Botines: negros con un reflejo sutil para que no se vean planos. */
+    public static final Color BOOT_BLACK = new Color(0x111111);
+    public static final Color BOOT_BLACK_LIGHT = new Color(0x3A3A3A);
+    public static final Color BOOT_SOLE = new Color(0xE5E7EB);
+
+    /** Paletas de piel humanas (claro, base, sombra, contorno). */
+    public static final Color[] SKIN_P1 = {
+        new Color(0xFDE7C8), new Color(0xE8B98A), new Color(0xB07A4A), new Color(0x5A3A1E)
+    };
+    public static final Color[] SKIN_P2 = {
+        new Color(0xE8C39E), new Color(0xC98B5A), new Color(0x8A5730), new Color(0x3E2412)
+    };
 
     public static final int SPACE_8 = 8;
     public static final int SPACE_16 = 16;
