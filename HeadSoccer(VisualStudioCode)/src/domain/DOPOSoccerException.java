@@ -4,15 +4,25 @@ package domain;
  * Excepción centralizada de POOBSoccer.
  * Toda regla de negocio o restricción técnica del sistema se controla mediante esta clase.
  */
-public class POOBSoccerException extends Exception {
+public class DOPOSoccerException extends Exception {
 
     // ---------- Configuración de partido ----------
+    public static final String INVALID_MATCH_PARAMETER =
+            "El tiempo en minutos o el número de goles debe ser un entero positivo mayor a cero.";
+    public static final String INVALID_RESOLUTION =
+            "La resolución seleccionada no es soportada por el estadio.";
+    public static final String SAME_CHARACTER_ERROR =
+            "Los jugadores deben elegir personajes válidos del catálogo.";
+    public static final String INVALID_AI_PROFILE =
+            "Debe especificar un perfil válido para la máquina (Torpe, Ofensiva, Defensiva, Experta).";
     public static final String INVALID_MODALITY_FOR_SURVIVAL =
             "El modo Supervivencia solo está disponible en la modalidad Jugador vs Máquina (PvsM).";
     public static final String INVALID_GOAL_LIMIT =
             "El límite de goles para un partido por goles debe ser exactamente 3, 5 o 7.";
     public static final String INVALID_STAT_RANGE =
             "Las estadísticas de velocidad, salto y fuerza deben estar entre 1 y 5.";
+    public static final String INVALID_BALL_TYPE =
+            "Debe elegir un balón válido (Clásico, Baloncesto o Bomba).";
     public static final String CHARACTER_NOT_SELECTED =
             "Ambos jugadores deben contar con un personaje y país válido seleccionado.";
 
@@ -25,6 +35,10 @@ public class POOBSoccerException extends Exception {
             "No se pueden ejecutar acciones físicas mientras el partido está en pausa.";
     public static final String SURRENDER_NOT_ALLOWED =
             "No es posible rendirse cuando el partido ya ha finalizado o en modo MvsM.";
+
+    // ---------- Perfil ----------
+    public static final String INVALID_USERNAME =
+            "Debe ingresar un nombre de usuario para registrar el perfil.";
 
     // ---------- Tienda e inventario ----------
     public static final String INSUFFICIENT_COINS =
@@ -50,7 +64,7 @@ public class POOBSoccerException extends Exception {
      * Crea la excepción con uno de los mensajes constantes de la clase.
      * @param message mensaje descriptivo del error
      */
-    public POOBSoccerException(String message) {
+    public DOPOSoccerException(String message) {
         super(message);
     }
 
@@ -59,7 +73,7 @@ public class POOBSoccerException extends Exception {
      * @param message mensaje descriptivo del error
      * @param cause excepción original que provocó el error
      */
-    public POOBSoccerException(String message, Throwable cause) {
+    public DOPOSoccerException(String message, Throwable cause) {
         super(message, cause);
     }
 }

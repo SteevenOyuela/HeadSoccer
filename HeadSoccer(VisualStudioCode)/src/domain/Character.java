@@ -20,6 +20,8 @@ public class Character {
     public static final float MAX_STRENGTH = 2.0f;
 
     public static final float NORMAL_SCALE = 1.0f;
+    /** Duración del aturdimiento por patada directa o explosión de la bomba. */
+    public static final float STUN_DURATION = 3.0f;
 
     private String name;
     private String country;
@@ -35,12 +37,12 @@ public class Character {
     private Skill skill;
 
     /**
-     * @throws POOBSoccerException INVALID_STAT_RANGE si alguna estadística está fuera de [1, 5]
+     * @throws DOPOSoccerException INVALID_STAT_RANGE si alguna estadística está fuera de [1, 5]
      */
     public Character(String name, String country, int baseSpeed, int baseJumpForce, int baseStrength,
-            Skill skill) throws POOBSoccerException {
+            Skill skill) throws DOPOSoccerException {
         if (!isValidStat(baseSpeed) || !isValidStat(baseJumpForce) || !isValidStat(baseStrength)) {
-            throw new POOBSoccerException(POOBSoccerException.INVALID_STAT_RANGE);
+            throw new DOPOSoccerException(DOPOSoccerException.INVALID_STAT_RANGE);
         }
         this.name = name;
         this.country = country;
@@ -59,6 +61,31 @@ public class Character {
         scaleFactor = NORMAL_SCALE;
         isStunned = false;
         stunTimeRemaining = 0;
+    }
+
+    /**
+     * Aturde al personaje: no puede moverse, saltar ni patear hasta que pase {@code duration}.
+     * Un nuevo aturdimiento reinicia la cuenta.
+     * @param duration segundos de aturdimiento (normalmente {@link #STUN_DURATION})
+     */
+    public void applyStun(float duration) {
+        isStunned = true;
+        stunTimeRemaining = duration;
+    }
+
+    /**
+     * Descuenta el tiempo de aturdimiento; al llegar a 0 el personaje recupera el control.
+     * @param dt segundos transcurridos desde el paso anterior
+     */
+    public void updateTimers(float dt) {
+        if (!isStunned) {
+            return;
+        }
+        stunTimeRemaining -= dt;
+        if (stunTimeRemaining <= 0) {
+            stunTimeRemaining = 0;
+            isStunned = false;
+        }
     }
 
     public float getEffectiveSpeed() {

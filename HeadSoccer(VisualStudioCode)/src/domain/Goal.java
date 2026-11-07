@@ -7,6 +7,9 @@ import java.awt.Rectangle;
  */
 public class Goal {
 
+    /** Grosor del travesaño, centrado en el borde superior de la portería. */
+    public static final int CROSSBAR_THICKNESS = 6;
+
     /** 1 para el arco izquierdo, 2 para el arco derecho. */
     private int idDueno;
     private Rectangle coordenadasColision;
@@ -22,6 +25,12 @@ public class Goal {
 
     public int getIdDueno() {
         return idDueno;
+    }
+
+    /** @return travesaño: barra sólida sobre la boca de la portería, en la que rebota el balón */
+    public Rectangle getCrossbar() {
+        return new Rectangle(coordenadasColision.x, coordenadasColision.y - CROSSBAR_THICKNESS / 2,
+                coordenadasColision.width, CROSSBAR_THICKNESS);
     }
 
     /** @return copia de la zona de colisión (no expone el estado interno). */

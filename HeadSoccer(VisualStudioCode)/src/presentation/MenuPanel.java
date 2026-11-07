@@ -1,42 +1,38 @@
 package presentation;
 
+import domain.HeadSoccer;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
-import java.awt.event.ItemEvent;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
 /**
-    * Menú principal: perfil, selección de modalidad/tipo de partido y accesos.
-    * El contenido se ubica dentro del recuadro azul de la imagen de fondo.
-    */
+ * Menú principal: perfil, tipo de partido y accesos. La modalidad se elige con los botones
+ * "Jugador vs Jugador" y "Jugador vs Máquina", que llevan a la selección de jugadores.
+ * El contenido se ubica dentro del recuadro azul de la imagen de fondo.
+ */
 public class MenuPanel extends BackgroundPanel {
 
     private static final String BACKGROUND_IMAGE = "Imagen_Capa_2";
 
-    public static final String MODALITY_PVP = "PvsP";
-    public static final String MODALITY_PVM = "PvsM";
-    public static final String MODALITY_MVM = "MvsM";
-    public static final String MODALITY_IN_PROGRESS = "Para acceder a esta modalidad tienes que adquirir una menbresía";
-
     /*
-        * Recuadro azul medido sobre Imagen_Capa_2, como fracción del ancho/alto de la imagen
-        * (la imagen se escala al panel, por lo que las fracciones se conservan).
-        */
-    private static final double BOX_LEFT = 0.250;
-    private static final double BOX_TOP = 0.318;
-    private static final double BOX_RIGHT = 0.814;
-    private static final double BOX_BOTTOM = 0.875;
+     * Recuadro oscuro medido sobre Imagen_Capa_2 (debajo del rótulo "Main Menu" y dentro del
+     * marco verde), como fracción del ancho/alto de la imagen
+     * (la imagen se escala al panel, por lo que las fracciones se conservan).
+     */
+    private static final double BOX_LEFT = 0.239;
+    private static final double BOX_TOP = 0.245;
+    private static final double BOX_RIGHT = 0.822;
+    private static final double BOX_BOTTOM = 0.840;
 
-    private static final int BUTTON_HEIGHT = 50; // Aumentado para los ArcadeButtons
+    private static final int BUTTON_HEIGHT = 50;
     private static final int EXIT_BUTTON_WIDTH = 136;
     private static final int COMBO_HEIGHT = 32;
 
@@ -44,10 +40,9 @@ public class MenuPanel extends BackgroundPanel {
 
     private JPanel pnlContent;
     private ProfileHeaderPanel pnlProfileInfo;
-    private JComboBox<String> cmbModality;
     private JComboBox<String> cmbMatchType;
-    private JButton btnCasual;
-    private JButton btnTournament;
+    private JButton btnPlayerVsPlayer;
+    private JButton btnPlayerVsMachine;
     private JButton btnShop;
     private JButton btnInventory;
     private JButton btnExit;
@@ -70,16 +65,12 @@ public class MenuPanel extends BackgroundPanel {
         pnlProfileInfo = new ProfileHeaderPanel();
         pnlContent.add(pnlProfileInfo, BorderLayout.NORTH);
 
-        cmbModality = new JComboBox<>(new String[] { MODALITY_PVP, MODALITY_PVM, MODALITY_MVM });
-        cmbMatchType = new JComboBox<>(new String[] { "Por Tiempo (60s)", "Por Goles", "Supervivencia" });
-        styleCombo(cmbModality);
+        // Tipo de partido a todo el ancho: la duración o la meta de goles se eligen al configurar a los jugadores.
+        cmbMatchType = new JComboBox<>(new String[] { HeadSoccer.MATCH_BY_TIME, HeadSoccer.MATCH_BY_GOALS });
         styleCombo(cmbMatchType);
-
-        JPanel pnlConfig = new JPanel(new GridLayout(2, 2, Theme.SPACE_16, Theme.SPACE_8));
+        JPanel pnlConfig = new JPanel(new GridLayout(2, 1, 0, Theme.SPACE_8));
         pnlConfig.setOpaque(false);
-        pnlConfig.add(sectionLabel("Modalidad"));
         pnlConfig.add(sectionLabel("Tipo de partido"));
-        pnlConfig.add(cmbModality);
         pnlConfig.add(cmbMatchType);
 
         // GridBagLayout centra la configuración respetando su altura preferida.
@@ -91,20 +82,18 @@ public class MenuPanel extends BackgroundPanel {
         pnlCenter.add(pnlConfig, constraints);
         pnlContent.add(pnlCenter, BorderLayout.CENTER);
 
-        // Usar ArcadeButton
-        btnCasual = new ArcadeButton("Partida Casual");
-        btnTournament = new ArcadeButton("Torneo");
+        btnPlayerVsPlayer = new ArcadeButton("Jugador vs Jugador");
+        btnPlayerVsMachine = new ArcadeButton("Jugador vs Máquina");
         btnShop = new ArcadeButton("Tienda");
         btnInventory = new ArcadeButton("Inventario");
-        
-        for (JButton button : new JButton[] { btnCasual, btnTournament, btnShop, btnInventory }) {
+        for (JButton button : new JButton[] { btnPlayerVsPlayer, btnPlayerVsMachine, btnShop, btnInventory }) {
             button.setPreferredSize(new Dimension(0, BUTTON_HEIGHT));
         }
 
         JPanel pnlModes = new JPanel(new GridLayout(1, 2, Theme.SPACE_16, 0));
         pnlModes.setOpaque(false);
-        pnlModes.add(btnCasual);
-        pnlModes.add(btnTournament);
+        pnlModes.add(btnPlayerVsPlayer);
+        pnlModes.add(btnPlayerVsMachine);
 
         JPanel pnlStore = new JPanel(new GridLayout(1, 2, Theme.SPACE_16, 0));
         pnlStore.setOpaque(false);
@@ -125,12 +114,8 @@ public class MenuPanel extends BackgroundPanel {
     }
 
     public void prepareActions() {
-        cmbModality.addItemListener(e -> {
-            if (e.getStateChange() == ItemEvent.SELECTED) {
-                ensureAvailableModality();
-            }
-        });
-        btnCasual.addActionListener(e -> openPlayerSelect());
+        btnPlayerVsPlayer.addActionListener(e -> openPlayerSelect(HeadSoccer.MODALITY_PVP));
+        btnPlayerVsMachine.addActionListener(e -> openPlayerSelect(HeadSoccer.MODALITY_PVM));
         btnExit.addActionListener(e -> gui.requestExit());
     }
 
@@ -148,34 +133,14 @@ public class MenuPanel extends BackgroundPanel {
                 EXIT_BUTTON_WIDTH, BUTTON_HEIGHT);
     }
 
-    /**
-        * Si la modalidad elegida aún no existe, la restablece a PvsP y avisa al usuario.
-        *
-        * @return {@code true} si la modalidad seleccionada está disponible.
-        */
-    private boolean ensureAvailableModality() {
-        if (MODALITY_PVP.equals(cmbModality.getSelectedItem())) {
-            return true;
-        }
-        cmbModality.setSelectedItem(MODALITY_PVP);
-        JOptionPane.showMessageDialog(this, MODALITY_IN_PROGRESS, "POOBSoccer",
-                JOptionPane.INFORMATION_MESSAGE);
-        return false;
+    /** Pasa a la selección de jugadores con la modalidad del botón y el tipo de partido elegido. */
+    private void openPlayerSelect(String modality) {
+        gui.showPlayerSelect(modality, (String) cmbMatchType.getSelectedItem());
     }
 
-    /**
-     * "Partida Casual": pasa a la selección de jugadores con la modalidad y el tipo de partido
-     * elegidos aquí. El partido se crea allí, en {@link PlayerSelectPanel#startCasualMatch()}.
-     */
-    private void openPlayerSelect() {
-        if (!ensureAvailableModality()) {
-            return;
-        }
-        gui.showPlayerSelect((String) cmbModality.getSelectedItem(), (String) cmbMatchType.getSelectedItem());
-    }
-
-    public void updateProfileHeader(String username, int coins, int wins) {
-        pnlProfileInfo.updateData(username, coins, wins);
+    /** Muestra el perfil del usuario registrado: nombre, monedas, victorias totales y racha. */
+    public void updateProfileHeader(String username, int coins, int wins, int winStreak) {
+        pnlProfileInfo.updateData(username, coins, wins, winStreak);
     }
 
     /** Título de sección con la misma escala que el perfil y una sombra suave para leerse sobre el fondo. */

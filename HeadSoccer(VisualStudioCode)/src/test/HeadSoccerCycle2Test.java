@@ -8,7 +8,7 @@ import static org.junit.Assert.fail;
 import domain.Character;
 import domain.HeadSoccer;
 import domain.Match;
-import domain.POOBSoccerException;
+import domain.DOPOSoccerException;
 import domain.Player;
 import domain.Stadium;
 
@@ -19,7 +19,7 @@ import org.junit.Test;
 /**
  * Pruebas unitarias del Mini-Ciclo 2: personajes, estadísticas (1 a 5) y físicas de movimiento.
  */
-public class CharacterAndMovementTest {
+public class HeadSoccerCycle2Test {
 
     private static final float DT = 0.016f;
     private static final float DELTA = 0.001f;
@@ -35,7 +35,7 @@ public class CharacterAndMovementTest {
         maxX = Stadium.FIELD_X + Stadium.FIELD_WIDTH;
     }
 
-    private Player newPlayerOnGround(float startX) throws POOBSoccerException {
+    private Player newPlayerOnGround(float startX) throws DOPOSoccerException {
         Character character = new Character("Tester", "Colombia", 3, 3, 3, null);
         Player player = new Player(1, character, startX, groundY - Player.BASE_HEIGHT);
         // Un paso de física lo asienta en el suelo (isGrounded = true).
@@ -44,7 +44,7 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldCreateCharacterWithValidStatsBetween1And5() throws POOBSoccerException {
+    public void shouldCreateCharacterWithValidStatsBetween1And5() throws DOPOSoccerException {
         Character character = new Character("Falcao", "Colombia", 5, 3, 4, null);
 
         assertEquals(5, character.getBaseSpeed());
@@ -62,15 +62,15 @@ public class CharacterAndMovementTest {
         for (int[] stats : invalidStats) {
             try {
                 new Character("Invalido", "Colombia", stats[0], stats[1], stats[2], null);
-                fail("Se esperaba POOBSoccerException para las estadísticas fuera de rango");
-            } catch (POOBSoccerException e) {
-                assertEquals(POOBSoccerException.INVALID_STAT_RANGE, e.getMessage());
+                fail("Se esperaba DOPOSoccerException para las estadísticas fuera de rango");
+            } catch (DOPOSoccerException e) {
+                assertEquals(DOPOSoccerException.INVALID_STAT_RANGE, e.getMessage());
             }
         }
     }
 
     @Test
-    public void shouldMovePlayerWithinStadiumBoundaries() throws POOBSoccerException {
+    public void shouldMovePlayerWithinStadiumBoundaries() throws DOPOSoccerException {
         Player player = newPlayerOnGround(minX + 10);
 
         for (int i = 0; i < 120; i++) {
@@ -82,7 +82,7 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldStopAtRightBorderWhenMovingRightContinuously() throws POOBSoccerException {
+    public void shouldStopAtRightBorderWhenMovingRightContinuously() throws DOPOSoccerException {
         Player player = newPlayerOnGround(maxX - Player.BASE_WIDTH - 10);
 
         for (int i = 0; i < 120; i++) {
@@ -94,7 +94,7 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldPreventDoubleJumpWhenPlayerIsInAir() throws POOBSoccerException {
+    public void shouldPreventDoubleJumpWhenPlayerIsInAir() throws DOPOSoccerException {
         Player player = newPlayerOnGround(400);
 
         player.jump();
@@ -107,7 +107,7 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldJumpWithCharacterJumpForceWhenPlayerIsGrounded() throws POOBSoccerException {
+    public void shouldJumpWithCharacterJumpForceWhenPlayerIsGrounded() throws DOPOSoccerException {
         Player player = newPlayerOnGround(400);
         assertTrue(player.isGrounded());
 
@@ -118,7 +118,7 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldInvertDirectionWhenControlsAreInverted() throws POOBSoccerException {
+    public void shouldInvertDirectionWhenControlsAreInverted() throws DOPOSoccerException {
         Player player = newPlayerOnGround(400);
         player.setControlsInverted(true);
 
@@ -128,7 +128,7 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldStopGraduallyByGroundFrictionWhenNoKeyIsPressed() throws POOBSoccerException {
+    public void shouldStopGraduallyByGroundFrictionWhenNoKeyIsPressed() throws DOPOSoccerException {
         Player player = newPlayerOnGround(400);
         player.move(1);
         float initialSpeed = player.getVelocityX();
@@ -139,41 +139,42 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldPlacePlayersOnTheirOwnSideWhenMatchStarts() throws POOBSoccerException {
+    public void shouldPlacePlayersOnTheirOwnSideWhenMatchStarts() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
-        game.createNewMatch("PvsP", "Por Tiempo (60s)", HeadSoccer.DEFAULT_STADIUM);
+        game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
 
         Rectangle field = game.getStadiumBounds();
         Rectangle p1 = game.getPlayerBounds(1);
         Rectangle p2 = game.getPlayerBounds(2);
 
-        assertTrue(p1.getCenterX() < field.getCenterX());
-        assertTrue(p2.getCenterX() > field.getCenterX());
+        // El jugador 1 (usuario registrado, flechas) juega a la derecha; el 2, a la izquierda.
+        assertTrue(p1.getCenterX() > field.getCenterX());
+        assertTrue(p2.getCenterX() < field.getCenterX());
         assertEquals(field.y + field.height, p1.y + p1.height);
         assertEquals(field.y + field.height, p2.y + p2.height);
     }
 
     @Test
-    public void shouldMoveBothPlayersSimultaneouslyThroughFacade() throws POOBSoccerException {
+    public void shouldMoveBothPlayersSimultaneouslyThroughFacade() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
-        game.createNewMatch("PvsP", "Por Tiempo (60s)", HeadSoccer.DEFAULT_STADIUM);
+        game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
         int startP1 = game.getPlayerBounds(1).x;
         int startP2 = game.getPlayerBounds(2).x;
 
         for (int i = 0; i < 10; i++) {
-            game.movePlayer(1, 1);
-            game.movePlayer(2, -1);
+            game.movePlayer(1, -1);
+            game.movePlayer(2, 1);
             game.updateMatchLogic(DT);
         }
 
-        assertTrue(game.getPlayerBounds(1).x > startP1);
-        assertTrue(game.getPlayerBounds(2).x < startP2);
+        assertTrue(game.getPlayerBounds(1).x < startP1);
+        assertTrue(game.getPlayerBounds(2).x > startP2);
     }
 
     @Test
-    public void shouldLiftPlayerOffTheGroundWhenJumpingThroughFacade() throws POOBSoccerException {
+    public void shouldLiftPlayerOffTheGroundWhenJumpingThroughFacade() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
-        game.createNewMatch("PvsP", "Por Tiempo (60s)", HeadSoccer.DEFAULT_STADIUM);
+        game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
         game.updateMatchLogic(DT);
         int groundTop = game.getPlayerBounds(2).y;
 
@@ -185,11 +186,11 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldCreateMatchWithSelectedNamesAndCountries() throws POOBSoccerException {
+    public void shouldCreateMatchWithSelectedNamesAndCountries() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
 
-        game.createNewMatch("PvsP", "Por Tiempo (60s)", HeadSoccer.DEFAULT_STADIUM,
-                "Andrés", "México", "Steeven", "Japón");
+        game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 2,
+                "Andrés", "México", "Steeven", "Japón", HeadSoccer.DEFAULT_STADIUM);
 
         assertEquals("Andrés", game.getPlayerName(1));
         assertEquals("México", game.getPlayerCountry(1));
@@ -198,17 +199,56 @@ public class CharacterAndMovementTest {
     }
 
     @Test
-    public void shouldKeepDefaultNamesWhenMatchIsCreatedWithoutSelection() throws POOBSoccerException {
+    public void shouldKeepDefaultNamesWhenMatchIsCreatedWithoutSelection() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
 
-        game.createNewMatch("PvsP", "Por Tiempo (60s)", HeadSoccer.DEFAULT_STADIUM);
+        game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
 
         assertEquals("Jugador 1", game.getPlayerName(1));
         assertEquals("Jugador 2", game.getPlayerName(2));
     }
 
     @Test
-    public void shouldIgnorePlayerActionsWhenThereIsNoMatch() throws POOBSoccerException {
+    public void shouldAssignArrowKeysToPlayerOneAndLettersToPlayerTwo() throws DOPOSoccerException {
+        Character character = new Character("Tester", "Colombia", 3, 3, 3, null);
+
+        assertEquals("Izquierda", new Player(1, character, 0, 0).getControls()[0]);
+        assertEquals("A", new Player(2, character, 0, 0).getControls()[0]);
+    }
+
+    @Test
+    public void shouldIgnoreKeyboardInputForMachinePlayerWhenPlayingAgainstMachine() throws DOPOSoccerException {
+        HeadSoccer game = new HeadSoccer();
+        game.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
+                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Brasil", HeadSoccer.DEFAULT_STADIUM);
+        game.updateMatchLogic(DT);
+        Rectangle machineStart = game.getPlayerBounds(2);
+        int humanStart = game.getPlayerBounds(1).x;
+
+        for (int i = 0; i < 10; i++) {
+            game.movePlayer(2, 1);
+            game.jumpPlayer(2);
+            game.movePlayer(1, -1);
+            game.updateMatchLogic(DT);
+        }
+
+        assertTrue(game.isMachineControlled(2));
+        assertFalse(game.isMachineControlled(1));
+        assertEquals(machineStart, game.getPlayerBounds(2));
+        assertTrue(game.getPlayerBounds(1).x < humanStart);
+    }
+
+    @Test
+    public void shouldLetBothPlayersUseKeyboardWhenPlayingPlayerVsPlayer() throws DOPOSoccerException {
+        HeadSoccer game = new HeadSoccer();
+        game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
+
+        assertFalse(game.isMachineControlled(1));
+        assertFalse(game.isMachineControlled(2));
+    }
+
+    @Test
+    public void shouldIgnorePlayerActionsWhenThereIsNoMatch() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
 
         game.movePlayer(1, 1);

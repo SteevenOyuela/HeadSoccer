@@ -1,32 +1,25 @@
 package presentation;
 
 import domain.HeadSoccer;
-import domain.POOBSoccerException;
-import java.awt.Dimension;
+import domain.DOPOSoccerException;
+import domain.Profile;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.Timer;
-import javax.swing.text.AbstractDocument;
-import javax.swing.text.AttributeSet;
-import javax.swing.text.BadLocationException;
-import javax.swing.text.DocumentFilter;
 
 /**
- * Selección de jugadores de la "Partida Casual": cada jugador escribe su nombre y elige su país
- * dentro de su círculo del fondo, y ve una vista previa de su personaje junto al "VS".
- * "Iniciar Partida" crea el partido con esos datos; "Volver al menú principal" regresa al menú.
+ * Selección de jugadores (Jugador vs Jugador o Jugador vs Máquina). El jugador 1 es siempre el
+ * usuario registrado: aparece a la derecha, con su nombre fijo, y solo elige su país. El jugador 2,
+ * a la izquierda, escribe su nombre y elige su país; en Jugador vs Máquina es la máquina y se
+ * elige su perfil. Debajo del "VS" se fija la duración (minutos) o la meta de goles, según el
+ * tipo de partido. "Elegir estadio" valida la configuración y pasa a la selección de estadio.
  */
 public class PlayerSelectPanel extends BackgroundPanel {
 
@@ -34,18 +27,25 @@ public class PlayerSelectPanel extends BackgroundPanel {
 
     /*
      * Zonas medidas sobre Imagen_Capa_4, como fracción del ancho/alto de la imagen (la imagen se
-     * escala al panel, así que las fracciones se conservan). Por jugador, de arriba hacia abajo:
+     * escala al panel, así que las fracciones se conservan). Por aro, de arriba hacia abajo:
      * nombre (entre el borde del recuadro verde y el aro), personaje (dentro del aro) y país
-     * (entre el aro y el borde inferior del recuadro).
+     * (entre el aro y el borde inferior del recuadro). El jugador 1 usa el aro derecho.
      */
-    private static final double CIRCLE_CENTER_X_P1 = 0.191;
-    private static final double CIRCLE_CENTER_X_P2 = 0.810;
+    private static final double CIRCLE_CENTER_X_LEFT = 0.191;
+    private static final double CIRCLE_CENTER_X_RIGHT = 0.810;
+    private static final double CIRCLE_CENTER_X_P1 = CIRCLE_CENTER_X_RIGHT;
+    private static final double CIRCLE_CENTER_X_P2 = CIRCLE_CENTER_X_LEFT;
     private static final double CIRCLE_CENTER_Y = 0.490;
     private static final double FIELD_GROUP_WIDTH = 0.230;
     private static final double NAME_TOP = 0.160;
     private static final double NAME_BOTTOM = 0.282;
     private static final double COUNTRY_TOP = 0.692;
     private static final double COUNTRY_BOTTOM = 0.814;
+    /** Debajo de la punta del "VS": duración o meta de goles del partido. */
+    private static final double PARAM_CENTER_X = 0.500;
+    private static final double PARAM_WIDTH = 0.200;
+    private static final double PARAM_TOP = 0.722;
+    private static final double PARAM_BOTTOM = 0.818;
 
     /** Escala del personaje dentro del aro (cabe holgado en el círculo interior). */
     private static final float PREVIEW_SCALE = 2.0f;
@@ -55,25 +55,32 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private static final int BUTTON_HEIGHT = 50;
     private static final int BACK_BUTTON_WIDTH = 344;
     private static final int START_BUTTON_WIDTH = 248;
-    private static final int FIELD_HEIGHT = 28;
-    private static final int MAX_NAME_LENGTH = 14;
+    private static final int MAX_MINUTES_LENGTH = 3;
 
     private final HeadSoccerGUI gui;
 
     /** Configuración elegida en el menú; la fija {@link #prepareSelection(String, String)}. */
-    private String modality = MenuPanel.MODALITY_PVP;
-    private String matchType = "";
+    private String modality = HeadSoccer.MODALITY_PVP;
+    private String matchType = HeadSoccer.MATCH_BY_TIME;
+    /** Usuario cuyo nombre y país ya se cargaron en el jugador 1 (para no pisar su país elegido). */
+    private String loadedProfileName;
 
     private JPanel pnlNameP1;
     private JPanel pnlNameP2;
+    private JPanel pnlAIProfile;
     private JPanel pnlCountryP1;
     private JPanel pnlCountryP2;
+    private JPanel pnlMinutes;
+    private JPanel pnlGoalLimit;
     private JTextField txtNameP1;
     private JTextField txtNameP2;
+    private JTextField txtMatchParam;
     private JComboBox<String> cmbCountryP1;
     private JComboBox<String> cmbCountryP2;
+    private JComboBox<String> cmbAIProfile;
+    private JComboBox<Integer> cmbGoalLimit;
     private JButton btnBack;
-    private JButton btnStart;
+    private JButton btnNext;
 
     private CharacterSprite spriteP1;
     private CharacterSprite spriteP2;
@@ -89,71 +96,136 @@ public class PlayerSelectPanel extends BackgroundPanel {
     public void prepareElements() {
         setLayout(null);
 
-        txtNameP1 = nameField();
-        txtNameP2 = nameField();
-        cmbCountryP1 = countryCombo(HeadSoccer.DEFAULT_PLAYER1_COUNTRY);
-        cmbCountryP2 = countryCombo(HeadSoccer.DEFAULT_PLAYER2_COUNTRY);
-        pnlNameP1 = labeledField("Nombre o usuario", txtNameP1);
-        pnlNameP2 = labeledField("Nombre o usuario", txtNameP2);
-        pnlCountryP1 = labeledField("Seleccionar el país", cmbCountryP1);
-        pnlCountryP2 = labeledField("Seleccionar el país", cmbCountryP2);
+        txtNameP1 = FormFields.textField("", FormFields.MAX_NAME_LENGTH, null);
+        FormFields.makeReadOnly(txtNameP1, "El usuario registrado es siempre el Jugador 1");
+        txtNameP2 = FormFields.textField("", FormFields.MAX_NAME_LENGTH,
+                "Si lo dejas en blanco se usará el nombre por defecto");
+        cmbCountryP1 = FormFields.countryCombo(HeadSoccer.DEFAULT_PLAYER1_COUNTRY);
+        cmbCountryP2 = FormFields.countryCombo(HeadSoccer.DEFAULT_PLAYER2_COUNTRY);
+        pnlNameP1 = FormFields.labeledField("Jugador 1 (registrado)", txtNameP1);
+        pnlNameP2 = FormFields.labeledField("Nombre o usuario", txtNameP2);
+        pnlCountryP1 = FormFields.labeledField("Seleccionar el país", cmbCountryP1);
+        pnlCountryP2 = FormFields.labeledField("Seleccionar el país", cmbCountryP2);
+
+        cmbAIProfile = FormFields.styledCombo(new JComboBox<>(HeadSoccer.AI_PROFILES));
+        pnlAIProfile = FormFields.labeledField("Perfil de la máquina", cmbAIProfile);
+
+        txtMatchParam = FormFields.textField(String.valueOf(HeadSoccer.DEFAULT_MATCH_MINUTES), MAX_MINUTES_LENGTH,
+                "Minutos de juego: un entero mayor a cero");
+        pnlMinutes = FormFields.labeledField("Duración (minutos)", txtMatchParam);
+        Integer[] goalLimits = new Integer[HeadSoccer.GOAL_LIMITS.length];
+        for (int i = 0; i < goalLimits.length; i++) {
+            goalLimits[i] = HeadSoccer.GOAL_LIMITS[i];
+        }
+        cmbGoalLimit = FormFields.styledCombo(new JComboBox<>(goalLimits));
+        cmbGoalLimit.setSelectedItem(HeadSoccer.DEFAULT_GOAL_LIMIT);
+        pnlGoalLimit = FormFields.labeledField("Goles para ganar", cmbGoalLimit);
 
         btnBack = new ArcadeButton("Volver al menú principal");
-        btnStart = new ArcadeButton("Iniciar Partida");
+        btnNext = new ArcadeButton("Elegir estadio");
 
         spriteP1 = new CharacterSprite(1);
         spriteP2 = new CharacterSprite(2);
 
         add(pnlNameP1);
         add(pnlNameP2);
+        add(pnlAIProfile);
         add(pnlCountryP1);
         add(pnlCountryP2);
+        add(pnlMinutes);
+        add(pnlGoalLimit);
         add(btnBack);
-        add(btnStart);
+        add(btnNext);
     }
 
     public void prepareActions() {
         // La vista previa cambia de bandera en cuanto se elige otro país.
         cmbCountryP1.addActionListener(e -> repaint());
         cmbCountryP2.addActionListener(e -> repaint());
-        txtNameP1.addActionListener(e -> txtNameP2.requestFocusInWindow());
-        txtNameP2.addActionListener(e -> startCasualMatch());
+        txtNameP2.addActionListener(e -> goToStadiumSelect());
+        txtMatchParam.addActionListener(e -> goToStadiumSelect());
 
         btnBack.addActionListener(e -> backToMenu());
-        btnStart.addActionListener(e -> startCasualMatch());
+        btnNext.addActionListener(e -> goToStadiumSelect());
 
         previewTimer = new Timer(PREVIEW_DELAY_MS, e -> repaint());
     }
 
     /**
-     * Prepara la pantalla con la configuración elegida en el menú y arranca la vista previa.
-     * Conserva los nombres y países de la selección anterior para no tener que reescribirlos.
+     * Prepara la pantalla con la modalidad y el tipo de partido elegidos en el menú.
+     * El jugador 1 toma el nombre del usuario registrado (y su país favorito la primera vez).
+     * En Jugador vs Máquina, el nombre del jugador 2 se reemplaza por el perfil de la máquina;
+     * según el tipo de partido se pide la duración en minutos o la meta de goles.
+     * Conserva los demás datos de la selección anterior para no tener que reescribirlos.
      */
     public void prepareSelection(String modality, String matchType) {
         this.modality = modality;
         this.matchType = matchType;
+        loadRegisteredProfile();
+        boolean againstMachine = HeadSoccer.MODALITY_PVM.equals(modality);
+        pnlNameP2.setVisible(!againstMachine);
+        pnlAIProfile.setVisible(againstMachine);
+        boolean byGoals = HeadSoccer.MATCH_BY_GOALS.equals(matchType);
+        pnlMinutes.setVisible(!byGoals);
+        pnlGoalLimit.setVisible(byGoals);
+        resumeSelection();
+    }
+
+    /** Reanuda la vista previa y el foco al (re)entrar a la pantalla, sin tocar los datos elegidos. */
+    public void resumeSelection() {
         spriteP1.resetFacing();
         spriteP2.resetFacing();
         previewTimer.start();
-        txtNameP1.requestFocusInWindow();
+        if (pnlNameP2.isVisible()) {
+            txtNameP2.requestFocusInWindow();
+        }
+    }
+
+    /** Pone al usuario registrado como jugador 1; su país favorito se carga solo una vez por usuario. */
+    private void loadRegisteredProfile() {
+        Profile profile = gui.getDomain().getActiveProfile();
+        txtNameP1.setText(profile.getUsername());
+        if (!profile.getUsername().equals(loadedProfileName)) {
+            cmbCountryP1.setSelectedItem(profile.getCountry());
+            loadedProfileName = profile.getUsername();
+        }
     }
 
     /**
-     * Lee los nombres y países, crea el partido en el dominio y pasa a la pantalla de juego.
-     * Un nombre en blanco se reemplaza por "Jugador 1" o "Jugador 2".
+     * Lee nombres, países, perfil de la máquina y parámetro del partido; los valida con el dominio
+     * y pasa a la selección de estadio. El jugador 1 es el usuario registrado; un nombre en blanco
+     * del jugador 2 se reemplaza por "Jugador 2".
      */
-    public void startCasualMatch() {
-        String name1 = nameOrDefault(txtNameP1, HeadSoccer.DEFAULT_PLAYER1_NAME);
-        String name2 = nameOrDefault(txtNameP2, HeadSoccer.DEFAULT_PLAYER2_NAME);
-        String country1 = (String) cmbCountryP1.getSelectedItem();
-        String country2 = (String) cmbCountryP2.getSelectedItem();
+    public void goToStadiumSelect() {
+        boolean againstMachine = HeadSoccer.MODALITY_PVM.equals(modality);
+        String aiProfile = againstMachine ? (String) cmbAIProfile.getSelectedItem() : null;
+        String name1 = gui.getDomain().getActiveProfile().getUsername();
+        String name2 = againstMachine ? HeadSoccer.MACHINE_NAME
+                : nameOrDefault(txtNameP2, HeadSoccer.DEFAULT_PLAYER2_NAME);
         try {
-            gui.getDomain().createNewMatch(modality, matchType, HeadSoccer.DEFAULT_STADIUM,
-                    name1, country1, name2, country2);
+            int targetValue = readTargetValue();
+            gui.getDomain().validateMatchSettings(modality, aiProfile, matchType, targetValue);
+            MatchSetup setup = new MatchSetup(modality, aiProfile, matchType, targetValue,
+                    name1, (String) cmbCountryP1.getSelectedItem(), name2, (String) cmbCountryP2.getSelectedItem());
             previewTimer.stop();
-            gui.showMatch();
-        } catch (POOBSoccerException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "POOBSoccer", JOptionPane.ERROR_MESSAGE);
+            gui.showStadiumSelect(setup);
+        } catch (DOPOSoccerException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error de Configuración", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * @return la meta de goles elegida, o los minutos escritos en {@code txtMatchParam}
+     * @throws DOPOSoccerException INVALID_MATCH_PARAMETER si los minutos no son un número entero
+     */
+    private int readTargetValue() throws DOPOSoccerException {
+        if (HeadSoccer.MATCH_BY_GOALS.equals(matchType)) {
+            return (Integer) cmbGoalLimit.getSelectedItem();
+        }
+        try {
+            return Integer.parseInt(txtMatchParam.getText().trim());
+        } catch (NumberFormatException e) {
+            throw new DOPOSoccerException(DOPOSoccerException.INVALID_MATCH_PARAMETER, e);
         }
     }
 
@@ -164,7 +236,10 @@ public class PlayerSelectPanel extends BackgroundPanel {
         gui.showScreen(HeadSoccerGUI.MENU);
     }
 
-    /** Coloca el nombre sobre cada aro, el país debajo y los botones en las esquinas inferiores. */
+    /**
+     * Coloca el nombre sobre cada aro, el país debajo y los botones en las esquinas inferiores.
+     * El jugador 1 ocupa el aro derecho y el jugador 2 (o la máquina) el izquierdo.
+     */
     @Override
     public void doLayout() {
         int w = getWidth();
@@ -174,17 +249,25 @@ public class PlayerSelectPanel extends BackgroundPanel {
         int nameHeight = (int) Math.round(h * NAME_BOTTOM) - nameY;
         int countryY = (int) Math.round(h * COUNTRY_TOP);
         int countryHeight = (int) Math.round(h * COUNTRY_BOTTOM) - countryY;
-        int leftX = centeredX(w, CIRCLE_CENTER_X_P1, groupWidth);
-        int rightX = centeredX(w, CIRCLE_CENTER_X_P2, groupWidth);
+        int p1X = centeredX(w, CIRCLE_CENTER_X_P1, groupWidth);
+        int p2X = centeredX(w, CIRCLE_CENTER_X_P2, groupWidth);
 
-        pnlNameP1.setBounds(leftX, nameY, groupWidth, nameHeight);
-        pnlNameP2.setBounds(rightX, nameY, groupWidth, nameHeight);
-        pnlCountryP1.setBounds(leftX, countryY, groupWidth, countryHeight);
-        pnlCountryP2.setBounds(rightX, countryY, groupWidth, countryHeight);
+        pnlNameP1.setBounds(p1X, nameY, groupWidth, nameHeight);
+        pnlNameP2.setBounds(p2X, nameY, groupWidth, nameHeight);
+        pnlAIProfile.setBounds(p2X, nameY, groupWidth, nameHeight);
+        pnlCountryP1.setBounds(p1X, countryY, groupWidth, countryHeight);
+        pnlCountryP2.setBounds(p2X, countryY, groupWidth, countryHeight);
+
+        int paramWidth = (int) Math.round(w * PARAM_WIDTH);
+        int paramX = centeredX(w, PARAM_CENTER_X, paramWidth);
+        int paramY = (int) Math.round(h * PARAM_TOP);
+        int paramHeight = (int) Math.round(h * PARAM_BOTTOM) - paramY;
+        pnlMinutes.setBounds(paramX, paramY, paramWidth, paramHeight);
+        pnlGoalLimit.setBounds(paramX, paramY, paramWidth, paramHeight);
 
         int buttonY = h - Theme.SPACE_16 - BUTTON_HEIGHT;
         btnBack.setBounds(Theme.SPACE_16, buttonY, BACK_BUTTON_WIDTH, BUTTON_HEIGHT);
-        btnStart.setBounds(w - Theme.SPACE_16 - START_BUTTON_WIDTH, buttonY, START_BUTTON_WIDTH, BUTTON_HEIGHT);
+        btnNext.setBounds(w - Theme.SPACE_16 - START_BUTTON_WIDTH, buttonY, START_BUTTON_WIDTH, BUTTON_HEIGHT);
     }
 
     /** Fondo y, dentro de cada aro, el personaje con la bandera de su país en la frente. */
@@ -216,76 +299,8 @@ public class PlayerSelectPanel extends BackgroundPanel {
         return (int) Math.round(panelWidth * centerFraction) - width / 2;
     }
 
-    /** Etiqueta en negro encima de su campo (nombre o país), en una columna de dos filas. */
-    private static JPanel labeledField(String text, JComponent field) {
-        JLabel label = new JLabel(text, SwingConstants.CENTER);
-        label.setFont(Theme.SECTION);
-        label.setForeground(Theme.TEXT_BLACK);
-
-        JPanel group = new JPanel(new GridLayout(2, 1, 0, 4));
-        group.setOpaque(false);
-        group.add(label);
-        group.add(field);
-        return group;
-    }
-
-    private static JTextField nameField() {
-        JTextField field = new JTextField();
-        field.setFont(Theme.BODY);
-        field.setForeground(Theme.TEXT_ON_LIGHT);
-        field.setBackground(Theme.SURFACE);
-        field.setCaretColor(Theme.TEXT_ON_LIGHT);
-        field.setHorizontalAlignment(SwingConstants.CENTER);
-        field.setPreferredSize(new Dimension(0, FIELD_HEIGHT));
-        field.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BORDER, 1),
-                BorderFactory.createEmptyBorder(2, Theme.SPACE_8, 2, Theme.SPACE_8)));
-        field.setToolTipText("Si lo dejas en blanco se usará el nombre por defecto");
-        ((AbstractDocument) field.getDocument()).setDocumentFilter(new MaxLengthFilter(MAX_NAME_LENGTH));
-        return field;
-    }
-
-    private static JComboBox<String> countryCombo(String selected) {
-        JComboBox<String> combo = new JComboBox<>(CharacterSprite.COUNTRIES);
-        combo.setSelectedItem(selected);
-        combo.setFont(Theme.BODY);
-        combo.setBackground(Theme.SURFACE);
-        combo.setForeground(Theme.TEXT_ON_LIGHT);
-        combo.setMaximumRowCount(8);
-        combo.setPreferredSize(new Dimension(0, FIELD_HEIGHT));
-        return combo;
-    }
-
     private static String nameOrDefault(JTextField field, String defaultName) {
         String name = field.getText().trim();
         return name.isEmpty() ? defaultName : name;
-    }
-
-    /** Limita la longitud del nombre para que quepa en las tarjetas del HUD. */
-    private static final class MaxLengthFilter extends DocumentFilter {
-        private final int maxLength;
-
-        MaxLengthFilter(int maxLength) {
-            this.maxLength = maxLength;
-        }
-
-        @Override
-        public void insertString(FilterBypass fb, int offset, String text, AttributeSet attrs)
-                throws BadLocationException {
-            replace(fb, offset, 0, text, attrs);
-        }
-
-        @Override
-        public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
-                throws BadLocationException {
-            if (text == null) {
-                super.replace(fb, offset, length, null, attrs);
-                return;
-            }
-            int room = maxLength - (fb.getDocument().getLength() - length);
-            if (room > 0) {
-                super.replace(fb, offset, length, text.length() > room ? text.substring(0, room) : text, attrs);
-            }
-        }
     }
 }
