@@ -42,6 +42,10 @@ public final class Theme {
     /** Barra de poder: mismo tono para ambos jugadores, distinto de la energía. */
     public static final Color POWER = new Color(0xFBBF24);
     public static final Color TEXT_MUTED = new Color(0xCBD5E1);
+    /** Velo oscuro sobre la cancha mientras el partido está en pausa. */
+    public static final Color PAUSE_VEIL = new Color(15, 23, 42, 150);
+    /** Texto secundario (leyendas, pistas) sobre superficies claras. */
+    public static final Color TEXT_SUBTLE = new Color(0x475569);
     /** Texto negro sobre el césped claro de la selección de jugadores. */
     public static final Color TEXT_BLACK = new Color(0x000000);
 

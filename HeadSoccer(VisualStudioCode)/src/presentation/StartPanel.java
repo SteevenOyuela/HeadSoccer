@@ -9,7 +9,7 @@ import javax.swing.JPanel;
 
 /**
  * Portada: primera pantalla de la aplicación, con la imagen de presentación
- * y el botón arcade para pasar al menú principal.
+ * y el botón arcade para pasar al registro del usuario.
  */
 public class StartPanel extends BackgroundPanel {
 
@@ -44,6 +44,6 @@ public class StartPanel extends BackgroundPanel {
     }
 
     public void prepareActions() {
-        btnStart.addActionListener(e -> gui.showScreen(HeadSoccerGUI.MENU));
+        btnStart.addActionListener(e -> gui.showRegister());
     }
 }

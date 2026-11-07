@@ -9,6 +9,8 @@ public class Timer {
 
     private int duration;
     private int remainingSeconds;
+    /** Fracción de segundo acumulada entre cuadros que todavía no completa un segundo. */
+    private float pendingSeconds;
 
     /** Crea un reloj de 60 segundos (01:00). */
     public Timer() {
@@ -17,7 +19,7 @@ public class Timer {
 
     public Timer(int duration) {
         this.duration = duration;
-        this.remainingSeconds = duration;
+        reset();
     }
 
     public int getDuration() {
@@ -30,6 +32,23 @@ public class Timer {
 
     public void reset() {
         remainingSeconds = duration;
+        pendingSeconds = 0;
+    }
+
+    /**
+     * Descuenta {@code dt} segundos; nunca baja de 00:00.
+     * @param dt segundos transcurridos desde el paso anterior
+     */
+    public void tick(float dt) {
+        pendingSeconds += dt;
+        while (pendingSeconds >= 1f && remainingSeconds > 0) {
+            pendingSeconds -= 1f;
+            remainingSeconds--;
+        }
+    }
+
+    public boolean isTimeUp() {
+        return remainingSeconds <= 0;
     }
 
     /** @return tiempo restante con formato mm:ss */

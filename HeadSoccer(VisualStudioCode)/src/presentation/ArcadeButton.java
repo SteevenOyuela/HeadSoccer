@@ -31,7 +31,7 @@ public class ArcadeButton extends JButton {
     private static final Color COLOR_BORDER = new Color(40, 20, 5);           // Contorno oscuro
 
     public ArcadeButton(String text) {
-        super(text.toUpperCase());
+        super(text);
         setContentAreaFilled(false);
         setFocusPainted(false);
         setBorderPainted(false);
@@ -118,5 +118,11 @@ public class ArcadeButton extends JButton {
         g2.drawString(getText(), textX, textY);
 
         g2.dispose();
+    }
+
+    /** El texto arcade va siempre en mayúsculas, también si cambia después (p. ej. Pausa → Reanudar). */
+    @Override
+    public void setText(String text) {
+        super.setText(text == null ? null : text.toUpperCase());
     }
 }

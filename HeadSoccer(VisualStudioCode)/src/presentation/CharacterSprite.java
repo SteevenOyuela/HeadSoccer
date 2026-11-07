@@ -64,6 +64,17 @@ public class CharacterSprite {
     /** Cada cuántos cuadros parpadea y cuántos dura el parpadeo (a 60 FPS: cada 3 s, 0.1 s). */
     private static final int BLINK_PERIOD = 180;
     private static final int BLINK_FRAMES = 6;
+    /** Patada: giro del guayo (radianes) y avance de la puntera hacia adelante. */
+    private static final double KICK_SWING = 0.6;
+    private static final float KICK_REACH = 6f;
+
+    /**
+     * Interruptor de dibujo de los jugadores. Mientras sea {@code false}, {@link #draw} no pinta
+     * nada (ni en la partida ni en la selección de jugadores), pero todo el código del personaje
+     * —incluidas las cintas con los colores de cada país— se conserva. Ponlo en {@code true}
+     * para volver a mostrarlos.
+     */
+    public static final boolean RENDER_ENABLED = true;
 
     /** Pelo: base oscura y reflejo superior. */
     private static final Color HAIR = new Color(0x2B1B10);
@@ -75,10 +86,13 @@ public class CharacterSprite {
     private boolean facingRight;
     private int animationFrame;
 
-    /** @param playerIndex 1 o 2; el jugador 1 empieza mirando a la derecha y el 2 a la izquierda */
+    /**
+     * @param playerIndex 1 o 2; el jugador 1 juega a la derecha y empieza mirando a la izquierda,
+     *        el 2 juega a la izquierda y empieza mirando a la derecha
+     */
     public CharacterSprite(int playerIndex) {
         this.playerIndex = playerIndex;
-        this.facingRight = playerIndex == 1;
+        this.facingRight = playerIndex == 2;
     }
 
     public void setFacingRight(boolean facingRight) {
@@ -87,7 +101,7 @@ public class CharacterSprite {
 
     /** Vuelve a la orientación inicial del jugador (hacia la portería rival). */
     public void resetFacing() {
-        facingRight = playerIndex == 1;
+        facingRight = playerIndex == 2;
     }
 
     /**
@@ -96,6 +110,18 @@ public class CharacterSprite {
      */
     public void draw(Graphics2D g, float posX, float posY, String country, float scale,
             boolean isStunned, boolean isFrozen) {
+        draw(g, posX, posY, country, scale, isStunned, isFrozen, false);
+    }
+
+    /**
+     * Igual que el anterior; con {@code isKicking} el guayo se levanta hacia adelante (patada).
+     * Con {@code isStunned} la cabeza se oscurece y giran estrellas sobre ella.
+     */
+    public void draw(Graphics2D g, float posX, float posY, String country, float scale,
+            boolean isStunned, boolean isFrozen, boolean isKicking) {
+        if (!RENDER_ENABLED) {
+            return;
+        }
         width = Math.round(HeadSoccer.PLAYER_BASE_WIDTH * scale);
         height = Math.round(HeadSoccer.PLAYER_BASE_HEIGHT * scale);
         animationFrame++;
@@ -109,7 +135,16 @@ public class CharacterSprite {
         int direction = facingRight ? 1 : -1;
 
         drawGroundShadow(g2, posX, posY);
-        drawShoe(g2, posX, posY, diameter, direction, scale);
+        if (isKicking) {
+            // El guayo gira sobre el tobillo: la puntera sube y avanza hacia donde mira.
+            Graphics2D kick = (Graphics2D) g2.create();
+            kick.rotate(-direction * KICK_SWING, posX + width / 2f, posY + diameter);
+            kick.translate(direction * KICK_REACH * scale, 0);
+            drawShoe(kick, posX, posY, diameter, direction, scale);
+            kick.dispose();
+        } else {
+            drawShoe(g2, posX, posY, diameter, direction, scale);
+        }
         drawHead(g2, head, scale);
         drawHeadband(g2, head, country);
         drawFace(g2, head, direction, scale);

@@ -26,6 +26,23 @@ public class ScoreBoard {
         return new int[] { scorePlayer1, scorePlayer2 };
     }
 
+    /**
+     * Suma un gol al jugador indicado.
+     * @param playerId 1 o 2
+     */
+    public void addGoal(int playerId) {
+        if (playerId == 1) {
+            scorePlayer1++;
+        } else {
+            scorePlayer2++;
+        }
+    }
+
+    /** @return goles del jugador indicado (1 o 2) */
+    public int getScore(int playerId) {
+        return playerId == 1 ? scorePlayer1 : scorePlayer2;
+    }
+
     public void resetScore() {
         scorePlayer1 = 0;
         scorePlayer2 = 0;

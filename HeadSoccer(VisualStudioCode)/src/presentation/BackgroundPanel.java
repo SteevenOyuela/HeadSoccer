@@ -7,9 +7,9 @@ import java.awt.RenderingHints;
 import javax.swing.JPanel;
 
 /**
-    * Panel que pinta una imagen de fondo escalada al tamaño del contenedor.
-    * Si la imagen no está disponible, usa un color de respaldo.
-    */
+* Panel que pinta una imagen de fondo escalada al tamaño del contenedor.
+* Si la imagen no está disponible, usa un color de respaldo.
+*/
 public class BackgroundPanel extends JPanel {
 
     private final Image background;

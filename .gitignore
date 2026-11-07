@@ -17,3 +17,6 @@ desktop.ini
 
 # Archivos de configuración de Claude
 CLAUDE.md
+
+# Carpeta output de Claude
+output/
