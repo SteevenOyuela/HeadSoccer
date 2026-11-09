@@ -74,7 +74,7 @@ public class CharacterSprite {
      * —incluidas las cintas con los colores de cada país— se conserva. Ponlo en {@code true}
      * para volver a mostrarlos.
      */
-    public static final boolean RENDER_ENABLED = true;
+    public static final boolean RENDER_ENABLED = false;
 
     /** Pelo: base oscura y reflejo superior. */
     private static final Color HAIR = new Color(0x2B1B10);
