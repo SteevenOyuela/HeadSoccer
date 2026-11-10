@@ -32,6 +32,8 @@ public class EnergyBar extends JProgressBar {
     private boolean showValueOfMaximum;
     private boolean disabledLook;
     private boolean pulsing;
+    /** Color del brillo del pulso (por ejemplo, el del país del jugador). */
+    private Color pulseColor = Color.WHITE;
     /** Texto que reemplaza al valor; null muestra el valor. */
     private String overrideText;
 
@@ -62,6 +64,11 @@ public class EnergyBar extends JProgressBar {
         repaint();
     }
 
+    /** Color del brillo del pulso; por defecto, blanco. */
+    public void setPulseColor(Color color) {
+        this.pulseColor = color != null ? color : Color.WHITE;
+    }
+
     /** Muestra {@code text} en lugar del valor; null vuelve a mostrar el valor. */
     public void setOverrideText(String text) {
         this.overrideText = text;
@@ -89,7 +96,7 @@ public class EnergyBar extends JProgressBar {
             if (pulsing) {
                 double phase = System.nanoTime() / 1e9 * PULSE_PER_SECOND * 2 * Math.PI;
                 int alpha = (int) Math.round(PULSE_MAX_ALPHA * (0.5 + 0.5 * Math.sin(phase)));
-                g2.setColor(new Color(255, 255, 255, alpha));
+                g2.setColor(FxPalette.alpha(pulseColor, alpha));
                 g2.fillRoundRect(0, 0, fillWidth, height, height, height);
             }
         }

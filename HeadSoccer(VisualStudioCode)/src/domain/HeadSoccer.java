@@ -62,17 +62,40 @@ public class HeadSoccer {
     /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje). */
     public static final String DEFAULT_CHARACTER_ID = CHARACTER_IDS[0];
 
-    /** Países disponibles, en el orden en que se muestran en los selectores. */
+    /**
+     * Países disponibles, en el orden en que se muestran en los selectores. Cada país tiene su
+     * tiro de poder en {@link #COUNTRY_SKILLS}, en la misma posición (Anexo 1 más Colombia y
+     * Alemania). Para agregar un país: su nombre aquí y su {@link Skill} en la misma posición.
+     */
     public static final String[] COUNTRIES = {
-        "Colombia", "Brasil", "Argentina", "México", "Portugal", "Países Bajos", "Bélgica", "Uruguay",
-        "Croacia", "Japón", "España", "Francia", "Alemania", "Italia", "Inglaterra"
+        "Colombia", "Corea del Sur", "Camerún", "Nigeria", "Estados Unidos", "Alemania"
     };
+    /** Tiro de poder de cada país de {@link #COUNTRIES} (instancias sin estado, compartidas). */
+    public static final Skill[] COUNTRY_SKILLS = {
+        new Shrink(), new BlueAura(), new Lightning(), new Tornado(), new Illusion(), new FireBall()
+    };
+
+    /**
+     * Nombres de los efectos de los tiros de poder, para que la presentación los reconozca (por
+     * ejemplo, para elegir la pose o el tinte) sin depender de las clases de efecto.
+     */
+    public static final String EFFECT_PUSH = Push.NAME;
+    public static final String EFFECT_ELECTROCUTED = Electrocuted.NAME;
+    public static final String EFFECT_UNCONSCIOUS = Unconscious.NAME;
+    public static final String EFFECT_CONFUSION = Confusion.NAME;
+    public static final String EFFECT_SHRUNK = Shrunk.NAME;
+    public static final String EFFECT_BURNED = Burned.NAME;
+
+    /** Tipos de golpe ({@link #getLastHitKind}). */
+    public static final String HIT_KICK = Match.HIT_KICK;
+    public static final String HIT_POWER_SHOT = Match.HIT_POWER_SHOT;
+    public static final String HIT_BURN = Match.HIT_BURN;
 
     /** Nombres y países por defecto cuando no se eligen en la selección de jugadores. */
     public static final String DEFAULT_PLAYER1_NAME = "Jugador 1";
     public static final String DEFAULT_PLAYER2_NAME = "Jugador 2";
     public static final String DEFAULT_PLAYER1_COUNTRY = "Colombia";
-    public static final String DEFAULT_PLAYER2_COUNTRY = "Brasil";
+    public static final String DEFAULT_PLAYER2_COUNTRY = "Corea del Sur";
 
     /** Monedas que recibe el usuario registrado (Jugador 1) según el resultado del partido. */
     public static final int COINS_FOR_WIN = 100;
@@ -113,13 +136,15 @@ public class HeadSoccer {
      * y 0 victorias; durante la sesión el perfil conserva lo que gane en cada partido.
      * @param username nombre del usuario; se recortan los espacios de los extremos
      * @param country  país favorito; si es vacío se usa {@link #DEFAULT_PLAYER1_COUNTRY}
-     * @throws DOPOSoccerException INVALID_USERNAME si el nombre es nulo o vacío
+     * @throws DOPOSoccerException INVALID_USERNAME si el nombre es nulo o vacío; INVALID_COUNTRY
+     *         si el país no está en {@link #COUNTRIES}
      */
     public void registerProfile(String username, String country) throws DOPOSoccerException {
         if (isBlank(username)) {
             throw new DOPOSoccerException(DOPOSoccerException.INVALID_USERNAME);
         }
         String favoriteCountry = isBlank(country) ? DEFAULT_PLAYER1_COUNTRY : country;
+        requireCountryIndex(favoriteCountry);
         activeProfile = new Profile(username.trim(), favoriteCountry, 0, 0);
     }
 
@@ -165,7 +190,8 @@ public class HeadSoccer {
 
     /**
      * Crea e inicia un partido con toda la configuración, incluido el personaje de cada jugador.
-     * Cada personaje toma las estadísticas del catálogo y el país que eligió su jugador.
+     * Cada personaje toma las estadísticas de su jugador, el país que eligió y el tiro de poder
+     * de ese país ({@link #COUNTRY_SKILLS}).
      * <p>En Jugador vs Máquina el usuario solo elige el perfil de la máquina: su nombre es
      * {@link #MACHINE_NAME} y su personaje y su país se sortean entre {@link #CHARACTER_IDS} y
      * {@link #COUNTRIES} (pueden coincidir con los del jugador 1). Los datos del jugador 2 que
@@ -173,7 +199,8 @@ public class HeadSoccer {
      * @param player1CharacterId id del catálogo ({@link #CHARACTER_IDS}) del jugador 1
      * @param player2CharacterId id del catálogo del jugador 2; ignorado contra la máquina
      * @throws DOPOSoccerException INVALID_CHARACTER si algún id no está en el catálogo,
-     *         además de los errores de configuración del partido y del balón
+     *         INVALID_COUNTRY si algún país no está en {@link #COUNTRIES}, además de los errores
+     *         de configuración del partido y del balón
      */
     public void createNewMatch(String modality, String aiProfile, String matchType, int targetValue,
             String player1Name, String player1Country, String player1CharacterId,
@@ -228,13 +255,72 @@ public class HeadSoccer {
 
     /**
      * @return personaje del catálogo (solo apariencia) controlado por {@code playerName}, con el
-     *         país elegido y las estadísticas de ese jugador
-     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     *         país elegido, el tiro de poder de ese país y las estadísticas de ese jugador
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo;
+     *         INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
      */
     private static Character createCharacter(String characterId, String playerName, String country,
             PlayerStats stats) throws DOPOSoccerException {
         requireCharacterIndex(characterId);
-        return new Character(characterId, playerName, country, stats, null);
+        Skill skill = COUNTRY_SKILLS[requireCountryIndex(country)];
+        return new Character(characterId, playerName, country, stats, skill);
+    }
+
+    /**
+     * @return nombre del tiro de poder del país (por ejemplo "Rayo" para Camerún)
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountrySkillName(String country) throws DOPOSoccerException {
+        return COUNTRY_SKILLS[requireCountryIndex(country)].getName();
+    }
+
+    /**
+     * @return DañoTiro del tiro de poder del país (antes del multiplicadorKick)
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static int getCountryShotDamage(String country) throws DOPOSoccerException {
+        return COUNTRY_SKILLS[requireCountryIndex(country)].getShotDamage();
+    }
+
+    /**
+     * @return cómo sale el tiro de poder del país (por ejemplo "Recto, cubierto de electricidad")
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountryShotDescription(String country) throws DOPOSoccerException {
+        return COUNTRY_SKILLS[requireCountryIndex(country)].getShotDescription();
+    }
+
+    /**
+     * @return nombre del efecto que causa el tiro del país (uno de los EFFECT_*)
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountryEffectName(String country) throws DOPOSoccerException {
+        return COUNTRY_SKILLS[requireCountryIndex(country)].createEffect().getName();
+    }
+
+    /**
+     * @return segundos que dura el efecto del tiro del país
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static float getCountryEffectDuration(String country) throws DOPOSoccerException {
+        return COUNTRY_SKILLS[requireCountryIndex(country)].createEffect().getDuration();
+    }
+
+    /**
+     * @return qué le pasa al rival golpeado por el tiro del país, en una frase corta
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountryEffectDescription(String country) throws DOPOSoccerException {
+        return COUNTRY_SKILLS[requireCountryIndex(country)].createEffect().getDescription();
+    }
+
+    private static int requireCountryIndex(String country) throws DOPOSoccerException {
+        for (int i = 0; i < COUNTRIES.length; i++) {
+            if (COUNTRIES[i].equals(country)) {
+                return i;
+            }
+        }
+        throw new DOPOSoccerException(DOPOSoccerException.INVALID_COUNTRY);
     }
 
     /**
@@ -338,13 +424,17 @@ public class HeadSoccer {
 
     /**
      * Patada del jugador hacia donde mira (ver {@link Player#kick}). No hace nada si no hay
-     * partido, si ya terminó o si al jugador lo maneja la máquina.
+     * partido, si ya terminó o si al jugador lo maneja la máquina. Antes se revisa si un tiro de
+     * poder del rival ya le está pegando en el cuerpo: así la patada no borra la marca sin daño.
      * @throws DOPOSoccerException MATCH_PAUSED si el partido está en pausa, PLAYER_STUNNED si está aturdido
      */
     public void playerKick(int playerId) throws DOPOSoccerException {
         Player player = activePlayer(playerId);
         if (player != null) {
-            player.kick(currentMatch.getBall(), currentMatch.getPlayer(playerId == 1 ? 2 : 1));
+            currentMatch.applyPowerShotImpact();
+            int rivalId = playerId == 1 ? 2 : 1;
+            int damage = player.kick(currentMatch.getBall(), currentMatch.getPlayer(rivalId));
+            currentMatch.recordHit(rivalId, damage, Match.HIT_KICK);
         }
     }
 
@@ -605,6 +695,88 @@ public class HeadSoccer {
     /** @return dueño (1 o 2) del tiro de poder que lleva el balón, o 0 si no lleva ninguno */
     public int getBallPowerShotOwner() {
         return currentMatch != null ? currentMatch.getBall().getPowerShotOwnerId() : 0;
+    }
+
+    /**
+     * @return true si el balón lleva un tiro de poder que muestra el halo dorado (todos menos
+     *         Ilusión, para que el real no se distinga de los falsos)
+     */
+    public boolean isBallPowerHaloVisible() {
+        if (currentMatch == null || !currentMatch.getBall().hasPowerShot()) {
+            return false;
+        }
+        Skill shot = currentMatch.getBall().getPowerShotSkill();
+        return shot == null || shot.showsPowerHalo();
+    }
+
+    /** @return cajas de los balones falsos de Ilusión que hay en la cancha (vacía si no hay) */
+    public List<Rectangle> getDecoyBallBounds() {
+        List<Rectangle> bounds = new ArrayList<>();
+        if (currentMatch != null) {
+            for (DecoyBall decoy : currentMatch.getDecoyBalls()) {
+                bounds.add(decoy.getBounds());
+            }
+        }
+        return bounds;
+    }
+
+    /** @return contador de golpes con daño del partido: sube con cada golpe (0 sin partido) */
+    public int getLastHitSequence() {
+        return currentMatch != null ? currentMatch.getLastHitSequence() : 0;
+    }
+
+    /** @return jugador (1 o 2) que recibió el último golpe, o 0 */
+    public int getLastHitTargetId() {
+        return currentMatch != null ? currentMatch.getLastHitTargetId() : 0;
+    }
+
+    /** @return daño del último golpe, o 0 */
+    public int getLastHitDamage() {
+        return currentMatch != null ? currentMatch.getLastHitDamage() : 0;
+    }
+
+    /** @return tipo del último golpe (HIT_KICK, HIT_POWER_SHOT o HIT_BURN), o null */
+    public String getLastHitKind() {
+        return currentMatch != null ? currentMatch.getLastHitKind() : null;
+    }
+
+    /** @return nombre del tiro de poder que lleva el balón, o null si no lleva ninguno */
+    public String getBallPowerShotSkillName() {
+        if (currentMatch == null || !currentMatch.getBall().hasPowerShot()) {
+            return null;
+        }
+        Skill shot = currentMatch.getBall().getPowerShotSkill();
+        return shot != null ? shot.getName() : null;
+    }
+
+    /** @return nombre del efecto que sufre el jugador (uno de los EFFECT_*), o null si ninguno */
+    public String getPlayerEffectName(int playerId) {
+        StatusEffect effect = activeEffect(playerId);
+        return effect != null ? effect.getName() : null;
+    }
+
+    /** @return segundos que le quedan al efecto del jugador, o 0 si no tiene */
+    public float getPlayerEffectRemaining(int playerId) {
+        StatusEffect effect = activeEffect(playerId);
+        return effect != null ? effect.getRemaining() : 0;
+    }
+
+    /** @return true si el jugador sufre el efecto de un tiro de poder */
+    public boolean isPlayerUnderEffect(int playerId) {
+        return activeEffect(playerId) != null;
+    }
+
+    private StatusEffect activeEffect(int playerId) {
+        return currentMatch != null ? currentMatch.getPlayer(playerId).getActiveEffect() : null;
+    }
+
+    /** @return nombre del tiro de poder del jugador (el de su país), o "" si no hay partido */
+    public String getPlayerSkillName(int playerId) {
+        if (currentMatch == null) {
+            return "";
+        }
+        Skill skill = currentMatch.getPlayer(playerId).getCharacter().getSkill();
+        return skill != null ? skill.getName() : "";
     }
 
     /**

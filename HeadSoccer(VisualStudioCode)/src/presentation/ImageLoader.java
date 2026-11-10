@@ -24,11 +24,15 @@ public final class ImageLoader {
     public static final String IMAGE_FOLDER = "layerResources/";
     /** Carpeta con una subcarpeta de imágenes por personaje. */
     public static final String CHARACTER_FOLDER = "characterResources/";
+    /** Carpeta con los íconos de los tiros de poder (uno por país). */
+    public static final String ICON_FOLDER = "iconsResources/";
 
     /** Ancho máximo con el que se conserva un fondo en memoria. */
     private static final int MAX_WIDTH = 2048;
     /** Ancho máximo de las imágenes de personaje (se dibujan pequeñas). */
     private static final int CHARACTER_MAX_WIDTH = 512;
+    /** Ancho máximo de los íconos (vienen de 2048 px y se dibujan como mucho a ~150 px). */
+    private static final int ICON_MAX_WIDTH = 256;
     private static final String[] EXTENSIONS = { ".jpg", ".png", ".jpeg" };
     /** Carpeta del proyecto dentro del repositorio; las de imágenes viven dentro de ella. */
     private static final String PROJECT_FOLDER = "HeadSoccer(VisualStudioCode)/";
@@ -58,6 +62,16 @@ public final class ImageLoader {
     public static BufferedImage loadCharacter(String folder, String baseName) {
         String relative = CHARACTER_FOLDER + folder + "/";
         return find(baseName, CHARACTER_MAX_WIDTH, new String[] { "/" + relative }, fileFolders(relative));
+    }
+
+    /**
+     * Busca un ícono de poder en {@value #ICON_FOLDER}, reducido a unos {@value #ICON_MAX_WIDTH} px.
+     *
+     * @param baseName nombre del archivo sin extensión (rayo, tornado, ...)
+     * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
+     */
+    public static BufferedImage loadIcon(String baseName) {
+        return find(baseName, ICON_MAX_WIDTH, new String[] { "/" + ICON_FOLDER }, fileFolders(ICON_FOLDER));
     }
 
     /**

@@ -33,8 +33,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Timer;
@@ -85,6 +88,9 @@ public class MatchPanel extends JPanel {
     private static final String POWER_READY_P2 = "¡LISTO! Q";
     private static final String POWER_READY_MACHINE = "¡LISTO!";
     private static final String POWER_ACTIVE = "PODER ACTIVO";
+    /** Íconos del HUD: el del tiro junto a "Tiro: <nombre>" y uno más pequeño en la línea del efecto. */
+    private static final int SKILL_ICON_SIZE = 22;
+    private static final int EFFECT_ICON_SIZE = 16;
 
     /** Destello de la explosión de la bomba (colores de la escena de juego). */
     private static final Color EXPLOSION_OUTER = new Color(249, 115, 22);
@@ -122,6 +128,12 @@ public class MatchPanel extends JPanel {
     private EnergyBar barHealthP2;
     private EnergyBar barPowerP1;
     private EnergyBar barPowerP2;
+    /** Nombre del tiro de poder de cada jugador (el de su país), debajo de su barra de poder. */
+    private JLabel lblSkillP1;
+    private JLabel lblSkillP2;
+    /** Efecto que sufre cada jugador con su cuenta regresiva ("Electrocutado 2.1 s"). */
+    private JLabel lblEffectP1;
+    private JLabel lblEffectP2;
     private JButton btnPause;
     private JButton btnSurrender;
     private JLabel lblControlsFooter;
@@ -132,6 +144,16 @@ public class MatchPanel extends JPanel {
     private CharacterSprite spriteP1;
     private CharacterSprite spriteP2;
     private BallSprite ballSprite;
+    /** Auras al activar, estela del balón, partículas, golpes y sacudida (en coordenadas del dominio). */
+    private final MatchVisuals visuals = new MatchVisuals();
+    /** Íconos del HUD ya escalados (uno por país y tamaño; no se crean en cada cuadro). */
+    private final java.util.Map<PowerVisual, javax.swing.ImageIcon> skillIcons = new java.util.EnumMap<>(PowerVisual.class);
+    private final java.util.Map<PowerVisual, javax.swing.ImageIcon> effectIcons = new java.util.EnumMap<>(PowerVisual.class);
+    /**
+     * Un sprite por balón falso de Ilusión: el mismo dibujo que el real, cada uno con su propio
+     * giro (el sprite recuerda su última posición para rodar).
+     */
+    private final List<BallSprite> decoySprites = new ArrayList<>();
     private BufferedImage imgGoal;
     /**
      * Patadas pedidas desde el último cuadro. Patear se dispara al presionar la tecla (no al
@@ -169,6 +191,10 @@ public class MatchPanel extends JPanel {
         barHealthP2.setShowValueOfMaximum(true);
         barPowerP1 = new EnergyBar(Theme.POWER);
         barPowerP2 = new EnergyBar(Theme.POWER);
+        lblSkillP1 = textLabel(" ", Theme.LABEL, Theme.TEXT_MUTED);
+        lblSkillP2 = textLabel(" ", Theme.LABEL, Theme.TEXT_MUTED);
+        lblEffectP1 = textLabel(" ", Theme.LABEL, Theme.EFFECT_ALERT);
+        lblEffectP2 = textLabel(" ", Theme.LABEL, Theme.EFFECT_ALERT);
 
         lblScoreP1 = textLabel("0", Theme.SCORE, Theme.TEXT_ON_DARK);
         lblScoreP2 = textLabel("0", Theme.SCORE, Theme.TEXT_ON_DARK);
@@ -187,9 +213,9 @@ public class MatchPanel extends JPanel {
         pnlHud.setOpaque(false);
         pnlHud.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_8, Theme.SPACE_16, 0, Theme.SPACE_16));
         // El jugador 2 juega a la izquierda y el 1 (usuario registrado) a la derecha.
-        pnlHud.add(playerCard(lblPlayer2Info, flagP2, barHealthP2, barPowerP2, true));
+        pnlHud.add(playerCard(lblPlayer2Info, flagP2, barHealthP2, barPowerP2, lblSkillP2, lblEffectP2, true));
         pnlHud.add(scoreCard());
-        pnlHud.add(playerCard(lblPlayer1Info, flagP1, barHealthP1, barPowerP1, false));
+        pnlHud.add(playerCard(lblPlayer1Info, flagP1, barHealthP1, barPowerP1, lblSkillP1, lblEffectP1, false));
         add(pnlHud, BorderLayout.NORTH);
 
         JPanel pnlCanvas = new JPanel();
@@ -368,6 +394,8 @@ public class MatchPanel extends JPanel {
         pendingKicks.clear();
         pendingPowers.clear();
         ballSprite.resetRotation();
+        decoySprites.clear();
+        visuals.reset();
         resultShown = false;
         updatePauseButton();
         lblControlsFooter.setText(gui.getDomain().isMachineControlled(2) ? CONTROLS_TEXT_VS_MACHINE : CONTROLS_TEXT);
@@ -389,6 +417,7 @@ public class MatchPanel extends JPanel {
 
     public void stopMatchLoop() {
         renderTimer.stop();
+        visuals.reset();
         activeKeys.clear();
         pendingKicks.clear();
         pendingPowers.clear();
@@ -398,7 +427,9 @@ public class MatchPanel extends JPanel {
     private void gameTick() {
         HeadSoccer domain = gui.getDomain();
         processSimultaneousInput(domain);
-        domain.updateMatchLogic(elapsedSeconds());
+        float dt = elapsedSeconds();
+        domain.updateMatchLogic(dt);
+        visuals.update(domain, dt);
         updateHUD();
         repaint();
         if (domain.isMatchOver()) {
@@ -491,12 +522,17 @@ public class MatchPanel extends JPanel {
         // Lienzo lógico: coordenadas del dominio, escaladas y centradas.
         Graphics2D world = (Graphics2D) g2.create();
         world.transform(toScreen);
+        // Sacudida de un tiro de poder: solo la cancha (dentro de fieldTransform), no el HUD.
+        world.translate(visuals.shakeX(), visuals.shakeY());
         // Porterías: siempre desde los límites del dominio, que son los que evalúan el gol.
         drawGoal(world, domain.getLeftGoalBounds(), true);
         drawGoal(world, domain.getRightGoalBounds(), false);
+        visuals.drawUnderPlayers(world, domain);
         drawPlayer(world, domain, 1, spriteP1);
         drawPlayer(world, domain, 2, spriteP2);
+        visuals.drawTrail(world, domain);
         drawBall(world, domain);
+        visuals.drawOver(world, domain);
         drawExplosion(world, domain);
         world.dispose();
 
@@ -531,15 +567,36 @@ public class MatchPanel extends JPanel {
         return toScreen.getTranslateY() + logicalY * toScreen.getScaleY();
     }
 
-    /** Dibuja el balón en la caja que le asigna el dominio. */
+    /**
+     * Dibuja el balón en la caja que le asigna el dominio y, si hay un tiro Ilusión, sus balones
+     * falsos: con el mismo sprite, el mismo tipo, la misma mecha y el mismo halo (ninguno), para que
+     * no se pueda distinguir el real. El halo dorado solo aparece si el tiro lo muestra.
+     */
     private void drawBall(Graphics2D g2, HeadSoccer domain) {
         if (domain.getCurrentMatch() == null) {
             return;
         }
+        String ballType = domain.getBallType();
+        boolean halo = domain.isBallPowerHaloVisible();
+        float fuse = domain.getBallFuseTime();
         Rectangle bounds = domain.getBallBounds();
         ballSprite.setDiameter(bounds.width);
-        ballSprite.draw(g2, bounds.x, bounds.y, domain.getBallType(), domain.isBallPowerShot(),
-                domain.getBallFuseTime());
+        ballSprite.draw(g2, bounds.x, bounds.y, ballType, halo, fuse);
+
+        List<Rectangle> decoys = domain.getDecoyBallBounds();
+        if (decoys.size() != decoySprites.size()) {
+            // Aparecieron (o desaparecieron) los falsos: un sprite nuevo por cada uno.
+            decoySprites.clear();
+            for (int i = 0; i < decoys.size(); i++) {
+                decoySprites.add(new BallSprite(bounds.width));
+            }
+        }
+        for (int i = 0; i < decoys.size(); i++) {
+            Rectangle decoy = decoys.get(i);
+            BallSprite sprite = decoySprites.get(i);
+            sprite.setDiameter(decoy.width);
+            sprite.draw(g2, decoy.x, decoy.y, ballType, halo, fuse);
+        }
     }
 
     /** Onda de la explosión de la bomba: crece hasta el radio de impacto mientras se desvanece. */
@@ -637,15 +694,13 @@ public class MatchPanel extends JPanel {
         sprite.draw(g2, domain.getPlayerBounds(playerId), domain.getPlayerScale(playerId),
                 domain.isPlayerFacingRight(playerId), domain.isPlayerStunned(playerId), false,
                 domain.isPlayerKicking(playerId), domain.isPlayerGrounded(playerId),
-                domain.getPlayerVelocityX(playerId), auraColor(domain, playerId));
+                domain.getPlayerVelocityX(playerId), auraVisual(domain, playerId),
+                domain.getPlayerEffectName(playerId));
     }
 
-    /** @return color del aura del jugador (el de su HUD) si tiene el poder activado; null si no */
-    private static Color auraColor(HeadSoccer domain, int playerId) {
-        if (!domain.playerHasAura(playerId)) {
-            return null;
-        }
-        return playerId == 1 ? Theme.PLAYER_ONE : Theme.PLAYER_TWO;
+    /** @return el país del jugador cuyo aura se dibuja si tiene el poder activado; null si no */
+    private static PowerVisual auraVisual(HeadSoccer domain, int playerId) {
+        return domain.playerHasAura(playerId) ? PowerVisual.byCountry(domain.getPlayerCountry(playerId)) : null;
     }
 
     /**
@@ -715,7 +770,39 @@ public class MatchPanel extends JPanel {
         updateHealthBar(barHealthP2, domain, 2);
         updatePowerBar(barPowerP1, domain, 1, POWER_READY_P1);
         updatePowerBar(barPowerP2, domain, 2, domain.isMachineControlled(2) ? POWER_READY_MACHINE : POWER_READY_P2);
+        lblSkillP1.setText(skillText(domain, 1));
+        lblSkillP2.setText(skillText(domain, 2));
+        lblSkillP1.setIcon(hudIcon(skillIcons, PowerVisual.byCountry(domain.getPlayerCountry(1)), SKILL_ICON_SIZE));
+        lblSkillP2.setIcon(hudIcon(skillIcons, PowerVisual.byCountry(domain.getPlayerCountry(2)), SKILL_ICON_SIZE));
+        lblEffectP1.setText(effectText(domain, 1));
+        lblEffectP2.setText(effectText(domain, 2));
+        lblEffectP1.setIcon(hudIcon(effectIcons, PowerVisual.byEffectName(domain.getPlayerEffectName(1)), EFFECT_ICON_SIZE));
+        lblEffectP2.setIcon(hudIcon(effectIcons, PowerVisual.byEffectName(domain.getPlayerEffectName(2)), EFFECT_ICON_SIZE));
         updatePauseButton();
+    }
+
+    /** @return ícono del país escalado para el HUD (en caché), o null si no hay país */
+    private static javax.swing.Icon hudIcon(java.util.Map<PowerVisual, javax.swing.ImageIcon> cache,
+            PowerVisual visual, int size) {
+        if (visual == null) {
+            return null;
+        }
+        return cache.computeIfAbsent(visual, v -> new javax.swing.ImageIcon(PowerIcons.icon(v, size)));
+    }
+
+    /** @return "Tiro: Rayo" con el tiro del país del jugador; un espacio si no hay partido */
+    private static String skillText(HeadSoccer domain, int playerId) {
+        String skill = domain.getPlayerSkillName(playerId);
+        return skill.isEmpty() ? " " : "Tiro: " + skill;
+    }
+
+    /** @return "Electrocutado 2.1 s" mientras el jugador sufre un efecto; un espacio si no */
+    private static String effectText(HeadSoccer domain, int playerId) {
+        String effect = domain.getPlayerEffectName(playerId);
+        if (effect == null) {
+            return " ";
+        }
+        return String.format(Locale.ROOT, "%s %.1f s", effect, domain.getPlayerEffectRemaining(playerId));
     }
 
     /**
@@ -728,6 +815,9 @@ public class MatchPanel extends JPanel {
         boolean ready = !hasAura && domain.isPlayerPowerReady(playerId);
         bar.setOverrideText(hasAura ? POWER_ACTIVE : ready ? readyText : null);
         bar.setPulsing(ready);
+        // El brillo de la barra llena es del color del país del jugador.
+        PowerVisual visual = PowerVisual.byCountry(domain.getPlayerCountry(playerId));
+        bar.setPulseColor(visual != null ? visual.getPrimary() : Color.WHITE);
     }
 
     /**
@@ -763,11 +853,12 @@ public class MatchPanel extends JPanel {
 
     /**
      * Tarjeta de jugador: arriba el nombre con la bandera de su país en la esquina superior
-     * derecha y, debajo, las barras de vida y de poder con su título. La tarjeta de la derecha
+     * derecha y, debajo, las barras de vida y de poder con su título, el nombre del tiro de poder
+     * del jugador y, en color de alerta, el efecto que sufre con su cuenta regresiva. La tarjeta de la derecha
      * (jugador 1) se alinea a la derecha: su nombre queda pegado a la izquierda de la bandera.
      */
     private static JPanel playerCard(JLabel name, CountryFlag flag, JProgressBar health, JProgressBar power,
-            boolean leftSide) {
+            JLabel skill, JLabel effect, boolean leftSide) {
         int alignment = leftSide ? SwingConstants.LEFT : SwingConstants.RIGHT;
         name.setHorizontalAlignment(alignment);
         JPanel nameRow = new JPanel(new BorderLayout(Theme.SPACE_8, 0));
@@ -785,6 +876,10 @@ public class MatchPanel extends JPanel {
         card.add(health, row(2, 4));
         card.add(lblPower, row(3, Theme.SPACE_8));
         card.add(power, row(4, 4));
+        skill.setHorizontalAlignment(alignment);
+        card.add(skill, row(5, 2));
+        effect.setHorizontalAlignment(alignment);
+        card.add(effect, row(6, 0));
         return card;
     }
 

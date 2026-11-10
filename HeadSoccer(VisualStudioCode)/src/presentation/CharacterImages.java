@@ -20,18 +20,6 @@ import javax.swing.SwingUtilities;
  */
 final class CharacterImages {
 
-    /*
-     * Quitar el fondo. El JPG altera el magenta (255, 0, 255), así que se mide el "exceso de
-     * magenta" de cada píxel: spill = min(R, B) - G. En un color neutro mezclado con magenta en
-     * proporción m, spill ≈ 255·m; la piel, el pelo y los guayos tienen spill ≤ 0.
-     *   spill ≤ SPILL_OPAQUE        → píxel del personaje, intacto.
-     *   spill ≥ SPILL_TRANSPARENT   → fondo, transparente (también R>180, B>180 y G<90).
-     *   entre ambos (borde)         → alfa gradual y se "desmezcla" el magenta del color.
-     */
-    private static final int SPILL_OPAQUE = 50;
-    private static final int SPILL_TRANSPARENT = 170;
-    private static final int KEY_MIN_RED_BLUE = 180;
-    private static final int KEY_MAX_GREEN = 90;
     /** Alfa mínimo para que un píxel cuente en el contorno del personaje. */
     private static final int MIN_VISIBLE_ALPHA = 32;
     /** Margen (px) alrededor del contorno al recortar. */
@@ -128,39 +116,9 @@ final class CharacterImages {
         return raw == null ? null : removeMagenta(raw);
     }
 
-    /** Copia la imagen a ARGB con el fondo magenta transparente y el borde desmagentizado. */
+    /** Copia la imagen a ARGB sin el fondo magenta (ver {@link MagentaKey#removeAll}). */
     static BufferedImage removeMagenta(BufferedImage source) {
-        int w = source.getWidth();
-        int h = source.getHeight();
-        int[] pixels = source.getRGB(0, 0, w, h, null, 0, w);
-        for (int i = 0; i < pixels.length; i++) {
-            int r = (pixels[i] >> 16) & 0xFF;
-            int g = (pixels[i] >> 8) & 0xFF;
-            int b = pixels[i] & 0xFF;
-            int spill = Math.min(r, b) - g;
-            boolean nearMagenta = r > KEY_MIN_RED_BLUE && b > KEY_MIN_RED_BLUE && g < KEY_MAX_GREEN;
-            if (nearMagenta || spill >= SPILL_TRANSPARENT) {
-                pixels[i] = 0;
-            } else if (spill <= SPILL_OPAQUE) {
-                pixels[i] = 0xFF000000 | (r << 16) | (g << 8) | b;
-            } else {
-                // Borde: el píxel es color·(1-m) + magenta·m. Se despeja el color y el alfa baja.
-                float m = spill / 255f;
-                int alpha = Math.round(255f * (SPILL_TRANSPARENT - spill) / (SPILL_TRANSPARENT - SPILL_OPAQUE));
-                r = unmix(r, m, 255);
-                g = unmix(g, m, 0);
-                b = unmix(b, m, 255);
-                pixels[i] = (alpha << 24) | (r << 16) | (g << 8) | b;
-            }
-        }
-        BufferedImage result = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        result.setRGB(0, 0, w, h, pixels, 0, w);
-        return result;
-    }
-
-    private static int unmix(int channel, float magentaShare, int magentaChannel) {
-        float value = (channel - magentaShare * magentaChannel) / (1 - magentaShare);
-        return Math.max(0, Math.min(255, Math.round(value)));
+        return MagentaKey.removeAll(source);
     }
 
     /** @return recuadro de los píxeles visibles con un pequeño margen (toda la imagen si no hay) */
@@ -189,7 +147,7 @@ final class CharacterImages {
     }
 
     /** Copia compacta del recuadro (libera el resto de la imagen original). */
-    private static BufferedImage crop(BufferedImage image, Rectangle box) {
+    static BufferedImage crop(BufferedImage image, Rectangle box) {
         Rectangle clipped = box.intersection(new Rectangle(0, 0, image.getWidth(), image.getHeight()));
         BufferedImage result = new BufferedImage(clipped.width, clipped.height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = result.createGraphics();
