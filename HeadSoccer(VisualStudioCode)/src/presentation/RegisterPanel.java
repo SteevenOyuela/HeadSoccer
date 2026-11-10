@@ -113,9 +113,13 @@ public class RegisterPanel extends BackgroundPanel {
         int boxHeight = (int) Math.round(h * BOX_BOTTOM) - boxY;
         pnlForm.setBounds(boxX + Theme.SPACE_32, boxY, boxWidth - 2 * Theme.SPACE_32, boxHeight);
 
-        int buttonY = h - Theme.SPACE_16 - BUTTON_HEIGHT;
-        btnBack.setBounds(Theme.SPACE_16, buttonY, BACK_BUTTON_WIDTH, BUTTON_HEIGHT);
-        btnContinue.setBounds(w - Theme.SPACE_16 - CONTINUE_BUTTON_WIDTH, buttonY, CONTINUE_BUTTON_WIDTH, BUTTON_HEIGHT);
+        int margin = scaled(Theme.SPACE_16);
+        int buttonHeight = scaled(BUTTON_HEIGHT);
+        int continueWidth = scaled(CONTINUE_BUTTON_WIDTH);
+        int buttonY = h - margin - buttonHeight;
+        btnBack.setBounds(margin, buttonY, scaled(BACK_BUTTON_WIDTH), buttonHeight);
+        btnContinue.setBounds(w - margin - continueWidth, buttonY, continueWidth, buttonHeight);
+        scaleButtonText(btnBack, btnContinue);
     }
 
     /** Fila del formulario a todo el ancho; GridBagLayout centra el bloque en el recuadro. */

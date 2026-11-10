@@ -25,6 +25,13 @@ public abstract class Ball {
     /** El balón está apoyado (en el suelo o sobre un travesaño) en este cuadro. */
     protected boolean onGround;
 
+    /** Segundos que el balón conserva la marca de tiro de poder si nadie la borra antes. */
+    public static final float POWER_SHOT_MAX_TIME = 3.0f;
+    /** Jugador (1 o 2) cuyo tiro de poder lleva el balón; 0 si no lleva ninguno. */
+    protected int powerShotOwnerId;
+    /** Segundos desde que se marcó el tiro de poder. */
+    protected float powerShotTime;
+
     protected Ball(float radius) {
         this.radius = radius;
     }
@@ -67,7 +74,53 @@ public abstract class Ball {
         velocityY = 0;
         lastTouchPlayerId = 0;
         onGround = false;
+        clearPowerShot();
         onReset();
+    }
+
+    /**
+     * Un jugador toca el balón (patada o cabeceo). Si el balón llevaba el tiro de poder del otro
+     * jugador, la marca se borra; si lo vuelve a tocar el mismo dueño, se conserva.
+     */
+    public void registerTouch(int playerId) {
+        lastTouchPlayerId = playerId;
+        if (powerShotOwnerId != 0 && powerShotOwnerId != playerId) {
+            clearPowerShot();
+        }
+    }
+
+    /** Marca el balón como tiro de poder del jugador y reinicia su tiempo. */
+    public void markPowerShot(int playerId) {
+        powerShotOwnerId = playerId;
+        powerShotTime = 0;
+    }
+
+    public void clearPowerShot() {
+        powerShotOwnerId = 0;
+        powerShotTime = 0;
+    }
+
+    /**
+     * Avanza el tiempo de la marca de tiro de poder; al llegar a {@link #POWER_SHOT_MAX_TIME}
+     * se borra.
+     */
+    public void updatePowerShot(float dt) {
+        if (powerShotOwnerId == 0) {
+            return;
+        }
+        powerShotTime += dt;
+        if (powerShotTime >= POWER_SHOT_MAX_TIME - 1e-4f) {
+            clearPowerShot();
+        }
+    }
+
+    public boolean hasPowerShot() {
+        return powerShotOwnerId != 0;
+    }
+
+    /** @return jugador dueño del tiro de poder que lleva el balón, o 0 si no lleva ninguno */
+    public int getPowerShotOwnerId() {
+        return powerShotOwnerId;
     }
 
     /** Se llama en cada saque; la bomba enciende aquí su mecha. */

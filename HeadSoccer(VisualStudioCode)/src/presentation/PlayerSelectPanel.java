@@ -1,29 +1,33 @@
 package presentation;
 
-import domain.HeadSoccer;
 import domain.DOPOSoccerException;
+import domain.HeadSoccer;
 import domain.Profile;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.Timer;
 
 /**
- * Selección de jugadores (Jugador vs Jugador o Jugador vs Máquina). El jugador 1 es siempre el
- * usuario registrado: aparece a la derecha, con su nombre fijo, y solo elige su país. El jugador 2,
- * a la izquierda, escribe su nombre y elige su país; en Jugador vs Máquina es la máquina y se
- * elige su perfil. Debajo del "VS" se fija la duración (minutos) o la meta de goles, según el
- * tipo de partido. "Elegir estadio" valida la configuración y pasa a la selección de estadio.
+ * Selección de jugadores (Jugador vs Jugador o Jugador vs Máquina), después de la selección de
+ * personaje: dentro de cada aro aparece el personaje que eligió ese jugador. El jugador 1 es
+ * siempre el usuario registrado: aparece a la derecha, con su nombre fijo, y solo elige su país.
+ * El jugador 2, a la izquierda, escribe su nombre y elige su país; en Jugador vs Máquina es la
+ * máquina y solo se elige su perfil: su personaje y su país los sortea el dominio al crear el
+ * partido. Debajo del "VS" se fija la duración (minutos) o la meta de goles, según el tipo de
+ * partido. "Elegir estadio" valida la configuración y pasa a la selección de estadio.
  */
 public class PlayerSelectPanel extends BackgroundPanel {
 
-    private static final String BACKGROUND_IMAGE = "Imagen_Capa_4";
+    private static final String BACKGROUND_IMAGE = "Imagen_Capa_4_1";
 
     /*
      * Zonas medidas sobre Imagen_Capa_4, como fracción del ancho/alto de la imagen (la imagen se
@@ -47,10 +51,12 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private static final double PARAM_TOP = 0.722;
     private static final double PARAM_BOTTOM = 0.818;
 
-    /** Escala del personaje dentro del aro (cabe holgado en el círculo interior). */
-    private static final float PREVIEW_SCALE = 2.0f;
-    /** Repintado de la vista previa (≈30 FPS) para que los personajes parpadeen. */
-    private static final int PREVIEW_DELAY_MS = 33;
+    /** Caja del personaje dentro del aro (el interior del aro mide ≈0.21 × 0.31 de la imagen). */
+    private static final double PORTRAIT_WIDTH = 0.150;
+    private static final double PORTRAIT_HEIGHT = 0.240;
+    /** Texto del país y del personaje de la máquina, que se sortean al crear el partido. */
+    private static final String RANDOM_TEXT = "Aleatorio";
+    private static final Font MYSTERY_FONT = new Font(Theme.FONT_FAMILY, Font.BOLD, 96);
 
     private static final int BUTTON_HEIGHT = 50;
     private static final int BACK_BUTTON_WIDTH = 344;
@@ -59,9 +65,12 @@ public class PlayerSelectPanel extends BackgroundPanel {
 
     private final HeadSoccerGUI gui;
 
-    /** Configuración elegida en el menú; la fija {@link #prepareSelection(String, String)}. */
+    /** Configuración elegida en el menú; la fija {@link #prepareSelection}. */
     private String modality = HeadSoccer.MODALITY_PVP;
     private String matchType = HeadSoccer.MATCH_BY_TIME;
+    /** Personajes elegidos en la selección de personaje; el de la máquina es null (se sortea). */
+    private CharacterSkin characterP1;
+    private CharacterSkin characterP2;
     /** Usuario cuyo nombre y país ya se cargaron en el jugador 1 (para no pisar su país elegido). */
     private String loadedProfileName;
 
@@ -70,6 +79,7 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private JPanel pnlAIProfile;
     private JPanel pnlCountryP1;
     private JPanel pnlCountryP2;
+    private JPanel pnlCountryMachine;
     private JPanel pnlMinutes;
     private JPanel pnlGoalLimit;
     private JTextField txtNameP1;
@@ -82,9 +92,9 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private JButton btnBack;
     private JButton btnNext;
 
-    private CharacterSprite spriteP1;
-    private CharacterSprite spriteP2;
-    private Timer previewTimer;
+    /** Retratos ya escalados al tamaño del aro (se rehacen si cambia el personaje o el tamaño). */
+    private BufferedImage imgPortraitP1;
+    private BufferedImage imgPortraitP2;
 
     public PlayerSelectPanel(HeadSoccerGUI gui) {
         super(BACKGROUND_IMAGE);
@@ -106,6 +116,9 @@ public class PlayerSelectPanel extends BackgroundPanel {
         pnlNameP2 = FormFields.labeledField("Nombre o usuario", txtNameP2);
         pnlCountryP1 = FormFields.labeledField("Seleccionar el país", cmbCountryP1);
         pnlCountryP2 = FormFields.labeledField("Seleccionar el país", cmbCountryP2);
+        JTextField txtMachineCountry = FormFields.textField(RANDOM_TEXT, FormFields.MAX_NAME_LENGTH, null);
+        FormFields.makeReadOnly(txtMachineCountry, "El país y el personaje de la máquina se sortean al iniciar el partido");
+        pnlCountryMachine = FormFields.labeledField("País de la máquina", txtMachineCountry);
 
         cmbAIProfile = FormFields.styledCombo(new JComboBox<>(HeadSoccer.AI_PROFILES));
         pnlAIProfile = FormFields.labeledField("Perfil de la máquina", cmbAIProfile);
@@ -121,17 +134,15 @@ public class PlayerSelectPanel extends BackgroundPanel {
         cmbGoalLimit.setSelectedItem(HeadSoccer.DEFAULT_GOAL_LIMIT);
         pnlGoalLimit = FormFields.labeledField("Goles para ganar", cmbGoalLimit);
 
-        btnBack = new ArcadeButton("Volver al menú principal");
+        btnBack = new ArcadeButton("Volver a personajes");
         btnNext = new ArcadeButton("Elegir estadio");
-
-        spriteP1 = new CharacterSprite(1);
-        spriteP2 = new CharacterSprite(2);
 
         add(pnlNameP1);
         add(pnlNameP2);
         add(pnlAIProfile);
         add(pnlCountryP1);
         add(pnlCountryP2);
+        add(pnlCountryMachine);
         add(pnlMinutes);
         add(pnlGoalLimit);
         add(btnBack);
@@ -139,43 +150,45 @@ public class PlayerSelectPanel extends BackgroundPanel {
     }
 
     public void prepareActions() {
-        // La vista previa cambia de bandera en cuanto se elige otro país.
-        cmbCountryP1.addActionListener(e -> repaint());
-        cmbCountryP2.addActionListener(e -> repaint());
         txtNameP2.addActionListener(e -> goToStadiumSelect());
         txtMatchParam.addActionListener(e -> goToStadiumSelect());
 
-        btnBack.addActionListener(e -> backToMenu());
+        btnBack.addActionListener(e -> gui.backToCharacterSelect());
         btnNext.addActionListener(e -> goToStadiumSelect());
-
-        previewTimer = new Timer(PREVIEW_DELAY_MS, e -> repaint());
     }
 
     /**
-     * Prepara la pantalla con la modalidad y el tipo de partido elegidos en el menú.
+     * Prepara la pantalla con la modalidad y el tipo de partido elegidos en el menú y los
+     * personajes elegidos en la selección de personaje.
      * El jugador 1 toma el nombre del usuario registrado (y su país favorito la primera vez).
      * En Jugador vs Máquina, el nombre del jugador 2 se reemplaza por el perfil de la máquina;
      * según el tipo de partido se pide la duración en minutos o la meta de goles.
      * Conserva los demás datos de la selección anterior para no tener que reescribirlos.
      */
-    public void prepareSelection(String modality, String matchType) {
+    public void prepareSelection(String modality, String matchType, String player1CharacterId,
+            String player2CharacterId) {
         this.modality = modality;
         this.matchType = matchType;
+        this.characterP1 = CharacterSkin.byId(player1CharacterId);
+        this.characterP2 = CharacterSkin.byId(player2CharacterId);
+        imgPortraitP1 = null;
+        imgPortraitP2 = null;
         loadRegisteredProfile();
         boolean againstMachine = HeadSoccer.MODALITY_PVM.equals(modality);
         pnlNameP2.setVisible(!againstMachine);
         pnlAIProfile.setVisible(againstMachine);
+        // Contra la máquina solo se elige su perfil: país y personaje se sortean en el dominio.
+        pnlCountryP2.setVisible(!againstMachine);
+        pnlCountryMachine.setVisible(againstMachine);
         boolean byGoals = HeadSoccer.MATCH_BY_GOALS.equals(matchType);
         pnlMinutes.setVisible(!byGoals);
         pnlGoalLimit.setVisible(byGoals);
         resumeSelection();
     }
 
-    /** Reanuda la vista previa y el foco al (re)entrar a la pantalla, sin tocar los datos elegidos. */
+    /** Devuelve el foco al (re)entrar a la pantalla, sin tocar los datos elegidos. */
     public void resumeSelection() {
-        spriteP1.resetFacing();
-        spriteP2.resetFacing();
-        previewTimer.start();
+        repaint();
         if (pnlNameP2.isVisible()) {
             txtNameP2.requestFocusInWindow();
         }
@@ -206,8 +219,9 @@ public class PlayerSelectPanel extends BackgroundPanel {
             int targetValue = readTargetValue();
             gui.getDomain().validateMatchSettings(modality, aiProfile, matchType, targetValue);
             MatchSetup setup = new MatchSetup(modality, aiProfile, matchType, targetValue,
-                    name1, (String) cmbCountryP1.getSelectedItem(), name2, (String) cmbCountryP2.getSelectedItem());
-            previewTimer.stop();
+                    name1, (String) cmbCountryP1.getSelectedItem(), characterP1.getCharacterId(),
+                    name2, againstMachine ? null : (String) cmbCountryP2.getSelectedItem(),
+                    againstMachine ? null : characterP2.getCharacterId());
             gui.showStadiumSelect(setup);
         } catch (DOPOSoccerException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error de Configuración", JOptionPane.ERROR_MESSAGE);
@@ -227,13 +241,6 @@ public class PlayerSelectPanel extends BackgroundPanel {
         } catch (NumberFormatException e) {
             throw new DOPOSoccerException(DOPOSoccerException.INVALID_MATCH_PARAMETER, e);
         }
-    }
-
-    /** Detiene la vista previa (y el partido, si quedó activo) y regresa al menú principal. */
-    private void backToMenu() {
-        previewTimer.stop();
-        gui.stopMatchLoop();
-        gui.showScreen(HeadSoccerGUI.MENU);
     }
 
     /**
@@ -257,6 +264,7 @@ public class PlayerSelectPanel extends BackgroundPanel {
         pnlAIProfile.setBounds(p2X, nameY, groupWidth, nameHeight);
         pnlCountryP1.setBounds(p1X, countryY, groupWidth, countryHeight);
         pnlCountryP2.setBounds(p2X, countryY, groupWidth, countryHeight);
+        pnlCountryMachine.setBounds(p2X, countryY, groupWidth, countryHeight);
 
         int paramWidth = (int) Math.round(w * PARAM_WIDTH);
         int paramX = centeredX(w, PARAM_CENTER_X, paramWidth);
@@ -265,31 +273,72 @@ public class PlayerSelectPanel extends BackgroundPanel {
         pnlMinutes.setBounds(paramX, paramY, paramWidth, paramHeight);
         pnlGoalLimit.setBounds(paramX, paramY, paramWidth, paramHeight);
 
-        int buttonY = h - Theme.SPACE_16 - BUTTON_HEIGHT;
-        btnBack.setBounds(Theme.SPACE_16, buttonY, BACK_BUTTON_WIDTH, BUTTON_HEIGHT);
-        btnNext.setBounds(w - Theme.SPACE_16 - START_BUTTON_WIDTH, buttonY, START_BUTTON_WIDTH, BUTTON_HEIGHT);
+        int margin = scaled(Theme.SPACE_16);
+        int buttonHeight = scaled(BUTTON_HEIGHT);
+        int nextWidth = scaled(START_BUTTON_WIDTH);
+        int buttonY = h - margin - buttonHeight;
+        btnBack.setBounds(margin, buttonY, scaled(BACK_BUTTON_WIDTH), buttonHeight);
+        btnNext.setBounds(w - margin - nextWidth, buttonY, nextWidth, buttonHeight);
+        scaleButtonText(btnBack, btnNext);
     }
 
-    /** Fondo y, dentro de cada aro, el personaje con la bandera de su país en la frente. */
+    /**
+     * Fondo y, dentro de cada aro, la imagen idle del personaje de ese jugador. El jugador 1 (aro
+     * derecho) se voltea para mirar hacia el centro, como empieza en la cancha.
+     */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        drawPreview(g2, spriteP1, CIRCLE_CENTER_X_P1, (String) cmbCountryP1.getSelectedItem());
-        drawPreview(g2, spriteP2, CIRCLE_CENTER_X_P2, (String) cmbCountryP2.getSelectedItem());
+        imgPortraitP1 = drawPortrait(g2, characterP1, imgPortraitP1, CIRCLE_CENTER_X_P1, true);
+        if (HeadSoccer.MODALITY_PVM.equals(modality)) {
+            drawMysteryCharacter(g2, CIRCLE_CENTER_X_P2);
+        } else {
+            imgPortraitP2 = drawPortrait(g2, characterP2, imgPortraitP2, CIRCLE_CENTER_X_P2, false);
+        }
         g2.dispose();
     }
 
-    private void drawPreview(Graphics2D g2, CharacterSprite sprite, double centerX, String country) {
-        Rectangle box = previewBounds(centerX);
-        sprite.draw(g2, box.x, box.y, country, PREVIEW_SCALE, false, false);
+    /** Personaje de la máquina aún sin sortear: un "?" grande dentro del aro. */
+    private void drawMysteryCharacter(Graphics2D g2, double centerX) {
+        Rectangle box = portraitBounds(centerX);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setFont(MYSTERY_FONT);
+        FontMetrics metrics = g2.getFontMetrics();
+        String mark = "?";
+        int x = (int) Math.round(box.getCenterX()) - metrics.stringWidth(mark) / 2;
+        int y = (int) Math.round(box.getCenterY()) + metrics.getAscent() / 2 - metrics.getDescent();
+        g2.setColor(Theme.TEXT_SHADOW);
+        g2.drawString(mark, x + 3, y + 3);
+        g2.setColor(Theme.TEXT_ON_DARK);
+        g2.drawString(mark, x, y);
+        g2.setFont(Theme.SECTION);
+        FontMetrics small = g2.getFontMetrics();
+        g2.setColor(Theme.TEXT_BLACK);
+        g2.drawString(RANDOM_TEXT, (int) Math.round(box.getCenterX()) - small.stringWidth(RANDOM_TEXT) / 2,
+                box.y + box.height);
     }
 
-    /** Caja del personaje de vista previa: centrada en el aro del jugador. */
-    private Rectangle previewBounds(double centerX) {
-        int width = Math.round(HeadSoccer.PLAYER_BASE_WIDTH * PREVIEW_SCALE);
-        int height = Math.round(HeadSoccer.PLAYER_BASE_HEIGHT * PREVIEW_SCALE);
+    /** @return el retrato escalado que se dibujó (para reutilizarlo en el siguiente repintado) */
+    private BufferedImage drawPortrait(Graphics2D g2, CharacterSkin skin, BufferedImage scaled,
+            double centerX, boolean mirrored) {
+        BufferedImage source = skin != null ? CharacterImages.portrait(skin) : null;
+        if (source == null) {
+            return null;
+        }
+        Rectangle target = CharacterImages.fit(source.getWidth(), source.getHeight(), portraitBounds(centerX), false);
+        if (scaled == null || scaled.getWidth() != target.width || scaled.getHeight() != target.height) {
+            scaled = CharacterImages.scale(source, target.width, target.height);
+        }
+        CharacterImages.draw(g2, scaled, target, mirrored);
+        return scaled;
+    }
+
+    /** Caja del retrato: centrada en el aro del jugador. */
+    private Rectangle portraitBounds(double centerX) {
+        int width = (int) Math.round(getWidth() * PORTRAIT_WIDTH);
+        int height = (int) Math.round(getHeight() * PORTRAIT_HEIGHT);
         int x = centeredX(getWidth(), centerX, width);
         int y = (int) Math.round(getHeight() * CIRCLE_CENTER_Y) - height / 2;
         return new Rectangle(x, y, width, height);

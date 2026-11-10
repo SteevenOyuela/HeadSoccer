@@ -65,19 +65,6 @@ public final class Theme {
     /** Botones arcade compactos del HUD. */
     public static final Font HUD_BUTTON = new Font("Impact", Font.ITALIC, 16);
 
-    /** Botines: negros con un reflejo sutil para que no se vean planos. */
-    public static final Color BOOT_BLACK = new Color(0x111111);
-    public static final Color BOOT_BLACK_LIGHT = new Color(0x3A3A3A);
-    public static final Color BOOT_SOLE = new Color(0xE5E7EB);
-
-    /** Paletas de piel humanas (claro, base, sombra, contorno). */
-    public static final Color[] SKIN_P1 = {
-        new Color(0xFDE7C8), new Color(0xE8B98A), new Color(0xB07A4A), new Color(0x5A3A1E)
-    };
-    public static final Color[] SKIN_P2 = {
-        new Color(0xE8C39E), new Color(0xC98B5A), new Color(0x8A5730), new Color(0x3E2412)
-    };
-
     public static final int SPACE_8 = 8;
     public static final int SPACE_16 = 16;
     public static final int SPACE_24 = 24;

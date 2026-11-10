@@ -1,5 +1,6 @@
 package presentation;
 
+import domain.HeadSoccer;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import javax.swing.BorderFactory;
@@ -68,7 +69,7 @@ final class FormFields {
     }
 
     static JComboBox<String> countryCombo(String selected) {
-        JComboBox<String> combo = styledCombo(new JComboBox<>(CharacterSprite.COUNTRIES));
+        JComboBox<String> combo = styledCombo(new JComboBox<>(HeadSoccer.COUNTRIES));
         combo.setSelectedItem(selected);
         return combo;
     }

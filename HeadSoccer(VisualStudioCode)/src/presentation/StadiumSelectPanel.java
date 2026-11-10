@@ -113,7 +113,9 @@ public class StadiumSelectPanel extends BackgroundPanel {
         try {
             gui.getDomain().createNewMatch(setup.getModality(), setup.getAIProfile(), setup.getMatchType(),
                     setup.getTargetValue(), setup.getPlayer1Name(), setup.getPlayer1Country(),
-                    setup.getPlayer2Name(), setup.getPlayer2Country(), selectedStadium.getStadiumName(),
+                    setup.getPlayer1CharacterId(),
+                    setup.getPlayer2Name(), setup.getPlayer2Country(), setup.getPlayer2CharacterId(),
+                    selectedStadium.getStadiumName(),
                     (String) cmbBallType.getSelectedItem());
             gui.showMatch();
         } catch (DOPOSoccerException ex) {
@@ -131,15 +133,22 @@ public class StadiumSelectPanel extends BackgroundPanel {
         pnlGrid.setBounds(gridX, gridY, (int) Math.round(w * GRID_RIGHT) - gridX,
                 (int) Math.round(h * GRID_BOTTOM) - gridY);
 
-        int buttonY = h - Theme.SPACE_16 - BUTTON_HEIGHT;
-        btnBack.setBounds(Theme.SPACE_16, buttonY, BACK_BUTTON_WIDTH, BUTTON_HEIGHT);
-        btnStart.setBounds(w - Theme.SPACE_16 - START_BUTTON_WIDTH, buttonY, START_BUTTON_WIDTH, BUTTON_HEIGHT);
-        int comboX = w - Theme.SPACE_16 - START_BUTTON_WIDTH - Theme.SPACE_16 - BALL_COMBO_WIDTH;
-        cmbBallType.setBounds(comboX, buttonY + (BUTTON_HEIGHT - FormFields.FIELD_HEIGHT) / 2,
-                BALL_COMBO_WIDTH, FormFields.FIELD_HEIGHT);
-        int ballLabelX = comboX - Theme.SPACE_8 - BALL_LABEL_WIDTH;
-        lblBallType.setBounds(ballLabelX, buttonY, BALL_LABEL_WIDTH, BUTTON_HEIGHT);
-        int labelX = Theme.SPACE_16 + BACK_BUTTON_WIDTH + Theme.SPACE_16;
-        lblSelectedStadium.setBounds(labelX, buttonY, ballLabelX - Theme.SPACE_16 - labelX, BUTTON_HEIGHT);
+        int margin = scaled(Theme.SPACE_16);
+        int buttonHeight = scaled(BUTTON_HEIGHT);
+        int backWidth = scaled(BACK_BUTTON_WIDTH);
+        int startWidth = scaled(START_BUTTON_WIDTH);
+        int comboWidth = scaled(BALL_COMBO_WIDTH);
+        int comboHeight = scaled(FormFields.FIELD_HEIGHT);
+        int ballLabelWidth = scaled(BALL_LABEL_WIDTH);
+        int buttonY = h - margin - buttonHeight;
+        btnBack.setBounds(margin, buttonY, backWidth, buttonHeight);
+        btnStart.setBounds(w - margin - startWidth, buttonY, startWidth, buttonHeight);
+        scaleButtonText(btnBack, btnStart);
+        int comboX = w - margin - startWidth - margin - comboWidth;
+        cmbBallType.setBounds(comboX, buttonY + (buttonHeight - comboHeight) / 2, comboWidth, comboHeight);
+        int ballLabelX = comboX - scaled(Theme.SPACE_8) - ballLabelWidth;
+        lblBallType.setBounds(ballLabelX, buttonY, ballLabelWidth, buttonHeight);
+        int labelX = margin + backWidth + margin;
+        lblSelectedStadium.setBounds(labelX, buttonY, ballLabelX - margin - labelX, buttonHeight);
     }
 }

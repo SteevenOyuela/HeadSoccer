@@ -13,6 +13,7 @@ import domain.DOPOSoccerException;
 import domain.HeadSoccer;
 import domain.Match;
 import domain.Player;
+import domain.PlayerStats;
 import domain.Soccer;
 import domain.Stadium;
 
@@ -56,7 +57,7 @@ public class HeadSoccerCycle3Test {
     }
 
     private Player playerOnGround(int id, float x) throws DOPOSoccerException {
-        Character character = new Character("Tester " + id, "Colombia", 3, 3, 3, null);
+        Character character = new Character("Tester " + id, "Colombia", new PlayerStats(), null);
         Player player = new Player(id, character, x, groundY - Player.BASE_HEIGHT);
         player.updatePhysics(DT, Match.GRAVITY, groundY, field.x, field.x + field.width);
         return player;
@@ -114,8 +115,8 @@ public class HeadSoccerCycle3Test {
         Bomb bomb = new Bomb();
         bomb.resetPosition(500, groundY - Bomb.RADIUS);
         bomb.iniciarTemporizador();
-        Character near = new Character("Cerca", "Colombia", 3, 3, 3, null);
-        Character far = new Character("Lejos", "Brasil", 3, 3, 3, null);
+        Character near = new Character("Cerca", "Colombia", new PlayerStats(), null);
+        Character far = new Character("Lejos", "Brasil", new PlayerStats(), null);
 
         for (int i = 0; i < 9; i++) {
             bomb.updatePhysics(1.0f, Match.GRAVITY, GROUND_FRICTION);
@@ -134,11 +135,11 @@ public class HeadSoccerCycle3Test {
     }
 
     @Test
-    public void shouldKickHarderWithHigherStrength() throws DOPOSoccerException {
+    public void shouldKickBallWithTheSameForceWhateverTheKickStat() throws DOPOSoccerException {
         float[] kickSpeed = new float[2];
-        int[] strengths = { 1, 5 };
-        for (int i = 0; i < strengths.length; i++) {
-            Character character = new Character("Pateador", "Colombia", 3, 3, strengths[i], null);
+        int[] kicks = { 1, 10 };
+        for (int i = 0; i < kicks.length; i++) {
+            Character character = new Character("Pateador", "Colombia", new PlayerStats(1, 1, kicks[i], 1), null);
             Player player = new Player(2, character, 400, groundY - Player.BASE_HEIGHT);
             player.updatePhysics(DT, Match.GRAVITY, groundY, field.x, field.x + field.width);
             Soccer ball = new Soccer();
@@ -151,24 +152,26 @@ public class HeadSoccerCycle3Test {
             assertTrue("La patada eleva el balón", ball.getVelocityY() < 0);
             assertEquals(2, ball.getLastTouchPlayerId());
         }
-        assertTrue(kickSpeed[1] > kickSpeed[0]);
+        // Kick solo cambia el daño al rival, no la fuerza con la que sale el balón.
+        assertEquals(kickSpeed[0], kickSpeed[1], DELTA);
     }
 
     @Test
-    public void shouldStunOpponentWhenKickedAtContactDistance() throws DOPOSoccerException {
+    public void shouldDamageButNotStunOpponentWhenKickedAtContactDistance() throws DOPOSoccerException {
         Player kicker = playerOnGround(2, 400);
         Player close = playerOnGround(1, 400 + Player.BASE_WIDTH + 4);
         Player distant = playerOnGround(1, 400 + Player.BASE_WIDTH + 200);
 
         kicker.kick(new Soccer(), distant);
-        assertFalse(distant.getCharacter().isStunned());
+        assertEquals(100, distant.getCharacter().getCurrentHealth());
 
         for (int i = 0; i < 30; i++) {
             kicker.updatePhysics(DT, Match.GRAVITY, groundY, field.x, field.x + field.width);
         }
         kicker.kick(new Soccer(), close);
 
-        assertTrue(close.getCharacter().isStunned());
+        assertEquals(100 - 10, close.getCharacter().getCurrentHealth());
+        assertFalse("La patada ya no aturde por sí misma", close.getCharacter().isStunned());
         assertTrue(kicker.isKicking());
     }
 

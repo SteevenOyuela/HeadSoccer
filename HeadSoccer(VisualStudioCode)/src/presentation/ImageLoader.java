@@ -12,59 +12,86 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
 /**
- * Carga imágenes de fondo buscándolas en el classpath y en el sistema de archivos, sin importar
- * la extensión. Las imágenes del juego viven en la carpeta {@value #IMAGE_FOLDER}, dentro de
- * {@code HeadSoccer(VisualStudioCode)/}, junto a {@code src/} y {@code lib/}; también se aceptan
- * sueltas junto al directorio de trabajo.
- * Las imágenes muy grandes se leen submuestreadas para no agotar la memoria.
+ * Carga imágenes buscándolas en el classpath y en el sistema de archivos, sin importar la
+ * extensión. Los fondos viven en {@value #IMAGE_FOLDER} y los personajes en
+ * {@value #CHARACTER_FOLDER}{@code <Carpeta>/}, ambas dentro de {@code HeadSoccer(VisualStudioCode)/},
+ * junto a {@code src/} y {@code lib/}; los fondos también se aceptan sueltos junto al directorio
+ * de trabajo. Las imágenes muy grandes se leen submuestreadas para no agotar la memoria.
  */
 public final class ImageLoader {
 
     /** Carpeta donde están las imágenes de las capas (fondos de cada pantalla y estadios). */
-    public static final String IMAGE_FOLDER = "Imagenes_Capas/";
+    public static final String IMAGE_FOLDER = "layerResources/";
+    /** Carpeta con una subcarpeta de imágenes por personaje. */
+    public static final String CHARACTER_FOLDER = "characterResources/";
 
-    /** Ancho máximo con el que se conserva una imagen en memoria. */
+    /** Ancho máximo con el que se conserva un fondo en memoria. */
     private static final int MAX_WIDTH = 2048;
+    /** Ancho máximo de las imágenes de personaje (se dibujan pequeñas). */
+    private static final int CHARACTER_MAX_WIDTH = 512;
     private static final String[] EXTENSIONS = { ".jpg", ".png", ".jpeg" };
-    private static final String[] CLASSPATH_FOLDERS = {
-        "/" + IMAGE_FOLDER, "/", "/images/", "/presentation/images/"
-    };
-    /** Carpeta del proyecto dentro del repositorio; la de imágenes vive dentro de ella. */
+    /** Carpeta del proyecto dentro del repositorio; las de imágenes viven dentro de ella. */
     private static final String PROJECT_FOLDER = "HeadSoccer(VisualStudioCode)/";
-    /**
-     * Rutas relativas al directorio de trabajo, en orden:
-     * desde {@code HeadSoccer(VisualStudioCode)/} (como se ejecuta normalmente),
-     * desde la raíz del repositorio (el botón Ejecutar de VS Code con la raíz abierta),
-     * desde una subcarpeta del proyecto ({@code src/}, {@code out/}) y, por último, sueltas.
-     */
-    private static final String[] FILE_FOLDERS = {
-        IMAGE_FOLDER, PROJECT_FOLDER + IMAGE_FOLDER, "../" + IMAGE_FOLDER, "", "images/"
-    };
 
     private ImageLoader() {
     }
 
     /**
-     * Busca la imagen por nombre base (sin extensión).
+     * Busca un fondo por nombre base (sin extensión).
      *
      * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
      */
     public static BufferedImage load(String baseName) {
+        return find(baseName, MAX_WIDTH,
+                new String[] { "/" + IMAGE_FOLDER, "/", "/images/", "/presentation/images/" },
+                fileFolders(IMAGE_FOLDER, "", "images/"));
+    }
+
+    /**
+     * Busca una imagen de personaje en {@value #CHARACTER_FOLDER}{@code folder/}, reducida a
+     * unos {@value #CHARACTER_MAX_WIDTH} px de ancho.
+     *
+     * @param folder   carpeta del personaje (su id en el dominio)
+     * @param baseName nombre del archivo sin extensión (idle, run_1, ...)
+     * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
+     */
+    public static BufferedImage loadCharacter(String folder, String baseName) {
+        String relative = CHARACTER_FOLDER + folder + "/";
+        return find(baseName, CHARACTER_MAX_WIDTH, new String[] { "/" + relative }, fileFolders(relative));
+    }
+
+    /**
+     * Rutas relativas al directorio de trabajo, en orden: desde {@code HeadSoccer(VisualStudioCode)/}
+     * (como se ejecuta normalmente), desde la raíz del repositorio (el botón Ejecutar de VS Code con
+     * la raíz abierta), desde una subcarpeta del proyecto ({@code src/}, {@code out/}) y, por
+     * último, las carpetas extra.
+     */
+    private static String[] fileFolders(String folder, String... extra) {
+        String[] folders = new String[3 + extra.length];
+        folders[0] = folder;
+        folders[1] = PROJECT_FOLDER + folder;
+        folders[2] = "../" + folder;
+        System.arraycopy(extra, 0, folders, 3, extra.length);
+        return folders;
+    }
+
+    private static BufferedImage find(String baseName, int maxWidth, String[] classpathFolders,
+            String[] fileFolders) {
         for (String extension : EXTENSIONS) {
             String fileName = baseName + extension;
-            for (String folder : CLASSPATH_FOLDERS) {
+            for (String folder : classpathFolders) {
                 URL url = ImageLoader.class.getResource(folder + fileName);
                 if (url != null) {
-                    BufferedImage image = readFromUrl(url);
+                    BufferedImage image = readFromUrl(url, maxWidth);
                     if (image != null) {
                         return image;
                     }
                 }
             }
-            for (String folder : FILE_FOLDERS) {
+            for (String folder : fileFolders) {
                 File file = new File(folder + fileName);
                 if (file.isFile()) {
-                    BufferedImage image = read(file);
+                    BufferedImage image = read(file, maxWidth);
                     if (image != null) {
                         return image;
                     }
@@ -74,15 +101,15 @@ public final class ImageLoader {
         return null;
     }
 
-    private static BufferedImage readFromUrl(URL url) {
+    private static BufferedImage readFromUrl(URL url, int maxWidth) {
         try (InputStream in = url.openStream()) {
-            return read(in);
+            return read(in, maxWidth);
         } catch (IOException e) {
             return null;
         }
     }
 
-    private static BufferedImage read(Object source) {
+    private static BufferedImage read(Object source, int maxWidth) {
         try (ImageInputStream in = ImageIO.createImageInputStream(source)) {
             if (in == null) {
                 return null;
@@ -94,7 +121,7 @@ public final class ImageLoader {
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in, true, true);
-                int step = Math.max(1, (int) Math.ceil(reader.getWidth(0) / (double) MAX_WIDTH));
+                int step = Math.max(1, (int) Math.ceil(reader.getWidth(0) / (double) maxWidth));
                 ImageReadParam param = reader.getDefaultReadParam();
                 param.setSourceSubsampling(step, step, 0, 0);
                 return reader.read(0, param);

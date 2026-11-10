@@ -20,15 +20,19 @@ public class DOPOSoccerException extends Exception {
     public static final String INVALID_GOAL_LIMIT =
             "El límite de goles para un partido por goles debe ser exactamente 3, 5 o 7.";
     public static final String INVALID_STAT_RANGE =
-            "Las estadísticas de velocidad, salto y fuerza deben estar entre 1 y 5.";
+            "Las estadísticas Speed, Jump, Kick y Survival deben estar entre 1 y 10.";
     public static final String INVALID_BALL_TYPE =
             "Debe elegir un balón válido (Clásico, Baloncesto o Bomba).";
+    public static final String INVALID_CHARACTER =
+            "Debe elegir un personaje válido del catálogo.";
     public static final String CHARACTER_NOT_SELECTED =
             "Ambos jugadores deben contar con un personaje y país válido seleccionado.";
 
     // ---------- Reglas de juego ----------
-    public static final String ENERGY_NOT_FULL =
-            "No se puede activar el poder especial: la barra de poder debe estar al 100%.";
+    public static final String POWER_NOT_READY =
+            "Todavía no se puede activar el poder: la barra de poder debe estar llena (100 %).";
+    public static final String POWER_ALREADY_ACTIVE =
+            "Ya tienes un poder activo: úsalo tocando el balón antes de activar otro.";
     public static final String PLAYER_STUNNED =
             "El personaje se encuentra aturdido (3s) y no puede moverse, saltar ni patear.";
     public static final String MATCH_PAUSED =

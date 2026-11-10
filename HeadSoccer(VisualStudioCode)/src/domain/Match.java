@@ -164,13 +164,33 @@ public class Match {
             player.getCharacter().updateTimers(dt);
             player.updatePhysics(dt, GRAVITY, groundY, field.x, field.x + field.width);
             player.applyFriction(stadium.getFriccionSuelo());
+            // La barra de poder carga solo en juego (no en pausa ni en la celebración del gol),
+            // también si el jugador está aturdido.
+            player.chargePower(dt);
         }
+        activateMachinePower();
+        ball.updatePowerShot(dt);
         updateBall(dt, field);
         if (isTimeMatch()) {
             timer.tick(dt);
             if (timer.isTimeUp()) {
                 finish(leaderId());
             }
+        }
+    }
+
+    /**
+     * La máquina (jugador 2 en Jugador vs Máquina) activa su poder en cuanto su barra se llena.
+     * Provisional: el ciclo de IA decidirá cuándo hacerlo según el perfil de la máquina.
+     */
+    private void activateMachinePower() {
+        if (!HeadSoccer.MODALITY_PVM.equals(modality) || !player2.isPowerReady() || player2.hasAura()) {
+            return;
+        }
+        try {
+            player2.activatePower();
+        } catch (DOPOSoccerException e) {
+            // Aturdida: lo intenta de nuevo en el siguiente paso.
         }
     }
 
@@ -218,7 +238,9 @@ public class Match {
 
     /**
      * Suma un gol al jugador indicado; en un partido por goles, llegar a la meta lo termina.
-     * Si el partido sigue, hay un nuevo saque desde el centro.
+     * Si el partido sigue, hay un nuevo saque desde el centro. El que recibió el gol suma
+     * {@link Player#POWER_BONUS_ON_GOAL_CONCEDED} a su barra de poder, y el balón pierde la marca
+     * de tiro de poder (el gol cuenta normal).
      * No hace nada si el partido no está en juego.
      * @param playerId 1 o 2
      */
@@ -228,6 +250,8 @@ public class Match {
         }
         scoreBoard.addGoal(playerId);
         lastScorerId = playerId;
+        getPlayer(playerId == 1 ? 2 : 1).addPowerBonus(Player.POWER_BONUS_ON_GOAL_CONCEDED);
+        ball.clearPowerShot();
         goalCelebrationRemaining = GOAL_CELEBRATION_TIME;
         if (!isTimeMatch() && scoreBoard.getScore(playerId) >= targetValue) {
             finish(playerId);
@@ -254,7 +278,10 @@ public class Match {
         return difference > 0 ? 1 : difference < 0 ? 2 : NO_WINNER;
     }
 
+    /** Termina el partido; las auras que no se usaron desaparecen. */
     private void finish(int winner) {
+        player1.consumeAura();
+        player2.consumeAura();
         winnerId = winner;
         isGameOver = true;
         estado = FINALIZADA;
