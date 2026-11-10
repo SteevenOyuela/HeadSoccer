@@ -7,6 +7,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
@@ -27,38 +28,20 @@ public class CountryFlag extends JComponent {
     private static final Color UNKNOWN = new Color(0x94A3B8);
 
     private static final Color WHITE = Color.WHITE;
+    private static final Color BLACK = new Color(0x000000);
     private static final Color COLOMBIA_YELLOW = new Color(0xFCD116);
     private static final Color COLOMBIA_BLUE = new Color(0x003893);
     private static final Color COLOMBIA_RED = new Color(0xCE1126);
-    private static final Color BRAZIL_GREEN = new Color(0x009C3B);
-    private static final Color BRAZIL_YELLOW = new Color(0xFFDF00);
-    private static final Color BRAZIL_BLUE = new Color(0x002776);
-    private static final Color ARGENTINA_BLUE = new Color(0x74ACDF);
-    private static final Color SUN = new Color(0xF6B40E);
-    private static final Color SPAIN_RED = new Color(0xAA151B);
-    private static final Color SPAIN_YELLOW = new Color(0xF1BF00);
-    private static final Color FRANCE_BLUE = new Color(0x0055A4);
-    private static final Color FRANCE_RED = new Color(0xEF4135);
-    private static final Color GERMANY_BLACK = new Color(0x000000);
+    private static final Color KOREA_RED = new Color(0xCD2E3A);
+    private static final Color KOREA_BLUE = new Color(0x0047A0);
+    private static final Color CAMEROON_GREEN = new Color(0x007A5E);
+    private static final Color CAMEROON_RED = new Color(0xCE1126);
+    private static final Color CAMEROON_YELLOW = new Color(0xFCD116);
+    private static final Color NIGERIA_GREEN = new Color(0x008751);
+    private static final Color USA_RED = new Color(0xB22234);
+    private static final Color USA_BLUE = new Color(0x3C3B6E);
     private static final Color GERMANY_RED = new Color(0xDD0000);
     private static final Color GERMANY_GOLD = new Color(0xFFCE00);
-    private static final Color ITALY_GREEN = new Color(0x009246);
-    private static final Color ITALY_RED = new Color(0xCE2B37);
-    private static final Color ENGLAND_RED = new Color(0xCF142B);
-    private static final Color MEXICO_GREEN = new Color(0x006847);
-    private static final Color MEXICO_RED = new Color(0xCE1126);
-    private static final Color MEXICO_EMBLEM = new Color(0x8C5A2B);
-    private static final Color PORTUGAL_GREEN = new Color(0x006600);
-    private static final Color PORTUGAL_RED = new Color(0xFF0000);
-    private static final Color NETHERLANDS_RED = new Color(0xAE1C28);
-    private static final Color NETHERLANDS_BLUE = new Color(0x21468B);
-    private static final Color BELGIUM_BLACK = new Color(0x000000);
-    private static final Color BELGIUM_YELLOW = new Color(0xFAE042);
-    private static final Color BELGIUM_RED = new Color(0xED2939);
-    private static final Color URUGUAY_BLUE = new Color(0x0038A8);
-    private static final Color CROATIA_RED = new Color(0xFF0000);
-    private static final Color CROATIA_BLUE = new Color(0x171796);
-    private static final Color JAPAN_RED = new Color(0xBC002D);
 
     private String country;
 
@@ -115,58 +98,81 @@ public class CountryFlag extends JComponent {
                 horizontal(g2, w, h, new Color[] { COLOMBIA_YELLOW, COLOMBIA_BLUE, COLOMBIA_RED },
                         new float[] { 2, 1, 1 });
                 break;
-            case "Argentina":
-                horizontal(g2, w, h, new Color[] { ARGENTINA_BLUE, WHITE, ARGENTINA_BLUE }, null);
-                disc(g2, SUN, w / 2, h / 2, h * 0.11f);
+            case "Corea del Sur":
+                southKorea(g2, w, h);
                 break;
-            case "España":
-                horizontal(g2, w, h, new Color[] { SPAIN_RED, SPAIN_YELLOW, SPAIN_RED }, new float[] { 1, 2, 1 });
+            case "Camerún":
+                vertical(g2, w, h, new Color[] { CAMEROON_GREEN, CAMEROON_RED, CAMEROON_YELLOW }, null);
+                g2.setColor(CAMEROON_YELLOW);
+                g2.fill(star(w / 2, h / 2, h * 0.2f));
+                break;
+            case "Nigeria":
+                vertical(g2, w, h, new Color[] { NIGERIA_GREEN, WHITE, NIGERIA_GREEN }, null);
+                break;
+            case "Estados Unidos":
+                unitedStates(g2, w, h);
                 break;
             case "Alemania":
-                horizontal(g2, w, h, new Color[] { GERMANY_BLACK, GERMANY_RED, GERMANY_GOLD }, null);
-                break;
-            case "Países Bajos":
-                horizontal(g2, w, h, new Color[] { NETHERLANDS_RED, WHITE, NETHERLANDS_BLUE }, null);
-                break;
-            case "Croacia":
-                horizontal(g2, w, h, new Color[] { CROATIA_RED, WHITE, CROATIA_BLUE }, null);
-                croatianShield(g2, w, h);
-                break;
-            case "Uruguay":
-                uruguay(g2, w, h);
-                break;
-            case "Francia":
-                vertical(g2, w, h, new Color[] { FRANCE_BLUE, WHITE, FRANCE_RED }, null);
-                break;
-            case "Italia":
-                vertical(g2, w, h, new Color[] { ITALY_GREEN, WHITE, ITALY_RED }, null);
-                break;
-            case "México":
-                vertical(g2, w, h, new Color[] { MEXICO_GREEN, WHITE, MEXICO_RED }, null);
-                disc(g2, MEXICO_EMBLEM, w / 2, h / 2, h * 0.13f);
-                break;
-            case "Bélgica":
-                vertical(g2, w, h, new Color[] { BELGIUM_BLACK, BELGIUM_YELLOW, BELGIUM_RED }, null);
-                break;
-            case "Portugal":
-                vertical(g2, w, h, new Color[] { PORTUGAL_GREEN, PORTUGAL_RED }, new float[] { 2, 3 });
-                disc(g2, SUN, w * 0.4f, h / 2, h * 0.17f);
-                break;
-            case "Brasil":
-                brazil(g2, w, h);
-                break;
-            case "Japón":
-                fill(g2, WHITE, 0, 0, w, h);
-                disc(g2, JAPAN_RED, w / 2, h / 2, h * 0.3f);
-                break;
-            case "Inglaterra":
-                fill(g2, WHITE, 0, 0, w, h);
-                float bar = h * 0.2f;
-                fill(g2, ENGLAND_RED, 0, (h - bar) / 2, w, bar);
-                fill(g2, ENGLAND_RED, (w - bar) / 2, 0, bar, h);
+                horizontal(g2, w, h, new Color[] { BLACK, GERMANY_RED, GERMANY_GOLD }, null);
                 break;
             default:
                 fill(g2, UNKNOWN, 0, 0, w, h);
+        }
+    }
+
+    /**
+     * Fondo blanco, el taegeuk (círculo rojo arriba y azul abajo, con la curva en S) y los cuatro
+     * trigramas negros en las esquinas, simplificados a tres barras cada uno.
+     */
+    private static void southKorea(Graphics2D g2, float w, float h) {
+        fill(g2, WHITE, 0, 0, w, h);
+        float r = h * 0.25f;
+        float cx = w / 2;
+        float cy = h / 2;
+        g2.setColor(KOREA_RED);
+        g2.fill(new Arc2D.Float(cx - r, cy - r, 2 * r, 2 * r, 0, 180, Arc2D.PIE));
+        g2.setColor(KOREA_BLUE);
+        g2.fill(new Arc2D.Float(cx - r, cy - r, 2 * r, 2 * r, 180, 180, Arc2D.PIE));
+        // La curva en S: medio círculo pequeño de cada color sobre el diámetro.
+        disc(g2, KOREA_RED, cx - r / 2, cy, r / 2);
+        disc(g2, KOREA_BLUE, cx + r / 2, cy, r / 2);
+
+        float barLength = h * 0.2f;
+        float barThickness = Math.max(1f, h * 0.045f);
+        float[][] corners = { { w * 0.17f, h * 0.22f }, { w * 0.83f, h * 0.22f },
+            { w * 0.17f, h * 0.78f }, { w * 0.83f, h * 0.78f } };
+        double[] angles = { Math.toRadians(-33.7), Math.toRadians(33.7), Math.toRadians(33.7),
+            Math.toRadians(-33.7) };
+        g2.setColor(BLACK);
+        for (int i = 0; i < corners.length; i++) {
+            Graphics2D trigram = (Graphics2D) g2.create();
+            trigram.translate(corners[i][0], corners[i][1]);
+            trigram.rotate(angles[i] + Math.PI / 2);
+            for (int bar = -1; bar <= 1; bar++) {
+                trigram.fill(new Rectangle2D.Float(-barLength / 2, bar * barThickness * 1.8f - barThickness / 2,
+                        barLength, barThickness));
+            }
+            trigram.dispose();
+        }
+    }
+
+    /** Trece franjas rojas y blancas y el cantón azul con estrellas (simplificadas a puntos). */
+    private static void unitedStates(Graphics2D g2, float w, float h) {
+        Color[] stripes = new Color[13];
+        for (int i = 0; i < stripes.length; i++) {
+            stripes[i] = i % 2 == 0 ? USA_RED : WHITE;
+        }
+        horizontal(g2, w, h, stripes, null);
+        float cantonWidth = w * 0.42f;
+        float cantonHeight = h * 7 / 13f;
+        fill(g2, USA_BLUE, 0, 0, cantonWidth, cantonHeight);
+        int columns = 4;
+        int rows = 3;
+        float dot = Math.max(0.6f, h * 0.035f);
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                disc(g2, WHITE, cantonWidth * (column + 0.5f) / columns, cantonHeight * (row + 0.5f) / rows, dot);
+            }
         }
     }
 
@@ -192,45 +198,22 @@ public class CountryFlag extends JComponent {
         }
     }
 
-    /** Nueve franjas blancas y azules y el cantón blanco con el sol. */
-    private static void uruguay(Graphics2D g2, float w, float h) {
-        Color[] stripes = new Color[9];
-        for (int i = 0; i < stripes.length; i++) {
-            stripes[i] = i % 2 == 0 ? WHITE : URUGUAY_BLUE;
-        }
-        horizontal(g2, w, h, stripes, null);
-        float canton = h * 5 / 9f;
-        fill(g2, WHITE, 0, 0, canton, canton);
-        disc(g2, SUN, canton / 2, canton / 2, canton * 0.28f);
-    }
-
-    /** Verde con el rombo amarillo y el círculo azul. */
-    private static void brazil(Graphics2D g2, float w, float h) {
-        fill(g2, BRAZIL_GREEN, 0, 0, w, h);
-        float inset = h * 0.12f;
-        Path2D rhombus = new Path2D.Float();
-        rhombus.moveTo(w / 2, inset);
-        rhombus.lineTo(w - inset, h / 2);
-        rhombus.lineTo(w / 2, h - inset);
-        rhombus.lineTo(inset, h / 2);
-        rhombus.closePath();
-        g2.setColor(BRAZIL_YELLOW);
-        g2.fill(rhombus);
-        disc(g2, BRAZIL_BLUE, w / 2, h / 2, h * 0.22f);
-    }
-
-    /** Escudo ajedrezado rojo y blanco en el centro (simplificado a 3×3). */
-    private static void croatianShield(Graphics2D g2, float w, float h) {
-        float size = h * 0.42f;
-        float cell = size / 3;
-        float left = (w - size) / 2;
-        float top = (h - size) / 2;
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                fill(g2, (row + col) % 2 == 0 ? CROATIA_RED : WHITE, left + col * cell, top + row * cell,
-                        cell + 0.3f, cell + 0.3f);
+    /** Estrella de cinco puntas con la punta hacia arriba. */
+    private static Shape star(float cx, float cy, float radius) {
+        Path2D path = new Path2D.Float();
+        for (int i = 0; i < 10; i++) {
+            double r = i % 2 == 0 ? radius : radius * 0.4;
+            double a = -Math.PI / 2 + i * Math.PI / 5;
+            float px = (float) (cx + Math.cos(a) * r);
+            float py = (float) (cy + Math.sin(a) * r);
+            if (i == 0) {
+                path.moveTo(px, py);
+            } else {
+                path.lineTo(px, py);
             }
         }
+        path.closePath();
+        return path;
     }
 
     private static void fill(Graphics2D g2, Color color, float x, float y, float w, float h) {

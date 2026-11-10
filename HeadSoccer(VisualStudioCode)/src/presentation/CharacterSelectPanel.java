@@ -13,7 +13,7 @@ import javax.swing.SwingConstants;
  * Selección de personaje, por turnos en la misma pantalla: primero el Jugador 1 y luego el
  * Jugador 2. En el turno del Jugador 2 la tarjeta que eligió el Jugador 1 queda marcada "J1" y no
  * se puede elegir, para que ambos no se vean iguales en la cancha. Al confirmar el segundo turno
- * se pasa a la selección de jugadores. Contra la máquina solo hay un turno (el del Jugador 1):
+ * se pasa a la selección de país. Contra la máquina solo hay un turno (el del Jugador 1):
  * el dominio sortea el personaje de la máquina.
  */
 public class CharacterSelectPanel extends BackgroundPanel {
@@ -133,7 +133,7 @@ public class CharacterSelectPanel extends BackgroundPanel {
     private void confirmTurn() {
         if (isAgainstMachine()) {
             CharacterImages.preloadFrames(characterP1);
-            gui.showPlayerSelect(modality, matchType, characterP1.getCharacterId(), null);
+            gui.showCountrySelect(modality, matchType, characterP1.getCharacterId(), null);
             return;
         }
         if (turn == 1) {
@@ -141,7 +141,7 @@ public class CharacterSelectPanel extends BackgroundPanel {
             return;
         }
         CharacterImages.preloadFrames(characterP1, characterP2);
-        gui.showPlayerSelect(modality, matchType, characterP1.getCharacterId(), characterP2.getCharacterId());
+        gui.showCountrySelect(modality, matchType, characterP1.getCharacterId(), characterP2.getCharacterId());
     }
 
     /**

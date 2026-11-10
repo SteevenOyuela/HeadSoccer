@@ -58,6 +58,8 @@ public class Player {
     /** Hacia dónde mira (y patea): el jugador 2 empieza mirando a la derecha y el 1 a la izquierda. */
     protected boolean facingRight;
     protected float kickCooldown;
+    /** Efecto de tiro de poder que sufre ahora; null si ninguno. Solo uno a la vez (regla 8). */
+    protected StatusEffect activeEffect;
 
     public Player(int playerId, Character character, float startX, float startY) {
         this.playerId = playerId;
@@ -76,13 +78,19 @@ public class Player {
 
     /**
      * Aplica la velocidad horizontal del personaje en la dirección indicada.
+     * Un efecto activo puede impedirlo o cambiar la velocidad ({@link StatusEffect#speedFactor}).
      * @param direction -1 izquierda, 1 derecha, 0 detenerse
-     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido
+     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido;
+     *         ACTION_BLOCKED_BY_EFFECT si su efecto no le deja moverse
      */
     public void move(int direction) throws DOPOSoccerException {
         ensureCanAct();
+        if (activeEffect != null && !activeEffect.canMove()) {
+            throw new DOPOSoccerException(DOPOSoccerException.ACTION_BLOCKED_BY_EFFECT);
+        }
+        float speedFactor = activeEffect != null ? activeEffect.speedFactor() : 1.0f;
         int effectiveDirection = Integer.signum(direction) * (controlsInverted ? -1 : 1);
-        velocityX = effectiveDirection * character.getEffectiveSpeed();
+        velocityX = effectiveDirection * character.getEffectiveSpeed() * speedFactor;
         if (effectiveDirection != 0) {
             facingRight = effectiveDirection > 0;
         }
@@ -90,10 +98,14 @@ public class Player {
 
     /**
      * Salta con el impulso del personaje, solo si está apoyado en el suelo (sin doble salto).
-     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido
+     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido;
+     *         ACTION_BLOCKED_BY_EFFECT si su efecto no le deja saltar
      */
     public void jump() throws DOPOSoccerException {
         ensureCanAct();
+        if (activeEffect != null && !activeEffect.canJump()) {
+            throw new DOPOSoccerException(DOPOSoccerException.ACTION_BLOCKED_BY_EFFECT);
+        }
         if (isGrounded) {
             velocityY = -character.getEffectiveJumpForce();
             isGrounded = false;
@@ -183,13 +195,15 @@ public class Player {
 
     /**
      * Toque real del balón (patada que lo alcanza o cabeceo). Si el jugador tiene aura, la gasta y
-     * el balón queda marcado como su tiro de poder (en esta fase no cambia la trayectoria).
+     * el balón queda marcado con el tiro de poder de su país. El jugador no lanza el tiro: el
+     * {@link Match} ve la marca nueva y llama a {@link Skill#launch} después de este impulso, así
+     * la trayectoria del poder reemplaza a la de la patada o el cabeceo.
      */
     private void touchBall(Ball ball) {
         ball.registerTouch(playerId);
         if (hasAura) {
             consumeAura();
-            ball.markPowerShot(playerId);
+            ball.markPowerShot(playerId, character.getSkill());
         }
     }
 
@@ -246,18 +260,23 @@ public class Player {
     /**
      * Patada hacia donde mira el jugador (Anexo 2, Tabla 4). Si el balón está al alcance del pie,
      * ÚNICAMENTE lo impulsa, con fuerza fija ({@link #KICK_FORCE_X}, {@link #KICK_FORCE_Y}). Si no
-     * tocó el balón y el rival está pegado delante del pie, le hace el daño de patada del jugador.
-     * Si el jugador tiene aura y alcanza el balón, la gasta y el balón queda marcado como su tiro
-     * de poder
+     * tocó el balón y el rival está pegado delante del pie, le hace el daño de patada del jugador
      * (10 × multiplicadorKick); la patada no aturde por sí misma: solo si su vida llega a 0.
+     * Si el jugador tiene aura y alcanza el balón, la gasta y el balón queda marcado con su tiro
+     * de poder.
      * Entre patadas hay una pausa de {@link #KICK_COOLDOWN}; durante ella la patada no hace nada.
      * @param opponent rival que puede recibir la patada; puede ser null
-     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido
+     * @return daño que la patada le hizo de verdad al rival (0 si no lo tocó o no recibió daño)
+     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido;
+     *         ACTION_BLOCKED_BY_EFFECT si su efecto no le deja patear
      */
-    public void kick(Ball ball, Player opponent) throws DOPOSoccerException {
+    public int kick(Ball ball, Player opponent) throws DOPOSoccerException {
         ensureCanAct();
+        if (activeEffect != null && !activeEffect.canKick()) {
+            throw new DOPOSoccerException(DOPOSoccerException.ACTION_BLOCKED_BY_EFFECT);
+        }
         if (kickCooldown > 0) {
-            return;
+            return 0;
         }
         kickCooldown = KICK_COOLDOWN;
         int direction = facingRight ? 1 : -1;
@@ -270,12 +289,80 @@ public class Player {
             if (dx * dx + dy * dy <= reach * reach) {
                 ball.applyForce(direction * KICK_FORCE_X, -KICK_FORCE_Y);
                 touchBall(ball);
-                return;
+                return 0;
             }
         }
         if (opponent != null && isInKickContact(opponent, direction)) {
-            opponent.getCharacter().takeDamage(character.getStats().getKickDamage());
+            return opponent.getCharacter().takeDamage(character.getStats().getKickDamage());
         }
+        return 0;
+    }
+
+    /**
+     * Aplica el efecto de un tiro de poder. Si ya tenía uno, lo termina ({@link StatusEffect#onEnd})
+     * y el nuevo lo reemplaza (regla 8: no se acumulan). Aturdido (nocaut o bomba) no recibe
+     * efectos nuevos.
+     * @param match partido en curso (lo usa, por ejemplo, la Confusión); puede ser null
+     * @return true si el efecto quedó aplicado
+     */
+    public boolean applyEffect(StatusEffect effect, Match match) {
+        if (character.isStunned()) {
+            return false;
+        }
+        clearEffect(match);
+        activeEffect = effect;
+        effect.onApply(this, match);
+        return true;
+    }
+
+    /**
+     * Avanza el efecto activo {@code dt} segundos; al terminar (o si el jugador entró en nocaut,
+     * por ejemplo por la quemadura o una patada) se le quita.
+     */
+    public void updateEffect(float dt, Match match) {
+        if (activeEffect == null) {
+            return;
+        }
+        if (!character.isKnockedOut()) {
+            activeEffect.update(this, dt, match);
+            activeEffect.elapse(dt);
+        }
+        if (activeEffect.isFinished() || character.isKnockedOut()) {
+            clearEffect(match);
+        }
+    }
+
+    /** Quita el efecto activo, si hay, llamando a su {@link StatusEffect#onEnd}. */
+    public void clearEffect(Match match) {
+        if (activeEffect != null) {
+            StatusEffect ending = activeEffect;
+            activeEffect = null;
+            ending.onEnd(this, match);
+        }
+    }
+
+    /** @return el efecto que sufre ahora, o null si ninguno */
+    public StatusEffect getActiveEffect() {
+        return activeEffect;
+    }
+
+    /** Fija la velocidad del jugador (la usan los efectos que lo lanzan: Empuje, Inconsciente). */
+    void setEffectVelocity(float vx, float vy) {
+        velocityX = vx;
+        velocityY = vy;
+        if (vy < 0) {
+            isGrounded = false;
+        }
+    }
+
+    /**
+     * Cambia el tamaño del personaje sin mover sus pies: así no se hunde al encogerse ni queda
+     * dentro del piso al crecer.
+     */
+    void setScaleKeepingFeet(float scale) {
+        float feetY = posY + getHeight();
+        character.setScaleFactor(scale);
+        posY = feetY - getHeight();
     }
 
     /** El rival está a distancia de contacto cuerpo a cuerpo, delante del pie. */

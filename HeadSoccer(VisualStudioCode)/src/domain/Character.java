@@ -158,6 +158,11 @@ public class Character {
         return scaleFactor;
     }
 
+    /** Cambia el tamaño (lo usa el efecto Encogido a través de {@link Player#setScaleKeepingFeet}). */
+    void setScaleFactor(float scaleFactor) {
+        this.scaleFactor = scaleFactor;
+    }
+
     public boolean isStunned() {
         return isStunned;
     }

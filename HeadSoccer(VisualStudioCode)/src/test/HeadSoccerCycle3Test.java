@@ -116,7 +116,7 @@ public class HeadSoccerCycle3Test {
         bomb.resetPosition(500, groundY - Bomb.RADIUS);
         bomb.iniciarTemporizador();
         Character near = new Character("Cerca", "Colombia", new PlayerStats(), null);
-        Character far = new Character("Lejos", "Brasil", new PlayerStats(), null);
+        Character far = new Character("Lejos", "Corea del Sur", new PlayerStats(), null);
 
         for (int i = 0; i < 9; i++) {
             bomb.updatePhysics(1.0f, Match.GRAVITY, GROUND_FRICTION);
@@ -209,7 +209,7 @@ public class HeadSoccerCycle3Test {
     public void shouldDropBallFromCenterAndRestOnGround() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
         game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 1,
-                "A", "Colombia", "B", "Brasil", HeadSoccer.DEFAULT_STADIUM, HeadSoccer.BALL_SOCCER);
+                "A", "Colombia", "B", "Corea del Sur", HeadSoccer.DEFAULT_STADIUM, HeadSoccer.BALL_SOCCER);
         assertEquals(HeadSoccer.BALL_SOCCER, game.getBallType());
         Rectangle start = game.getBallBounds();
         assertEquals(field.getCenterX(), start.getCenterX(), 1.0);
@@ -227,7 +227,7 @@ public class HeadSoccerCycle3Test {
     public void shouldIgnoreKickFromMachineAndRejectUnknownBall() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
         game.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
-                "A", "Colombia", HeadSoccer.MACHINE_NAME, "Brasil", HeadSoccer.DEFAULT_STADIUM);
+                "A", "Colombia", HeadSoccer.MACHINE_NAME, "Corea del Sur", HeadSoccer.DEFAULT_STADIUM);
         game.playerKick(2);
         assertFalse(game.isPlayerKicking(2));
         game.playerKick(1);
@@ -235,7 +235,7 @@ public class HeadSoccerCycle3Test {
 
         try {
             game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 1,
-                    "A", "Colombia", "B", "Brasil", HeadSoccer.DEFAULT_STADIUM, "Tenis");
+                    "A", "Colombia", "B", "Corea del Sur", HeadSoccer.DEFAULT_STADIUM, "Tenis");
             fail("Se esperaba DOPOSoccerException por balón desconocido");
         } catch (DOPOSoccerException e) {
             assertEquals(DOPOSoccerException.INVALID_BALL_TYPE, e.getMessage());

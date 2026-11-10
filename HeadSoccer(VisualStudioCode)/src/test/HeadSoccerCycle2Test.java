@@ -193,12 +193,12 @@ public class HeadSoccerCycle2Test {
         HeadSoccer game = new HeadSoccer();
 
         game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 2,
-                "Andrés", "México", "Steeven", "Japón", HeadSoccer.DEFAULT_STADIUM);
+                "Andrés", "Nigeria", "Steeven", "Camerún", HeadSoccer.DEFAULT_STADIUM);
 
         assertEquals("Andrés", game.getPlayerName(1));
-        assertEquals("México", game.getPlayerCountry(1));
+        assertEquals("Nigeria", game.getPlayerCountry(1));
         assertEquals("Steeven", game.getPlayerName(2));
-        assertEquals("Japón", game.getPlayerCountry(2));
+        assertEquals("Camerún", game.getPlayerCountry(2));
     }
 
     @Test
@@ -223,7 +223,7 @@ public class HeadSoccerCycle2Test {
     public void shouldIgnoreKeyboardInputForMachinePlayerWhenPlayingAgainstMachine() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
         game.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
-                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Brasil", HeadSoccer.DEFAULT_STADIUM);
+                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Corea del Sur", HeadSoccer.DEFAULT_STADIUM);
         game.updateMatchLogic(DT);
         Rectangle machineStart = game.getPlayerBounds(2);
         int humanStart = game.getPlayerBounds(1).x;

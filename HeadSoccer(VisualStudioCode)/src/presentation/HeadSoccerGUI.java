@@ -29,6 +29,7 @@ public class HeadSoccerGUI extends JFrame {
     public static final String REGISTER = "REGISTER";
     public static final String MENU = "MENU";
     public static final String CHARACTER_SELECT = "CHARACTER_SELECT";
+    public static final String COUNTRY_SELECT = "COUNTRY_SELECT";
     public static final String PLAYER_SELECT = "PLAYER_SELECT";
     public static final String STADIUM_SELECT = "STADIUM_SELECT";
     public static final String MATCH = "MATCH";
@@ -40,6 +41,7 @@ public class HeadSoccerGUI extends JFrame {
     private RegisterPanel pnlRegister;
     private MenuPanel pnlMenu;
     private CharacterSelectPanel pnlCharacterSelect;
+    private CountrySelectPanel pnlCountrySelect;
     private PlayerSelectPanel pnlPlayerSelect;
     private StadiumSelectPanel pnlStadiumSelect;
     private MatchPanel pnlMatch;
@@ -67,6 +69,7 @@ public class HeadSoccerGUI extends JFrame {
         pnlRegister = new RegisterPanel(this);
         pnlMenu = new MenuPanel(this);
         pnlCharacterSelect = new CharacterSelectPanel(this);
+        pnlCountrySelect = new CountrySelectPanel(this);
         pnlPlayerSelect = new PlayerSelectPanel(this);
         pnlStadiumSelect = new StadiumSelectPanel(this);
         pnlMatch = new MatchPanel(this);
@@ -74,6 +77,7 @@ public class HeadSoccerGUI extends JFrame {
         pnlMainContainer.add(pnlRegister, REGISTER);
         pnlMainContainer.add(pnlMenu, MENU);
         pnlMainContainer.add(pnlCharacterSelect, CHARACTER_SELECT);
+        pnlMainContainer.add(pnlCountrySelect, COUNTRY_SELECT);
         pnlMainContainer.add(pnlPlayerSelect, PLAYER_SELECT);
         pnlMainContainer.add(pnlStadiumSelect, STADIUM_SELECT);
         pnlMainContainer.add(pnlMatch, MATCH);
@@ -121,21 +125,41 @@ public class HeadSoccerGUI extends JFrame {
         showScreen(CHARACTER_SELECT);
     }
 
-    /** Vuelve de la selección de jugadores al último turno de la selección de personaje. */
+    /** Vuelve de la selección de país al último turno de la selección de personaje. */
     public void backToCharacterSelect() {
         pnlCharacterSelect.resumeLastTurn();
         showScreen(CHARACTER_SELECT);
     }
 
     /**
-     * Muestra la selección de jugadores con la configuración del menú y los personajes elegidos.
+     * Muestra la selección de país (turno del Jugador 1) con la configuración del menú y los
+     * personajes elegidos.
+     * @param player2CharacterId id del personaje del Jugador 2; null contra la máquina
+     */
+    public void showCountrySelect(String modality, String matchType, String player1CharacterId,
+            String player2CharacterId) {
+        pnlCountrySelect.prepareSelection(modality, matchType, player1CharacterId, player2CharacterId);
+        showScreen(COUNTRY_SELECT);
+    }
+
+    /** Vuelve de la selección de jugadores al último turno de la selección de país. */
+    public void backToCountrySelect() {
+        pnlCountrySelect.resumeLastTurn();
+        showScreen(COUNTRY_SELECT);
+    }
+
+    /**
+     * Muestra la selección de jugadores con la configuración del menú, los personajes y los países
+     * elegidos.
      * @param player1CharacterId id del dominio del personaje del Jugador 1
      * @param player2CharacterId id del dominio del personaje del Jugador 2; null contra la máquina
+     * @param player2Country     país del Jugador 2; null contra la máquina (lo sortea el dominio)
      */
     public void showPlayerSelect(String modality, String matchType, String player1CharacterId,
-            String player2CharacterId) {
+            String player2CharacterId, String player1Country, String player2Country) {
         showScreen(PLAYER_SELECT);
-        pnlPlayerSelect.prepareSelection(modality, matchType, player1CharacterId, player2CharacterId);
+        pnlPlayerSelect.prepareSelection(modality, matchType, player1CharacterId, player2CharacterId,
+                player1Country, player2Country);
     }
 
     /** Vuelve de la selección de estadio a la de jugadores, conservando lo que ya se eligió. */

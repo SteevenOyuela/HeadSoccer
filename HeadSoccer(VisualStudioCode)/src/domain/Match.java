@@ -1,6 +1,9 @@
 package domain;
 
 import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Partido en curso: estado, estadio, marcador, reloj y los dos jugadores.
@@ -23,6 +26,10 @@ public class Match {
 
     /** Ganador de un partido empatado (o aún sin terminar). */
     public static final int NO_WINNER = 0;
+    /** Tipos de golpe que registra {@link #recordHit} (para que la interfaz muestre el daño). */
+    public static final String HIT_KICK = "Patada";
+    public static final String HIT_POWER_SHOT = "Tiro de poder";
+    public static final String HIT_BURN = "Quemadura";
     /** Altura (desde el borde superior de la cancha) desde la que cae el balón en cada saque. */
     public static final int BALL_DROP_HEIGHT = 60;
     /** Segundos que se muestran el aviso de gol y el destello de la explosión. */
@@ -46,9 +53,16 @@ public class Match {
     private Ball ball;
     private float goalCelebrationRemaining;
     private int lastScorerId;
+    /** Último golpe que hizo daño: contador (sube con cada golpe), golpeado, daño y tipo. */
+    private int lastHitSequence;
+    private int lastHitTargetId;
+    private int lastHitDamage;
+    private String lastHitKind;
     private float explosionFlashRemaining;
     private float explosionX;
     private float explosionY;
+    /** Balones falsos de Ilusión que están en la cancha. */
+    private final List<DecoyBall> decoyBalls = new ArrayList<>();
 
     /**
      * @param aiProfile   perfil de la máquina (solo en Jugador vs Máquina; puede ser null)
@@ -97,10 +111,14 @@ public class Match {
         resetBall();
     }
 
-    /** Pone el balón sobre el centro de la cancha; cae por la gravedad. */
+    /**
+     * Pone el balón sobre el centro de la cancha (cae por la gravedad), sin marca de tiro de poder.
+     * Los balones falsos de Ilusión desaparecen.
+     */
     public void resetBall() {
         Rectangle field = stadium.getLimitesCancha();
         ball.resetPosition((float) field.getCenterX(), field.y + BALL_DROP_HEIGHT);
+        decoyBalls.clear();
     }
 
     /**
@@ -165,12 +183,13 @@ public class Match {
             player.updatePhysics(dt, GRAVITY, groundY, field.x, field.x + field.width);
             player.applyFriction(stadium.getFriccionSuelo());
             // La barra de poder carga solo en juego (no en pausa ni en la celebración del gol),
-            // también si el jugador está aturdido.
+            // también si el jugador está aturdido. Los efectos avanzan en el mismo bloque.
             player.chargePower(dt);
+            player.updateEffect(dt, this);
         }
         activateMachinePower();
-        ball.updatePowerShot(dt);
-        updateBall(dt, field);
+        updateBall(dt, field, groundY);
+        updateDecoyBalls(dt, field);
         if (isTimeMatch()) {
             timer.tick(dt);
             if (timer.isTimeUp()) {
@@ -195,13 +214,32 @@ public class Match {
     }
 
     /**
-     * Física del balón: movimiento, rebotes, cabeceos, la explosión de la bomba y los goles.
+     * Física del balón, en este orden:
+     * <ol>
+     * <li>sale el tiro de poder pendiente de una patada (dada entre cuadros);</li>
+     * <li>física normal ({@link Ball#updatePhysics});</li>
+     * <li>si hay tiro: su trayectoria ({@link Skill#updateShot}) y el tiempo de la marca;</li>
+     * <li>rebotes contra la cancha y los travesaños;</li>
+     * <li>impacto del tiro en el rival ({@link #applyPowerShotImpact});</li>
+     * <li>cabeceos, y sale el tiro pendiente de un cabeceo con aura;</li>
+     * <li>la explosión de la bomba y los goles (un gol con la marca puesta cuenta sin daño).</li>
+     * </ol>
+     * El impacto se revisa antes de los cabeceos para que el cabezazo del rival no borre la marca
+     * sin aplicarle el daño. Sin marca, el balón sigue exactamente la física normal.
      */
-    private void updateBall(float dt, Rectangle field) {
+    private void updateBall(float dt, Rectangle field, float groundY) {
+        launchPendingPowerShot();
         ball.updatePhysics(dt, GRAVITY, stadium.getFriccionSuelo());
+        Skill shot = ball.getPowerShotSkill();
+        if (shot != null) {
+            shot.updateShot(ball, dt, field, groundY);
+        }
+        ball.updatePowerShot(dt);
         ball.checkCollision(field, stadium.getIzq(), stadium.getDer());
+        applyPowerShotImpact();
         player1.head(ball);
         player2.head(ball);
+        launchPendingPowerShot();
         // Los cabeceos pueden empujar el balón contra los bordes: se vuelve a encerrar en la cancha.
         ball.checkCollision(field, stadium.getIzq(), stadium.getDer());
         if (ball.hasExpired()) {
@@ -214,6 +252,127 @@ public class Match {
             return;
         }
         checkGoal();
+    }
+
+    /**
+     * Si el balón lleva una marca nueva (el aura se gastó al tocarlo), el tiro sale hacia donde
+     * mira su dueño. Lo lanza el partido y no el jugador: así {@link Player} no depende de
+     * {@link Match}, y el tiro reemplaza el impulso de la patada o del cabeceo que lo provocó.
+     */
+    private void launchPendingPowerShot() {
+        if (!ball.isPowerShotLaunchPending()) {
+            return;
+        }
+        Player shooter = getPlayer(ball.getPowerShotOwnerId());
+        ball.setPowerShotLaunched();
+        ball.getPowerShotSkill().launch(ball, shooter.isFacingRight() ? 1 : -1, this);
+    }
+
+    /**
+     * Impacto del tiro de poder (regla 5): si el balón marcado toca el cuerpo del rival del
+     * tirador, el rival recibe {@code DañoTiro × multiplicadorKick} del tirador y, si no quedó
+     * aturdido (nocaut), el efecto del tiro ({@link Skill#createEffect}), que reemplaza al que
+     * tuviera (regla 8). El balón rebota hacia atrás con la mitad de su velocidad horizontal y la
+     * marca se borra. La fachada también lo revisa antes de que el rival patee, para que su
+     * patada no borre la marca de un balón que ya le estaba pegando.
+     * @return true si hubo impacto
+     */
+    public boolean applyPowerShotImpact() {
+        Skill shot = ball.getPowerShotSkill();
+        if (shot == null || !ball.hasPowerShot()) {
+            return false;
+        }
+        Player shooter = getPlayer(ball.getPowerShotOwnerId());
+        Player rival = getPlayer(shooter.getPlayerId() == 1 ? 2 : 1);
+        if (!touches(ball, rival.getBounds())) {
+            return false;
+        }
+        int damage = rival.getCharacter().takeDamage(
+                shot.computeDamage(shooter.getCharacter().getStats().getKickMultiplier()));
+        recordHit(rival.getPlayerId(), damage, HIT_POWER_SHOT);
+        if (!rival.getCharacter().isStunned()) {
+            rival.applyEffect(shot.createEffect(), this);
+        }
+        ball.setVelocity(-ball.getVelocityX() / 2, ball.getVelocityY());
+        ball.clearPowerShot();
+        return true;
+    }
+
+    /** @return true si el círculo del balón toca el rectángulo */
+    private static boolean touches(Ball ball, Rectangle box) {
+        float closestX = Math.max(box.x, Math.min(ball.getPosX(), box.x + box.width));
+        float closestY = Math.max(box.y, Math.min(ball.getPosY(), box.y + box.height));
+        float dx = ball.getPosX() - closestX;
+        float dy = ball.getPosY() - closestY;
+        return dx * dx + dy * dy < ball.getRadius() * ball.getRadius();
+    }
+
+    /** Los balones falsos avanzan y rebotan; los que cumplieron su tiempo desaparecen. */
+    private void updateDecoyBalls(float dt, Rectangle field) {
+        for (DecoyBall decoy : decoyBalls) {
+            decoy.update(dt, field);
+        }
+        decoyBalls.removeIf(DecoyBall::hasExpired);
+    }
+
+    /** Agrega un balón falso (lo crea el tiro Ilusión). */
+    void addDecoyBall(DecoyBall decoy) {
+        decoyBalls.add(decoy);
+    }
+
+    /**
+     * Registra un golpe que hizo daño (patada, tiro de poder o quemadura): sube el contador y guarda
+     * a quién, cuánto y de qué tipo. La interfaz compara el contador para mostrar cada golpe una
+     * vez. Un daño de 0 (por ejemplo, contra un aturdido) no se registra.
+     * @param kind uno de {@link #HIT_KICK}, {@link #HIT_POWER_SHOT} o {@link #HIT_BURN}
+     */
+    public void recordHit(int targetId, int damage, String kind) {
+        if (damage <= 0) {
+            return;
+        }
+        lastHitSequence++;
+        lastHitTargetId = targetId;
+        lastHitDamage = damage;
+        lastHitKind = kind;
+    }
+
+    /** @return cuántos golpes con daño hubo en el partido (0 si ninguno) */
+    public int getLastHitSequence() {
+        return lastHitSequence;
+    }
+
+    /** @return jugador (1 o 2) que recibió el último golpe, o 0 si no hubo */
+    public int getLastHitTargetId() {
+        return lastHitTargetId;
+    }
+
+    public int getLastHitDamage() {
+        return lastHitDamage;
+    }
+
+    /** @return tipo del último golpe, o null si no hubo */
+    public String getLastHitKind() {
+        return lastHitKind;
+    }
+
+    /** @return los balones falsos de Ilusión que hay en la cancha (de solo lectura) */
+    public List<DecoyBall> getDecoyBalls() {
+        return Collections.unmodifiableList(decoyBalls);
+    }
+
+    /**
+     * Los balones falsos que haya duran al menos {@code seconds} más (la Confusión los mantiene
+     * mientras dura).
+     */
+    public void extendDecoys(float seconds) {
+        for (DecoyBall decoy : decoyBalls) {
+            decoy.extendLifetime(seconds);
+        }
+    }
+
+    /** Quita todos los balones falsos (al terminar la Confusión). */
+    public void clearDecoys() {
+        decoyBalls.clear();
     }
 
     /**
@@ -278,10 +437,13 @@ public class Match {
         return difference > 0 ? 1 : difference < 0 ? 2 : NO_WINNER;
     }
 
-    /** Termina el partido; las auras que no se usaron desaparecen. */
+    /** Termina el partido; las auras que no se usaron, los efectos y los balones falsos desaparecen. */
     private void finish(int winner) {
         player1.consumeAura();
         player2.consumeAura();
+        player1.clearEffect(this);
+        player2.clearEffect(this);
+        decoyBalls.clear();
         winnerId = winner;
         isGameOver = true;
         estado = FINALIZADA;

@@ -1,12 +1,16 @@
 package presentation;
 
+import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
@@ -68,10 +72,46 @@ final class FormFields {
         field.setToolTipText(tooltip);
     }
 
+    /**
+     * Combo de países (país favorito del registro): cada opción se ve con el ícono del tiro a la
+     * izquierda y "País — Poder (DañoTiro)", por ejemplo "Camerún — Rayo (60)", pero el valor
+     * elegido sigue siendo solo el país.
+     */
     static JComboBox<String> countryCombo(String selected) {
         JComboBox<String> combo = styledCombo(new JComboBox<>(HeadSoccer.COUNTRIES));
+        combo.setRenderer(new CountryRenderer());
         combo.setSelectedItem(selected);
         return combo;
+    }
+
+    /** @return "País — Poder (DañoTiro)"; solo el país si no está en el catálogo */
+    static String countryWithSkill(String country) {
+        try {
+            return country + " — " + HeadSoccer.getCountrySkillName(country)
+                    + " (" + HeadSoccer.getCountryShotDamage(country) + ")";
+        } catch (DOPOSoccerException e) {
+            return country;
+        }
+    }
+
+    /** Muestra cada país con el ícono de su tiro, el nombre del tiro y su daño. */
+    private static final class CountryRenderer extends DefaultListCellRenderer {
+        private static final long serialVersionUID = 1L;
+        private static final int ICON_SIZE = 20;
+        /** Íconos ya escalados (se crean una vez por país). */
+        private static final java.util.Map<PowerVisual, javax.swing.ImageIcon> ICONS = new java.util.HashMap<>();
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
+                boolean cellHasFocus) {
+            String text = value == null ? "" : countryWithSkill(value.toString());
+            super.getListCellRendererComponent(list, text, index, isSelected, cellHasFocus);
+            PowerVisual visual = value == null ? null : PowerVisual.byCountry(value.toString());
+            setIcon(visual == null ? null : ICONS.computeIfAbsent(visual,
+                    v -> new javax.swing.ImageIcon(PowerIcons.icon(v, ICON_SIZE))));
+            setIconTextGap(Theme.SPACE_8);
+            return this;
+        }
     }
 
     static <T> JComboBox<T> styledCombo(JComboBox<T> combo) {

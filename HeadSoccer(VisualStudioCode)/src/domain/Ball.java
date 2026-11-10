@@ -31,6 +31,13 @@ public abstract class Ball {
     protected int powerShotOwnerId;
     /** Segundos desde que se marcó el tiro de poder. */
     protected float powerShotTime;
+    /** Tiro de poder (del país del dueño) que lleva el balón; null si no lleva o si no tiene poder. */
+    protected Skill powerShotSkill;
+    /** El tiro marcado ya salió ({@link Skill#launch}); mientras sea false, Match debe lanzarlo. */
+    protected boolean powerShotLaunched;
+    /** Velocidad al empezar el último {@link #updatePhysics}: los tiros de poder rehacen ese paso. */
+    protected float stepStartVelocityX;
+    protected float stepStartVelocityY;
 
     protected Ball(float radius) {
         this.radius = radius;
@@ -55,6 +62,8 @@ public abstract class Ball {
      * @param groundFriction fracción de la velocidad horizontal que conserva por segundo rodando
      */
     public void updatePhysics(float dt, float gravity, float groundFriction) {
+        stepStartVelocityX = velocityX;
+        stepStartVelocityY = velocityY;
         velocityY += gravity * dt;
         float drag = (float) Math.pow(airFriction(), dt * REFERENCE_FPS);
         velocityX *= drag;
@@ -89,15 +98,33 @@ public abstract class Ball {
         }
     }
 
-    /** Marca el balón como tiro de poder del jugador y reinicia su tiempo. */
-    public void markPowerShot(int playerId) {
+    /**
+     * Marca el balón como tiro de poder del jugador y reinicia su tiempo. El tiro queda pendiente
+     * de salir: {@link Match} lo lanza ({@link Skill#launch}) en cuanto ve la marca nueva.
+     * @param skill tiro del país del jugador; null deja solo la marca, sin trayectoria ni daño
+     */
+    public void markPowerShot(int playerId, Skill skill) {
         powerShotOwnerId = playerId;
         powerShotTime = 0;
+        powerShotSkill = skill;
+        powerShotLaunched = false;
     }
 
+    /** Borra la marca; desde el siguiente cuadro el balón sigue su física normal. */
     public void clearPowerShot() {
         powerShotOwnerId = 0;
         powerShotTime = 0;
+        powerShotSkill = null;
+        powerShotLaunched = false;
+    }
+
+    /** @return true si hay una marca con tiro que todavía no ha salido */
+    boolean isPowerShotLaunchPending() {
+        return powerShotOwnerId != 0 && powerShotSkill != null && !powerShotLaunched;
+    }
+
+    void setPowerShotLaunched() {
+        powerShotLaunched = true;
     }
 
     /**
@@ -121,6 +148,50 @@ public abstract class Ball {
     /** @return jugador dueño del tiro de poder que lleva el balón, o 0 si no lleva ninguno */
     public int getPowerShotOwnerId() {
         return powerShotOwnerId;
+    }
+
+    /** @return tiro de poder que lleva el balón, o null si no lleva ninguno */
+    public Skill getPowerShotSkill() {
+        return powerShotSkill;
+    }
+
+    /** @return segundos desde que se marcó el tiro de poder */
+    float getPowerShotTime() {
+        return powerShotTime;
+    }
+
+    // ---------- Solo para los tiros de poder (Skill), dentro del paquete ----------
+
+    /** Fija la velocidad del balón (px/s). */
+    void setVelocity(float vx, float vy) {
+        velocityX = vx;
+        velocityY = vy;
+    }
+
+    /** Ubica el centro del balón sin cambiar su velocidad. */
+    void setPosition(float centerX, float centerY) {
+        posX = centerX;
+        posY = centerY;
+    }
+
+    /**
+     * Rehace el último avance de {@link #updatePhysics} con otra velocidad: deshace el
+     * desplazamiento (que se hizo con la velocidad actual) y avanza {@code dt} con la nueva. Así
+     * el tiro reemplaza la gravedad y el rozamiento normales por los suyos.
+     */
+    void redoStep(float vx, float vy, float dt) {
+        posX += (vx - velocityX) * dt;
+        posY += (vy - velocityY) * dt;
+        velocityX = vx;
+        velocityY = vy;
+    }
+
+    float getStepStartVelocityX() {
+        return stepStartVelocityX;
+    }
+
+    float getStepStartVelocityY() {
+        return stepStartVelocityY;
     }
 
     /** Se llama en cada saque; la bomba enciende aquí su mecha. */

@@ -41,6 +41,8 @@ public final class Theme {
 
     /** Barra de poder: mismo tono para ambos jugadores, distinto de la energía. */
     public static final Color POWER = new Color(0xFBBF24);
+    /** Texto del efecto que sufre un jugador en el HUD (alerta). */
+    public static final Color EFFECT_ALERT = new Color(0xF87171);
     public static final Color TEXT_MUTED = new Color(0xCBD5E1);
     /** Velo oscuro sobre la cancha mientras el partido está en pausa. */
     public static final Color PAUSE_VEIL = new Color(15, 23, 42, 150);

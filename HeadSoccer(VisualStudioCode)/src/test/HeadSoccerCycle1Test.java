@@ -59,11 +59,11 @@ public class HeadSoccerCycle1Test {
 
     @Test
     public void shouldRegisterProfileWithZeroCoinsAndWinsWhenUsernameIsValid() throws DOPOSoccerException {
-        game.registerProfile("  Andrés  ", "México");
+        game.registerProfile("  Andrés  ", "Nigeria");
 
         Profile profile = game.getActiveProfile();
         assertEquals("Andrés", profile.getUsername());
-        assertEquals("México", profile.getCountry());
+        assertEquals("Nigeria", profile.getCountry());
         assertEquals(0, profile.getCoins());
         assertEquals(0, profile.getWins());
         assertEquals(0, profile.getWinStreak());
@@ -106,7 +106,7 @@ public class HeadSoccerCycle1Test {
         game.surrender(2);
 
         game.createNewMatch(HeadSoccer.MODALITY_PVM, "Experta", HeadSoccer.MATCH_BY_TIME, 1,
-                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Brasil", HeadSoccer.DEFAULT_STADIUM);
+                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Corea del Sur", HeadSoccer.DEFAULT_STADIUM);
         game.surrender(1);
 
         Profile profile = game.getActiveProfile();
@@ -138,7 +138,7 @@ public class HeadSoccerCycle1Test {
     @Test
     public void shouldEndGoalMatchWhenPlayerReachesTargetGoals() throws DOPOSoccerException {
         game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_GOALS, 3,
-                "Andrés", "Colombia", "Steeven", "Brasil", HeadSoccer.DEFAULT_STADIUM);
+                "Andrés", "Colombia", "Steeven", "Corea del Sur", HeadSoccer.DEFAULT_STADIUM);
         Match match = game.getCurrentMatch();
 
         match.registerGoal(1);
@@ -159,7 +159,7 @@ public class HeadSoccerCycle1Test {
     @Test
     public void shouldThrowExceptionWhenSurrenderingFinishedMatchOrAsMachine() throws DOPOSoccerException {
         game.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
-                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Brasil", HeadSoccer.DEFAULT_STADIUM);
+                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Corea del Sur", HeadSoccer.DEFAULT_STADIUM);
         try {
             game.surrender(2);
             fail("La máquina no puede rendirse");

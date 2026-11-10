@@ -1,11 +1,12 @@
 package presentation;
 
+import domain.HeadSoccer;
 import java.awt.AlphaComposite;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
@@ -20,6 +21,13 @@ import java.util.Arrays;
  * imágenes cada {@value #RUN_FRAME_MS} ms) y quieto. Las imágenes miran a la derecha; si el
  * jugador mira a la izquierda se voltean. Conserva la sombra en el suelo, las estrellas de
  * aturdido y el tinte de congelado (solo sobre los píxeles del personaje).
+ * <p>Con el poder activo dibuja DETRÁS el aura de su país ({@link AuraPainter}); la de Estados
+ * Unidos son dos copias fantasma del propio personaje, que se dibujan aquí.
+ * <p>Efectos de los tiros de poder: Empuje → pose de salto y líneas de velocidad; Inconsciente →
+ * pose de aturdido, gira lento en el aire y estrellas; Electrocutado → parpadeo azul/blanco y
+ * rayos por el contorno; Quemado → parpadeo rojo/naranja y llamitas; Confusión → "?" orbitando
+ * la cabeza (ver {@link EffectPainter}). Encogido no necesita nada: la caja ya es más pequeña
+ * (el humo al encogerse lo suelta {@link MatchVisuals}).
  */
 public class CharacterSprite {
 
@@ -36,13 +44,18 @@ public class CharacterSprite {
     private static final long RUN_FRAME_NANOS = RUN_FRAME_MS * 1_000_000L;
     /** Giro de las estrellas de aturdido (radianes por segundo). */
     private static final double STAR_SPIN = 7.2;
-    /** Aura del poder activo: pulsos por segundo, tamaño respecto al cuerpo y alfa del centro. */
-    private static final double AURA_PULSES_PER_SECOND = 2.0;
-    private static final float AURA_WIDTH_FACTOR = 1.7f;
-    private static final float AURA_HEIGHT_FACTOR = 1.45f;
-    private static final float AURA_SIZE_SWING = 0.12f;
-    private static final int AURA_MIN_ALPHA = 110;
-    private static final int AURA_MAX_ALPHA = 200;
+    /** Copias fantasma del aura de Estados Unidos: separación (px) y transparencia. */
+    private static final float GHOST_OFFSET = 9f;
+    private static final Composite GHOST_NEAR = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f);
+    private static final Composite GHOST_FAR = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.32f);
+    /** Giro del personaje inconsciente en el aire (radianes por segundo). */
+    private static final double UNCONSCIOUS_SPIN = 2.2;
+    /** Parpadeo de los tintes de efecto: cambios de color por segundo. */
+    private static final double EFFECT_FLICKER_PER_SECOND = 8.0;
+    private static final Color ELECTRIC_BLUE = new Color(59, 130, 246, 150);
+    private static final Color ELECTRIC_WHITE = new Color(255, 255, 255, 150);
+    private static final Color BURN_RED = new Color(220, 38, 38, 140);
+    private static final Color BURN_ORANGE = new Color(249, 115, 22, 140);
 
     /** Personaje a dibujar; null si el id no tiene imágenes (se dibuja un círculo con el nombre). */
     private final CharacterSkin skin;
@@ -60,22 +73,32 @@ public class CharacterSprite {
      * Dibuja al personaje dentro de su caja de colisión, que ya viene escalada por el dominio.
      * La imagen cabe en la caja conservando la proporción, centrada en x y con el guayo apoyado
      * en el borde inferior.
-     * @param scale     tamaño relativo del personaje (1.0 normal); ajusta las estrellas
-     * @param auraColor color del aura del poder activo, detrás del personaje; null si no tiene aura
+     * @param scale      tamaño relativo del personaje (1.0 normal); ajusta las estrellas
+     * @param aura       país cuyo aura de poder activo se dibuja detrás; null si no tiene aura
+     * @param effectName efecto de tiro de poder que sufre (uno de los {@code HeadSoccer.EFFECT_*});
+     *                   null si ninguno
      */
     public void draw(Graphics2D g, Rectangle box, float scale, boolean facingRight, boolean isStunned,
-            boolean isFrozen, boolean isKicking, boolean isGrounded, float velocityX, Color auraColor) {
+            boolean isFrozen, boolean isKicking, boolean isGrounded, float velocityX, PowerVisual aura,
+            String effectName) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         drawGroundShadow(g2, box);
 
-        CharacterSkin.Pose pose = poseFor(isStunned, isKicking, isGrounded, velocityX, System.nanoTime());
+        long now = System.nanoTime();
+        boolean unconscious = HeadSoccer.EFFECT_UNCONSCIOUS.equals(effectName);
+        CharacterSkin.Pose pose = poseFor(isStunned || unconscious, isKicking, isGrounded, velocityX, now);
+        if (!isStunned && HeadSoccer.EFFECT_PUSH.equals(effectName)) {
+            // Empujado: va por el aire sin control, con la pose de salto.
+            pose = CharacterSkin.Pose.JUMP;
+        }
         BufferedImage frame = frameFor(pose);
         Rectangle target = frame != null ? CharacterImages.fit(frame.getWidth(), frame.getHeight(), box, true) : box;
-        if (auraColor != null) {
-            // Antes de la imagen: el resplandor queda detrás y no tapa la cara.
-            drawAura(g2, target, auraColor);
+        if (aura != null) {
+            // Antes de la imagen: el aura queda detrás y no tapa la cara.
+            AuraPainter.draw(g2, aura, target, now);
         }
+        EffectPainter.drawBehind(g2, effectName, target, velocityX, now);
         Rectangle headArea;
         if (frame == null) {
             headArea = drawFallback(g2, box);
@@ -86,45 +109,64 @@ public class CharacterSprite {
             BufferedImage image = scaledFrame(pose, frame,
                     Math.max(1, (int) Math.round(target.width * deviceScale)),
                     Math.max(1, (int) Math.round(target.height * deviceScale)));
-            if (isFrozen) {
-                image = tinted(image, FROZEN_TINT);
+            Color tint = isFrozen ? FROZEN_TINT : effectTint(effectName, now);
+            if (tint != null) {
+                image = tinted(image, tint);
             }
-            CharacterImages.draw(g2, image, target, !facingRight);
+            if (aura == PowerVisual.UNITED_STATES) {
+                drawGhosts(g2, image, target, !facingRight, scale, now);
+            }
+            if (unconscious && !isGrounded) {
+                // Inconsciente en el aire: gira lento sobre su centro.
+                Graphics2D spun = (Graphics2D) g2.create();
+                spun.rotate(FxPalette.seconds(now) * UNCONSCIOUS_SPIN % (2 * Math.PI),
+                        target.getCenterX(), target.getCenterY());
+                CharacterImages.draw(spun, image, target, !facingRight);
+                spun.dispose();
+            } else {
+                CharacterImages.draw(g2, image, target, !facingRight);
+            }
             headArea = target;
         }
-        if (isStunned) {
+        if (isStunned || unconscious) {
             drawStunStars(g2, headArea, scale);
         }
+        EffectPainter.drawFront(g2, effectName, target, headArea, scale, now);
         g2.dispose();
     }
 
     /**
-     * Aura del poder activo: resplandor elíptico translúcido alrededor del personaje, del color del
-     * jugador, que pulsa (alfa y tamaño) unas {@value #AURA_PULSES_PER_SECOND} veces por segundo.
-     * Versión simple; el aura definitiva por país llega en la Fase 5.
+     * Aura de Estados Unidos: dos copias fantasma translúcidas del personaje, una a cada lado, que
+     * oscilan (detrás de la imagen real).
      */
-    private static void drawAura(Graphics2D g2, Rectangle body, Color color) {
-        double phase = System.nanoTime() / 1e9 * AURA_PULSES_PER_SECOND * 2 * Math.PI;
-        float pulse = (float) (0.5 + 0.5 * Math.sin(phase));
-        float growth = 1f + AURA_SIZE_SWING * pulse;
-        float width = body.width * AURA_WIDTH_FACTOR * growth;
-        float height = body.height * AURA_HEIGHT_FACTOR * growth;
-        float cx = (float) body.getCenterX();
-        float cy = (float) body.getCenterY();
-        int alpha = Math.round(AURA_MIN_ALPHA + (AURA_MAX_ALPHA - AURA_MIN_ALPHA) * pulse);
-        Color core = new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
-        Color mid = new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha / 2);
-        Color clear = new Color(color.getRed(), color.getGreen(), color.getBlue(), 0);
+    private static void drawGhosts(Graphics2D g2, BufferedImage image, Rectangle target, boolean mirrored,
+            float scale, long nanoTime) {
+        double t = FxPalette.seconds(nanoTime);
+        Composite old = g2.getComposite();
+        for (int side = -1; side <= 1; side += 2) {
+            float swing = (float) Math.sin(t * 3.2 + (side > 0 ? 0 : Math.PI));
+            int dx = Math.round(side * (GHOST_OFFSET + 6 * swing) * scale);
+            int dy = Math.round((float) Math.cos(t * 2.7 + side) * 3 * scale);
+            g2.setComposite(side < 0 ? GHOST_NEAR : GHOST_FAR);
+            Rectangle ghost = new Rectangle(target.x + dx, target.y + dy, target.width, target.height);
+            CharacterImages.draw(g2, image, ghost, mirrored);
+        }
+        g2.setComposite(old);
+    }
 
-        Graphics2D aura = (Graphics2D) g2.create();
-        // Gradiente circular estirado a elipse: se escala el eje vertical.
-        aura.translate(cx, cy);
-        aura.scale(1, height / width);
-        float radius = width / 2;
-        aura.setPaint(new RadialGradientPaint(0, 0, radius, new float[] { 0f, 0.6f, 1f },
-                new Color[] { core, mid, clear }));
-        aura.fill(new Ellipse2D.Float(-radius, -radius, width, width));
-        aura.dispose();
+    /**
+     * @return tinte del efecto en este instante (parpadea alternando dos colores
+     *         {@value #EFFECT_FLICKER_PER_SECOND} veces por segundo), o null si el efecto no tiñe
+     */
+    static Color effectTint(String effectName, long nanoTime) {
+        boolean first = (long) (nanoTime / 1e9 * EFFECT_FLICKER_PER_SECOND) % 2 == 0;
+        if (HeadSoccer.EFFECT_ELECTROCUTED.equals(effectName)) {
+            return first ? ELECTRIC_BLUE : ELECTRIC_WHITE;
+        }
+        if (HeadSoccer.EFFECT_BURNED.equals(effectName)) {
+            return first ? BURN_RED : BURN_ORANGE;
+        }
+        return null;
     }
 
     /** @return cuántos píxeles del dispositivo mide un píxel lógico con la transformación actual */
