@@ -1,8 +1,9 @@
 package domain;
 
 /**
- * Perfil del usuario registrado: nombre, país favorito, monedas y victorias (totales y
- * consecutivas). El usuario registrado es siempre el Jugador 1 de cada partido.
+ * Perfil del usuario registrado: nombre, país favorito, monedas, victorias (totales y
+ * consecutivas) y sus estadísticas de jugador. El usuario registrado es siempre el Jugador 1 de
+ * cada partido.
  */
 public class Profile {
 
@@ -14,6 +15,8 @@ public class Profile {
     private int coins;
     private int wins;
     private int winStreak;
+    /** Progreso del jugador: estadísticas Speed, Jump, Kick y Survival (todas en 1 al empezar). */
+    private PlayerStats stats;
 
     public Profile(String username, int coins, int wins) {
         this(username, DEFAULT_COUNTRY, coins, wins);
@@ -25,6 +28,7 @@ public class Profile {
         this.coins = coins;
         this.wins = wins;
         this.winStreak = 0;
+        this.stats = new PlayerStats();
     }
 
     /** Suma una victoria (total y racha) y las monedas ganadas. */
@@ -60,6 +64,11 @@ public class Profile {
 
     public int getWins() {
         return wins;
+    }
+
+    /** @return las estadísticas del jugador (el objeto del perfil: las mejoras quedan guardadas) */
+    public PlayerStats getStats() {
+        return stats;
     }
 
     /** @return victorias consecutivas hasta el último partido */

@@ -13,14 +13,27 @@ public class Player {
     public static final int BASE_WIDTH = 56;
     public static final int BASE_HEIGHT = 72;
 
-    public static final float MAX_ENERGY = 100.0f;
+    /** Barra de poder: va de 0 a {@value #MAX_POWER} y se llena en 10 s de juego. */
+    public static final float MAX_POWER = 100.0f;
+    public static final float POWER_CHARGE_PER_SECOND = 10.0f;
+    /** Lo que sube la barra de quien recibe un gol (un cuarto). */
+    public static final float POWER_BONUS_ON_GOAL_CONCEDED = 25.0f;
+    /**
+     * Holgura numérica: al sumar muchos pasos pequeños en float, 10 s pueden dar 99,9999. Si a la
+     * barra le falta menos que esto para llenarse, se da por llena.
+     */
+    private static final float POWER_FULL_TOLERANCE = 0.001f;
 
-    /** Impulso base de la patada (px/s), multiplicado por la fuerza efectiva del personaje. */
-    public static final float KICK_FORCE_X = 420.0f;
-    public static final float KICK_FORCE_Y = 260.0f;
+    /**
+     * Impulso fijo de la patada sobre el balón (px/s). Kick no cambia la fuerza con la que sale
+     * el balón (solo el daño al rival); es la misma fuerza que daba antes la estadística 3
+     * (420 × 1,5 y 260 × 1,5).
+     */
+    public static final float KICK_FORCE_X = 630.0f;
+    public static final float KICK_FORCE_Y = 390.0f;
     /** Distancia máxima entre el pie y el borde del balón para alcanzarlo. */
     public static final float KICK_REACH = 30.0f;
-    /** Separación máxima (px) con el rival, delante del pie, para aturdirlo de una patada. */
+    /** Separación máxima (px) con el rival, delante del pie, para alcanzarlo con una patada. */
     public static final int KICK_CONTACT_RANGE = 16;
     /** Tiempo entre patadas y duración de la animación del guayo. */
     public static final float KICK_COOLDOWN = 0.35f;
@@ -37,7 +50,9 @@ public class Player {
     protected float velocityX;
     protected float velocityY;
     protected boolean isGrounded;
-    protected float energyBar;
+    protected float powerBar;
+    /** Poder activado y aún sin usar: se gasta al tocar el balón (tiro de poder). */
+    protected boolean hasAura;
     protected String[] controls;
     protected boolean controlsInverted;
     /** Hacia dónde mira (y patea): el jugador 2 empieza mirando a la derecha y el 1 a la izquierda. */
@@ -49,11 +64,12 @@ public class Player {
         this.character = character;
         // El jugador 1 juega a la derecha con las flechas; el jugador 2, a la izquierda con A / D / W.
         this.controls = playerId == 1
-                ? new String[] { "Izquierda", "Derecha", "Arriba", "Abajo" }
-                : new String[] { "A", "D", "W", "S" };
+                ? new String[] { "Izquierda", "Derecha", "Arriba", "Abajo", "Ctrl derecho" }
+                : new String[] { "A", "D", "W", "S", "Q" };
         // Cada uno mira hacia la portería rival: el jugador 2 juega a la izquierda.
         this.facingRight = playerId == 2;
-        this.energyBar = 0.0f;
+        this.powerBar = 0.0f;
+        this.hasAura = false;
         this.controlsInverted = false;
         resetPosition(startX, startY);
     }
@@ -162,14 +178,79 @@ public class Player {
             ball.velocityY = Math.min(ball.velocityY, -HEADER_IMPULSE);
             ball.velocityX += normalX * HEADER_SIDE_IMPULSE + velocityX * 0.5f;
         }
-        ball.lastTouchPlayerId = playerId;
+        touchBall(ball);
     }
 
     /**
-     * Patada hacia donde mira el jugador. Si el balón está al alcance del pie, recibe un impulso
-     * proporcional a la fuerza efectiva del personaje. Si el rival está pegado delante del pie,
-     * queda aturdido {@link Character#STUN_DURATION} segundos. Entre patadas hay una pausa de
-     * {@link #KICK_COOLDOWN}; durante ella la patada no hace nada.
+     * Toque real del balón (patada que lo alcanza o cabeceo). Si el jugador tiene aura, la gasta y
+     * el balón queda marcado como su tiro de poder (en esta fase no cambia la trayectoria).
+     */
+    private void touchBall(Ball ball) {
+        ball.registerTouch(playerId);
+        if (hasAura) {
+            consumeAura();
+            ball.markPowerShot(playerId);
+        }
+    }
+
+    /**
+     * Carga la barra de poder ({@value #POWER_CHARGE_PER_SECOND} por segundo, tope
+     * {@value #MAX_POWER}). Carga aunque el jugador esté aturdido o tenga aura.
+     * @param dt segundos de juego transcurridos
+     */
+    public void chargePower(float dt) {
+        addPowerBonus(POWER_CHARGE_PER_SECOND * dt);
+    }
+
+    /** Suma {@code amount} a la barra de poder, con tope en {@value #MAX_POWER}. */
+    public void addPowerBonus(float amount) {
+        powerBar = Math.min(MAX_POWER, powerBar + amount);
+        if (MAX_POWER - powerBar < POWER_FULL_TOLERANCE) {
+            powerBar = MAX_POWER;
+        }
+    }
+
+    /** @return true si la barra de poder está llena */
+    public boolean isPowerReady() {
+        return powerBar >= MAX_POWER;
+    }
+
+    /** @return true si el poder está activado y aún no se ha usado */
+    public boolean hasAura() {
+        return hasAura;
+    }
+
+    /**
+     * Activa el poder: la barra queda en 0 (y empieza a recargar) y el jugador queda con aura.
+     * @throws DOPOSoccerException PLAYER_STUNNED si está aturdido; POWER_ALREADY_ACTIVE si ya
+     *         tiene aura (aunque la barra esté llena otra vez); POWER_NOT_READY si la barra no
+     *         está llena
+     */
+    public void activatePower() throws DOPOSoccerException {
+        ensureCanAct();
+        if (hasAura) {
+            throw new DOPOSoccerException(DOPOSoccerException.POWER_ALREADY_ACTIVE);
+        }
+        if (!isPowerReady()) {
+            throw new DOPOSoccerException(DOPOSoccerException.POWER_NOT_READY);
+        }
+        powerBar = 0;
+        hasAura = true;
+    }
+
+    /** Quita el aura (al usar el tiro de poder o al terminar el partido). */
+    public void consumeAura() {
+        hasAura = false;
+    }
+
+    /**
+     * Patada hacia donde mira el jugador (Anexo 2, Tabla 4). Si el balón está al alcance del pie,
+     * ÚNICAMENTE lo impulsa, con fuerza fija ({@link #KICK_FORCE_X}, {@link #KICK_FORCE_Y}). Si no
+     * tocó el balón y el rival está pegado delante del pie, le hace el daño de patada del jugador.
+     * Si el jugador tiene aura y alcanza el balón, la gasta y el balón queda marcado como su tiro
+     * de poder
+     * (10 × multiplicadorKick); la patada no aturde por sí misma: solo si su vida llega a 0.
+     * Entre patadas hay una pausa de {@link #KICK_COOLDOWN}; durante ella la patada no hace nada.
      * @param opponent rival que puede recibir la patada; puede ser null
      * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido
      */
@@ -187,13 +268,13 @@ public class Player {
             float dy = ball.posY - footY;
             float reach = KICK_REACH + ball.radius;
             if (dx * dx + dy * dy <= reach * reach) {
-                float strength = character.getEffectiveStrength();
-                ball.applyForce(direction * KICK_FORCE_X * strength, -KICK_FORCE_Y * strength);
-                ball.lastTouchPlayerId = playerId;
+                ball.applyForce(direction * KICK_FORCE_X, -KICK_FORCE_Y);
+                touchBall(ball);
+                return;
             }
         }
         if (opponent != null && isInKickContact(opponent, direction)) {
-            opponent.getCharacter().applyStun(Character.STUN_DURATION);
+            opponent.getCharacter().takeDamage(character.getStats().getKickDamage());
         }
     }
 
@@ -215,6 +296,7 @@ public class Player {
         return facingRight;
     }
 
+    /** Ubica al jugador para el saque; no cambia la barra de poder ni el aura. */
     public void resetPosition(float startX, float startY) {
         posX = startX;
         posY = startY;
@@ -271,8 +353,8 @@ public class Player {
         return isGrounded;
     }
 
-    public float getEnergyBar() {
-        return energyBar;
+    public float getPowerBar() {
+        return powerBar;
     }
 
     public String[] getControls() {

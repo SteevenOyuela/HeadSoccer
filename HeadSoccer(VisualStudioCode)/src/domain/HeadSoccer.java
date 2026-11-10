@@ -4,6 +4,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Fachada del dominio POOBSoccer. La capa de presentación solo se comunica con esta clase.
@@ -48,6 +49,25 @@ public class HeadSoccer {
     public static final int PLAYER_BASE_WIDTH = Player.BASE_WIDTH;
     public static final int PLAYER_BASE_HEIGHT = Player.BASE_HEIGHT;
 
+    /**
+     * Catálogo de personajes. El id es interno (sin tildes ni espacios); el nombre es el que se
+     * muestra. La presentación asocia cada id con sus imágenes; el dominio no conoce rutas.
+     */
+    public static final String[] CHARACTER_IDS = {
+        "AlvaroUribe", "BettyLaFea", "Feid", "LuisAlfonso", "PibeValderrama", "RigobertoUran"
+    };
+    public static final String[] CHARACTER_NAMES = {
+        "Álvaro Uribe", "Betty La Fea", "Feid", "Luis Alfonso", "Pibe Valderrama", "Rigoberto Urán"
+    };
+    /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje). */
+    public static final String DEFAULT_CHARACTER_ID = CHARACTER_IDS[0];
+
+    /** Países disponibles, en el orden en que se muestran en los selectores. */
+    public static final String[] COUNTRIES = {
+        "Colombia", "Brasil", "Argentina", "México", "Portugal", "Países Bajos", "Bélgica", "Uruguay",
+        "Croacia", "Japón", "España", "Francia", "Alemania", "Italia", "Inglaterra"
+    };
+
     /** Nombres y países por defecto cuando no se eligen en la selección de jugadores. */
     public static final String DEFAULT_PLAYER1_NAME = "Jugador 1";
     public static final String DEFAULT_PLAYER2_NAME = "Jugador 2";
@@ -67,8 +87,19 @@ public class HeadSoccer {
     /** Evita pagar dos veces el resultado de un mismo partido. */
     private boolean resultRecorded;
     private int lastCoinsEarned;
+    /** Sorteo del personaje y el país de la máquina en Jugador vs Máquina. */
+    private final Random random;
 
     public HeadSoccer() {
+        this(new Random());
+    }
+
+    /**
+     * @param random generador con el que se sortean el personaje y el país de la máquina
+     *               (con semilla fija, el sorteo es reproducible en pruebas)
+     */
+    public HeadSoccer(Random random) {
+        this.random = random;
         activeProfile = new Profile("Jugador", DEFAULT_PLAYER1_COUNTRY, 0, 0);
         availableStadiums = new ArrayList<>();
         for (String name : STADIUM_NAMES) {
@@ -104,8 +135,8 @@ public class HeadSoccer {
     }
 
     /**
-     * Crea e inicia un nuevo partido con toda la configuración elegida.
-     * Los personajes usan estadísticas 3/3/3 hasta que exista la selección de estadísticas.
+     * Crea e inicia un nuevo partido con toda la configuración elegida, el balón por defecto y
+     * el personaje por defecto ({@link #DEFAULT_CHARACTER_ID}) para ambos jugadores.
      * @param aiProfile   perfil de la máquina; obligatorio solo en {@link #MODALITY_PVM}
      * @param targetValue minutos de juego (por tiempo) o goles para ganar (por goles)
      * @throws DOPOSoccerException si la configuración no es válida (ver {@link #validateMatchSettings}),
@@ -119,7 +150,8 @@ public class HeadSoccer {
     }
 
     /**
-     * Igual que el anterior, eligiendo además el balón del partido.
+     * Igual que el anterior, eligiendo además el balón del partido. Ambos jugadores usan el
+     * personaje por defecto ({@link #DEFAULT_CHARACTER_ID}).
      * @param ballType uno de {@link #BALL_TYPES}
      * @throws DOPOSoccerException INVALID_BALL_TYPE si el balón no es uno de {@link #BALL_TYPES},
      *         además de los errores de configuración del partido
@@ -127,15 +159,41 @@ public class HeadSoccer {
     public void createNewMatch(String modality, String aiProfile, String matchType, int targetValue,
             String player1Name, String player1Country, String player2Name, String player2Country,
             String stadiumName, String ballType) throws DOPOSoccerException {
+        createNewMatch(modality, aiProfile, matchType, targetValue, player1Name, player1Country,
+                DEFAULT_CHARACTER_ID, player2Name, player2Country, DEFAULT_CHARACTER_ID, stadiumName, ballType);
+    }
+
+    /**
+     * Crea e inicia un partido con toda la configuración, incluido el personaje de cada jugador.
+     * Cada personaje toma las estadísticas del catálogo y el país que eligió su jugador.
+     * <p>En Jugador vs Máquina el usuario solo elige el perfil de la máquina: su nombre es
+     * {@link #MACHINE_NAME} y su personaje y su país se sortean entre {@link #CHARACTER_IDS} y
+     * {@link #COUNTRIES} (pueden coincidir con los del jugador 1). Los datos del jugador 2 que
+     * se reciban en esa modalidad se ignoran.
+     * @param player1CharacterId id del catálogo ({@link #CHARACTER_IDS}) del jugador 1
+     * @param player2CharacterId id del catálogo del jugador 2; ignorado contra la máquina
+     * @throws DOPOSoccerException INVALID_CHARACTER si algún id no está en el catálogo,
+     *         además de los errores de configuración del partido y del balón
+     */
+    public void createNewMatch(String modality, String aiProfile, String matchType, int targetValue,
+            String player1Name, String player1Country, String player1CharacterId,
+            String player2Name, String player2Country, String player2CharacterId,
+            String stadiumName, String ballType) throws DOPOSoccerException {
         validateMatchSettings(modality, aiProfile, matchType, targetValue);
         Ball ball = createBall(ballType);
         Stadium stadium = isBlank(stadiumName) ? null : findStadium(stadiumName);
         if (stadium == null) {
             throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_NOT_SELECTED);
         }
-        String machineProfile = MODALITY_PVM.equals(modality) ? aiProfile : null;
-        Character character1 = new Character(player1Name, player1Country, 3, 3, 3, null);
-        Character character2 = new Character(player2Name, player2Country, 3, 3, 3, null);
+        boolean againstMachine = MODALITY_PVM.equals(modality);
+        String machineProfile = againstMachine ? aiProfile : null;
+        // Las estadísticas son del jugador: el J1 usa las de su perfil; el J2 y la máquina, las
+        // iniciales (todo en 1) por ahora.
+        Character character1 = createCharacter(player1CharacterId, player1Name, player1Country,
+                activeProfile.getStats());
+        Character character2 = againstMachine
+                ? createCharacter(randomItem(CHARACTER_IDS), MACHINE_NAME, randomItem(COUNTRIES), new PlayerStats())
+                : createCharacter(player2CharacterId, player2Name, player2Country, new PlayerStats());
         currentMatch = new Match(modality, machineProfile, matchType, targetValue, stadium, character1, character2,
                 ball);
         currentMatch.startMatch();
@@ -166,6 +224,46 @@ public class HeadSoccer {
         if (MATCH_BY_GOALS.equals(matchType) && !isAllowedGoalLimit(targetValue)) {
             throw new DOPOSoccerException(DOPOSoccerException.INVALID_GOAL_LIMIT);
         }
+    }
+
+    /**
+     * @return personaje del catálogo (solo apariencia) controlado por {@code playerName}, con el
+     *         país elegido y las estadísticas de ese jugador
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     */
+    private static Character createCharacter(String characterId, String playerName, String country,
+            PlayerStats stats) throws DOPOSoccerException {
+        requireCharacterIndex(characterId);
+        return new Character(characterId, playerName, country, stats, null);
+    }
+
+    /**
+     * @return nombre visible del personaje (con tildes y espacios)
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     */
+    public static String getCharacterName(String characterId) throws DOPOSoccerException {
+        return CHARACTER_NAMES[requireCharacterIndex(characterId)];
+    }
+
+    private String randomItem(String[] values) {
+        return values[random.nextInt(values.length)];
+    }
+
+    private static int requireCharacterIndex(String characterId) throws DOPOSoccerException {
+        int index = characterIndex(characterId);
+        if (index < 0) {
+            throw new DOPOSoccerException(DOPOSoccerException.INVALID_CHARACTER);
+        }
+        return index;
+    }
+
+    private static int characterIndex(String characterId) {
+        for (int i = 0; i < CHARACTER_IDS.length; i++) {
+            if (CHARACTER_IDS[i].equals(characterId)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -247,6 +345,19 @@ public class HeadSoccer {
         Player player = activePlayer(playerId);
         if (player != null) {
             player.kick(currentMatch.getBall(), currentMatch.getPlayer(playerId == 1 ? 2 : 1));
+        }
+    }
+
+    /**
+     * Activa el poder del jugador (ver {@link Player#activatePower}). No hace nada si no hay
+     * partido, si ya terminó o si al jugador lo maneja la máquina.
+     * @throws DOPOSoccerException MATCH_PAUSED si el partido está en pausa; PLAYER_STUNNED,
+     *         POWER_ALREADY_ACTIVE o POWER_NOT_READY según el estado del jugador
+     */
+    public void activatePower(int playerId) throws DOPOSoccerException {
+        Player player = activePlayer(playerId);
+        if (player != null) {
+            player.activatePower();
         }
     }
 
@@ -419,6 +530,48 @@ public class HeadSoccer {
         return currentMatch != null ? currentMatch.getPlayer(playerId).getCharacter().getCountry() : "";
     }
 
+    /** @return vida actual del jugador, o 0 si no hay partido */
+    public int getPlayerHealth(int playerId) {
+        return currentMatch != null ? currentMatch.getPlayer(playerId).getCharacter().getCurrentHealth() : 0;
+    }
+
+    /** @return vida máxima del jugador (según su Survival), o la vida base si no hay partido */
+    public int getPlayerMaxHealth(int playerId) {
+        return currentMatch != null
+                ? currentMatch.getPlayer(playerId).getCharacter().getMaxHealth()
+                : PlayerStats.BASE_HEALTH;
+    }
+
+    /** @return true mientras el jugador está aturdido porque su vida llegó a 0 */
+    public boolean isPlayerKnockedOut(int playerId) {
+        return currentMatch != null && currentMatch.getPlayer(playerId).getCharacter().isKnockedOut();
+    }
+
+    /**
+     * @return copia de las estadísticas del jugador en el partido: { speed, jump, kick, survival };
+     *         las iniciales (todo en 1) si no hay partido
+     */
+    public int[] getPlayerStats(int playerId) {
+        return currentMatch != null
+                ? currentMatch.getPlayer(playerId).getCharacter().getStats().toArray()
+                : new PlayerStats().toArray();
+    }
+
+    /** @return id del catálogo del personaje del jugador, o null si no hay partido */
+    public String getPlayerCharacterId(int playerId) {
+        return currentMatch != null ? currentMatch.getPlayer(playerId).getCharacter().getCharacterId() : null;
+    }
+
+    /** @return true si el jugador está apoyado en el suelo (false si no hay partido) */
+    public boolean isPlayerGrounded(int playerId) {
+        return currentMatch != null && currentMatch.getPlayer(playerId).isGrounded();
+    }
+
+    /** @return velocidad horizontal del jugador en px/s (negativa hacia la izquierda); 0 sin partido */
+    public float getPlayerVelocityX(int playerId) {
+        return currentMatch != null ? currentMatch.getPlayer(playerId).getVelocityX() : 0;
+    }
+
     public float getPlayerScale(int playerId) {
         return currentMatch != null
                 ? currentMatch.getPlayer(playerId).getCharacter().getScaleFactor()
@@ -429,8 +582,29 @@ public class HeadSoccer {
         return currentMatch != null && currentMatch.getPlayer(playerId).getCharacter().isStunned();
     }
 
-    public float getPlayerEnergy(int playerId) {
-        return currentMatch != null ? currentMatch.getPlayer(playerId).getEnergyBar() : 0;
+    /** @return barra de poder del jugador (0 a 100), o 0 si no hay partido */
+    public float getPlayerPower(int playerId) {
+        return currentMatch != null ? currentMatch.getPlayer(playerId).getPowerBar() : 0;
+    }
+
+    /** @return true si la barra de poder del jugador está llena */
+    public boolean isPlayerPowerReady(int playerId) {
+        return currentMatch != null && currentMatch.getPlayer(playerId).isPowerReady();
+    }
+
+    /** @return true si el jugador tiene el poder activado (aura) y aún no lo ha usado */
+    public boolean playerHasAura(int playerId) {
+        return currentMatch != null && currentMatch.getPlayer(playerId).hasAura();
+    }
+
+    /** @return true si el balón lleva un tiro de poder */
+    public boolean isBallPowerShot() {
+        return currentMatch != null && currentMatch.getBall().hasPowerShot();
+    }
+
+    /** @return dueño (1 o 2) del tiro de poder que lleva el balón, o 0 si no lleva ninguno */
+    public int getBallPowerShotOwner() {
+        return currentMatch != null ? currentMatch.getBall().getPowerShotOwnerId() : 0;
     }
 
     /**

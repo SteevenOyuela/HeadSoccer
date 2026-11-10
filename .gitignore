@@ -15,8 +15,11 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Archivos de configuración de Claude
+# Archivos de configuración
 CLAUDE.md
 
-# Carpeta output de Claude
+# Carpeta output
 output/
+
+# Carpeta "C:\Users\JOSE\OneDrive\Desktop\4. ECI (Sistemas)\4. Git-Hub, HeadSoccer\HeadSoccer\lib"
+lib/

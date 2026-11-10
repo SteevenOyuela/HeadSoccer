@@ -21,6 +21,8 @@ public class ArcadeButton extends JButton {
 
     private boolean isHovered = false;
     private boolean isPressed = false;
+    /** Factor del texto respecto a la fuente del botón (crece con la ventana maximizada). */
+    private float textScale = 1f;
 
     // Paleta al estilo del logo de Head Soccer
     private static final Color COLOR_TOP_NORMAL = new Color(255, 220, 40);   // Amarillo brillante
@@ -105,7 +107,10 @@ public class ArcadeButton extends JButton {
         g2.drawRoundRect(x, y, w, h, arc, arc);
 
         // 5. Dibujar texto con sombra oscura
-        FontMetrics fm = g2.getFontMetrics(getFont());
+        if (textScale != 1f) {
+            g2.setFont(getFont().deriveFont(getFont().getSize2D() * textScale));
+        }
+        FontMetrics fm = g2.getFontMetrics();
         int textX = (getWidth() - fm.stringWidth(getText())) / 2;
         int textY = ((getHeight() - fm.getHeight()) / 2) + fm.getAscent() + (isPressed ? 3 : 0);
 
@@ -118,6 +123,14 @@ public class ArcadeButton extends JButton {
         g2.drawString(getText(), textX, textY);
 
         g2.dispose();
+    }
+
+    /** Agranda (o reduce) el texto respecto a la fuente del botón; 1 lo deja igual. */
+    public void setTextScale(float textScale) {
+        if (this.textScale != textScale) {
+            this.textScale = textScale;
+            repaint();
+        }
     }
 
     /** El texto arcade va siempre en mayúsculas, también si cambia después (p. ej. Pausa → Reanudar). */

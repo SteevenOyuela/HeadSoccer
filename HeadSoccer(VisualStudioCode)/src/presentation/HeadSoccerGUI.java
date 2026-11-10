@@ -3,6 +3,10 @@ package presentation;
 import domain.HeadSoccer;
 import domain.Profile;
 import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Insets;
+import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
@@ -11,13 +15,20 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 /**
- * Ventana principal. Navega entre pantallas usando CardLayout.
+ * Ventana principal. Navega entre pantallas usando CardLayout. Se puede maximizar y
+ * redimensionar (nunca por debajo del tamaño base); cada pantalla se reacomoda en doLayout y el
+ * partido se escala sin deformarse.
  */
 public class HeadSoccerGUI extends JFrame {
+
+    /** Tamaño de diseño de la ventana (con bordes): todo se ve exactamente así en este tamaño. */
+    public static final int BASE_WIDTH = 1024;
+    public static final int BASE_HEIGHT = 640;
 
     public static final String START = "START";
     public static final String REGISTER = "REGISTER";
     public static final String MENU = "MENU";
+    public static final String CHARACTER_SELECT = "CHARACTER_SELECT";
     public static final String PLAYER_SELECT = "PLAYER_SELECT";
     public static final String STADIUM_SELECT = "STADIUM_SELECT";
     public static final String MATCH = "MATCH";
@@ -28,6 +39,7 @@ public class HeadSoccerGUI extends JFrame {
     private StartPanel pnlStart;
     private RegisterPanel pnlRegister;
     private MenuPanel pnlMenu;
+    private CharacterSelectPanel pnlCharacterSelect;
     private PlayerSelectPanel pnlPlayerSelect;
     private StadiumSelectPanel pnlStadiumSelect;
     private MatchPanel pnlMatch;
@@ -39,8 +51,11 @@ public class HeadSoccerGUI extends JFrame {
     }
 
     public void prepareElements() {
-        setSize(1024, 640);
-        setResizable(false);
+        // Redimensionable para que funcionen Maximizar/Restaurar y el doble clic en la barra de
+        // título; Windows recuerda solo el tamaño y la posición previos al restaurar.
+        setSize(BASE_WIDTH, BASE_HEIGHT);
+        setMinimumSize(new Dimension(BASE_WIDTH, BASE_HEIGHT));
+        setResizable(true);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
@@ -51,12 +66,14 @@ public class HeadSoccerGUI extends JFrame {
         pnlStart = new StartPanel(this);
         pnlRegister = new RegisterPanel(this);
         pnlMenu = new MenuPanel(this);
+        pnlCharacterSelect = new CharacterSelectPanel(this);
         pnlPlayerSelect = new PlayerSelectPanel(this);
         pnlStadiumSelect = new StadiumSelectPanel(this);
         pnlMatch = new MatchPanel(this);
         pnlMainContainer.add(pnlStart, START);
         pnlMainContainer.add(pnlRegister, REGISTER);
         pnlMainContainer.add(pnlMenu, MENU);
+        pnlMainContainer.add(pnlCharacterSelect, CHARACTER_SELECT);
         pnlMainContainer.add(pnlPlayerSelect, PLAYER_SELECT);
         pnlMainContainer.add(pnlStadiumSelect, STADIUM_SELECT);
         pnlMainContainer.add(pnlMatch, MATCH);
@@ -96,12 +113,29 @@ public class HeadSoccerGUI extends JFrame {
     }
 
     /**
-     * Muestra la selección de jugadores con la modalidad (botón del menú) y el tipo de partido
-     * elegidos en el menú.
+     * Muestra la selección de personaje (turno del Jugador 1) con la modalidad (botón del menú) y
+     * el tipo de partido elegidos en el menú.
      */
-    public void showPlayerSelect(String modality, String matchType) {
+    public void showCharacterSelect(String modality, String matchType) {
+        pnlCharacterSelect.prepareSelection(modality, matchType);
+        showScreen(CHARACTER_SELECT);
+    }
+
+    /** Vuelve de la selección de jugadores al último turno de la selección de personaje. */
+    public void backToCharacterSelect() {
+        pnlCharacterSelect.resumeLastTurn();
+        showScreen(CHARACTER_SELECT);
+    }
+
+    /**
+     * Muestra la selección de jugadores con la configuración del menú y los personajes elegidos.
+     * @param player1CharacterId id del dominio del personaje del Jugador 1
+     * @param player2CharacterId id del dominio del personaje del Jugador 2; null contra la máquina
+     */
+    public void showPlayerSelect(String modality, String matchType, String player1CharacterId,
+            String player2CharacterId) {
         showScreen(PLAYER_SELECT);
-        pnlPlayerSelect.prepareSelection(modality, matchType);
+        pnlPlayerSelect.prepareSelection(modality, matchType, player1CharacterId, player2CharacterId);
     }
 
     /** Vuelve de la selección de estadio a la de jugadores, conservando lo que ya se eligió. */
@@ -142,6 +176,17 @@ public class HeadSoccerGUI extends JFrame {
                 profile.getWinStreak());
         pnlMatch.updateHUD();
         pnlMatch.repaint();
+    }
+
+    /**
+     * @return tamaño del área de contenido cuando la ventana mide {@link #BASE_WIDTH} ×
+     *         {@link #BASE_HEIGHT}, es decir, sin los bordes de la ventana que contiene a
+     *         {@code component}. Las pantallas lo usan como tamaño lógico de su diseño.
+     */
+    public static Dimension baseContentSize(Component component) {
+        Window window = SwingUtilities.getWindowAncestor(component);
+        Insets insets = window != null ? window.getInsets() : new Insets(0, 0, 0, 0);
+        return new Dimension(BASE_WIDTH - insets.left - insets.right, BASE_HEIGHT - insets.top - insets.bottom);
     }
 
     public HeadSoccer getDomain() {

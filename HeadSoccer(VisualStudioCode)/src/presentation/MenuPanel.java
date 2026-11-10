@@ -15,7 +15,7 @@ import javax.swing.SwingConstants;
 
 /**
  * Menú principal: perfil, tipo de partido y accesos. La modalidad se elige con los botones
- * "Jugador vs Jugador" y "Jugador vs Máquina", que llevan a la selección de jugadores.
+ * "Jugador vs Jugador" y "Jugador vs Máquina", que llevan a la selección de personaje.
  * El contenido se ubica dentro del recuadro azul de la imagen de fondo.
  */
 public class MenuPanel extends BackgroundPanel {
@@ -114,8 +114,8 @@ public class MenuPanel extends BackgroundPanel {
     }
 
     public void prepareActions() {
-        btnPlayerVsPlayer.addActionListener(e -> openPlayerSelect(HeadSoccer.MODALITY_PVP));
-        btnPlayerVsMachine.addActionListener(e -> openPlayerSelect(HeadSoccer.MODALITY_PVM));
+        btnPlayerVsPlayer.addActionListener(e -> openCharacterSelect(HeadSoccer.MODALITY_PVP));
+        btnPlayerVsMachine.addActionListener(e -> openCharacterSelect(HeadSoccer.MODALITY_PVM));
         btnExit.addActionListener(e -> gui.requestExit());
     }
 
@@ -126,16 +126,27 @@ public class MenuPanel extends BackgroundPanel {
         int y = (int) Math.round(getHeight() * BOX_TOP);
         int width = (int) Math.round(getWidth() * BOX_RIGHT) - x;
         int height = (int) Math.round(getHeight() * BOX_BOTTOM) - y;
+        // Los botones del recuadro crecen con la ventana; solo se tocan si cambia la medida.
+        int buttonHeight = scaled(BUTTON_HEIGHT);
+        for (JButton button : new JButton[] { btnPlayerVsPlayer, btnPlayerVsMachine, btnShop, btnInventory }) {
+            if (button.getPreferredSize().height != buttonHeight) {
+                button.setPreferredSize(new Dimension(0, buttonHeight));
+                button.invalidate();
+            }
+        }
         pnlContent.setBounds(x, y, width, height);
         // Margen de 8 px: con 16 el botón se monta sobre el marco verde del menú.
-        btnExit.setBounds(getWidth() - Theme.SPACE_8 - EXIT_BUTTON_WIDTH,
-                getHeight() - Theme.SPACE_8 - BUTTON_HEIGHT,
-                EXIT_BUTTON_WIDTH, BUTTON_HEIGHT);
+        int margin = scaled(Theme.SPACE_8);
+        int exitWidth = scaled(EXIT_BUTTON_WIDTH);
+        btnExit.setBounds(getWidth() - margin - exitWidth, getHeight() - margin - buttonHeight,
+                exitWidth, buttonHeight);
+        scaleButtonText(btnPlayerVsPlayer, btnPlayerVsMachine,
+                btnShop, btnInventory, btnExit);
     }
 
-    /** Pasa a la selección de jugadores con la modalidad del botón y el tipo de partido elegido. */
-    private void openPlayerSelect(String modality) {
-        gui.showPlayerSelect(modality, (String) cmbMatchType.getSelectedItem());
+    /** Pasa a la selección de personaje con la modalidad del botón y el tipo de partido elegido. */
+    private void openCharacterSelect(String modality) {
+        gui.showCharacterSelect(modality, (String) cmbMatchType.getSelectedItem());
     }
 
     /** Muestra el perfil del usuario registrado: nombre, monedas, victorias totales y racha. */

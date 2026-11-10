@@ -21,8 +21,11 @@ import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
@@ -44,6 +47,10 @@ import javax.swing.SwingConstants;
 
 /**
  * Pantalla de partido: HUD superior con tarjetas translúcidas y lienzo 2D de la cancha.
+ * <p>La cancha, los jugadores, el balón y las porterías se dibujan con las coordenadas fijas del
+ * dominio, pensadas para el tamaño base de la ventana. Si la ventana crece (por ejemplo, al
+ * maximizar), ese lienzo lógico se escala de forma uniforme y se centra, sin deformarse; el fondo
+ * del estadio, el velo de pausa y la imagen de gol se dibujan sobre el panel real.
  */
 public class MatchPanel extends JPanel {
 
@@ -57,14 +64,27 @@ public class MatchPanel extends JPanel {
 
     /** Controles en el orden de la pantalla: el jugador 2 a la izquierda y el 1 a la derecha. */
     private static final String CONTROLS_TEXT =
-            "Jugador 2:  A / D mover  ·  W saltar  ·  S patear          "
-            + "Jugador 1:  ← / → mover  ·  ↑ saltar  ·  ↓ patear";
+            "Jugador 2:  A / D mover  ·  W saltar  ·  S patear  ·  Q poder        "
+            + "Jugador 1:  ← / → mover  ·  ↑ saltar  ·  ↓ patear  ·  Ctrl der. poder";
     private static final String CONTROLS_TEXT_VS_MACHINE =
-            "Máquina:  sin teclado          Jugador 1:  ← / → mover  ·  ↑ saltar  ·  ↓ patear";
+            "Máquina:  sin teclado        "
+            + "Jugador 1:  ← / → mover  ·  ↑ saltar  ·  ↓ patear  ·  Ctrl der. poder";
 
     /** Teclas de patada: ↓ para el jugador 1 y S para el jugador 2. */
     private static final int KICK_KEY_P1 = KeyEvent.VK_DOWN;
     private static final int KICK_KEY_P2 = KeyEvent.VK_S;
+    /**
+     * Teclas de poder: Ctrl DERECHO para el jugador 1 y Q para el jugador 2. Los dos Ctrl llegan
+     * con el mismo código (VK_CONTROL); el derecho se guarda con este código propio para no
+     * confundirlo con el izquierdo, que no activa nada.
+     */
+    private static final int POWER_KEY_P1 = Integer.MIN_VALUE + KeyEvent.VK_CONTROL;
+    private static final int POWER_KEY_P2 = KeyEvent.VK_Q;
+    /** Textos de la barra de poder llena (sin aura) y con el poder activado. */
+    private static final String POWER_READY_P1 = "¡LISTO! Ctrl der.";
+    private static final String POWER_READY_P2 = "¡LISTO! Q";
+    private static final String POWER_READY_MACHINE = "¡LISTO!";
+    private static final String POWER_ACTIVE = "PODER ACTIVO";
 
     /** Destello de la explosión de la bomba (colores de la escena de juego). */
     private static final Color EXPLOSION_OUTER = new Color(249, 115, 22);
@@ -96,10 +116,12 @@ public class MatchPanel extends JPanel {
     private JLabel lblTimer;
     private JLabel lblPlayer1Info;
     private JLabel lblPlayer2Info;
-    private JProgressBar barEnergyP1;
-    private JProgressBar barEnergyP2;
-    private JProgressBar barPowerP1;
-    private JProgressBar barPowerP2;
+    private CountryFlag flagP1;
+    private CountryFlag flagP2;
+    private EnergyBar barHealthP1;
+    private EnergyBar barHealthP2;
+    private EnergyBar barPowerP1;
+    private EnergyBar barPowerP2;
     private JButton btnPause;
     private JButton btnSurrender;
     private JLabel lblControlsFooter;
@@ -116,6 +138,8 @@ public class MatchPanel extends JPanel {
      * mantenerla), así una tecla sostenida no patea en cada cuadro.
      */
     private final Set<Integer> pendingKicks = Collections.synchronizedSet(new HashSet<>());
+    /** Poderes pedidos desde el último cuadro; como la patada, se disparan al presionar. */
+    private final Set<Integer> pendingPowers = Collections.synchronizedSet(new HashSet<>());
     /** Instante (System.nanoTime) del cuadro anterior; 0 antes del primer cuadro. */
     private long lastTickNanos;
     /** Evita mostrar dos veces el resultado de un mismo partido. */
@@ -131,15 +155,18 @@ public class MatchPanel extends JPanel {
         setLayout(new BorderLayout());
         setFocusable(true);
 
-        spriteP1 = new CharacterSprite(1);
-        spriteP2 = new CharacterSprite(2);
         ballSprite = new BallSprite(HeadSoccer.PLAYER_BASE_WIDTH / 2);
         imgGoal = ImageLoader.load(GOAL_IMAGE);
 
         lblPlayer1Info = textLabel("Jugador 1", Theme.SECTION, Theme.PLAYER_ONE);
         lblPlayer2Info = textLabel("Jugador 2", Theme.SECTION, Theme.PLAYER_TWO);
-        barEnergyP1 = new EnergyBar(Theme.PLAYER_ONE);
-        barEnergyP2 = new EnergyBar(Theme.PLAYER_TWO);
+        flagP1 = new CountryFlag();
+        flagP2 = new CountryFlag();
+        barHealthP1 = new EnergyBar(Theme.PLAYER_ONE);
+        barHealthP2 = new EnergyBar(Theme.PLAYER_TWO);
+        // La vida se muestra como "actual / máxima" (por ejemplo "106 / 120").
+        barHealthP1.setShowValueOfMaximum(true);
+        barHealthP2.setShowValueOfMaximum(true);
         barPowerP1 = new EnergyBar(Theme.POWER);
         barPowerP2 = new EnergyBar(Theme.POWER);
 
@@ -160,9 +187,9 @@ public class MatchPanel extends JPanel {
         pnlHud.setOpaque(false);
         pnlHud.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_8, Theme.SPACE_16, 0, Theme.SPACE_16));
         // El jugador 2 juega a la izquierda y el 1 (usuario registrado) a la derecha.
-        pnlHud.add(playerCard(lblPlayer2Info, barEnergyP2, barPowerP2, true));
+        pnlHud.add(playerCard(lblPlayer2Info, flagP2, barHealthP2, barPowerP2, true));
         pnlHud.add(scoreCard());
-        pnlHud.add(playerCard(lblPlayer1Info, barEnergyP1, barPowerP1, false));
+        pnlHud.add(playerCard(lblPlayer1Info, flagP1, barHealthP1, barPowerP1, false));
         add(pnlHud, BorderLayout.NORTH);
 
         JPanel pnlCanvas = new JPanel();
@@ -185,7 +212,7 @@ public class MatchPanel extends JPanel {
         addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
-                int key = e.getKeyCode();
+                int key = keyCode(e);
                 if (key == PAUSE_KEY || key == PAUSE_KEY_ALT) {
                     if (!activeKeys.contains(key)) {
                         togglePause();
@@ -197,11 +224,14 @@ public class MatchPanel extends JPanel {
                 if (firstPress && (key == KICK_KEY_P1 || key == KICK_KEY_P2)) {
                     pendingKicks.add(key);
                 }
+                if (firstPress && (key == POWER_KEY_P1 || key == POWER_KEY_P2)) {
+                    pendingPowers.add(key);
+                }
             }
 
             @Override
             public void keyReleased(KeyEvent e) {
-                activeKeys.remove(e.getKeyCode());
+                activeKeys.remove(keyCode(e));
             }
         });
         // Si se pierde el foco (un diálogo, otra ventana) no se reciben los keyReleased:
@@ -211,12 +241,23 @@ public class MatchPanel extends JPanel {
             public void focusLost(FocusEvent e) {
                 activeKeys.clear();
                 pendingKicks.clear();
+                pendingPowers.clear();
             }
         });
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
                 requestFocusInWindow();
+            }
+        });
+
+        // Al maximizar o restaurar durante el partido, el teclado sigue llegando a este panel.
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (renderTimer != null && renderTimer.isRunning()) {
+                    requestFocusInWindow();
+                }
             }
         });
 
@@ -234,6 +275,7 @@ public class MatchPanel extends JPanel {
         }
         domain.togglePause();
         pendingKicks.clear();
+        pendingPowers.clear();
         updatePauseButton();
         repaint();
         requestFocusInWindow();
@@ -317,16 +359,29 @@ public class MatchPanel extends JPanel {
                 + "   ·   Racha: " + profile.getWinStreak();
     }
 
-    /** Arranca el bucle de juego a 60 FPS y toma el foco del teclado. */
+    /**
+     * Arranca el bucle de juego a 60 FPS y toma el foco del teclado. Crea el sprite de cada
+     * jugador según el personaje que eligió.
+     */
     public void startMatchLoop() {
         activeKeys.clear();
         pendingKicks.clear();
+        pendingPowers.clear();
         ballSprite.resetRotation();
         resultShown = false;
         updatePauseButton();
         lblControlsFooter.setText(gui.getDomain().isMachineControlled(2) ? CONTROLS_TEXT_VS_MACHINE : CONTROLS_TEXT);
-        spriteP1.resetFacing();
-        spriteP2.resetFacing();
+        HeadSoccer domain = gui.getDomain();
+        CharacterSkin skinP1 = CharacterSkin.byId(domain.getPlayerCharacterId(1));
+        CharacterSkin skinP2 = CharacterSkin.byId(domain.getPlayerCharacterId(2));
+        // Se cargan aquí (no en el primer cuadro): el de la máquina se sortea al crear el partido.
+        for (CharacterSkin skin : new CharacterSkin[] { skinP1, skinP2 }) {
+            if (skin != null) {
+                CharacterImages.frames(skin);
+            }
+        }
+        spriteP1 = new CharacterSprite(skinP1);
+        spriteP2 = new CharacterSprite(skinP2);
         lastTickNanos = 0;
         renderTimer.start();
         requestFocusInWindow();
@@ -336,6 +391,7 @@ public class MatchPanel extends JPanel {
         renderTimer.stop();
         activeKeys.clear();
         pendingKicks.clear();
+        pendingPowers.clear();
     }
 
     /** Un cuadro: entrada → física del dominio → HUD → repintado; al terminar, el resultado. */
@@ -370,20 +426,39 @@ public class MatchPanel extends JPanel {
     private void processSimultaneousInput(HeadSoccer domain) {
         boolean kickP1 = pendingKicks.remove(KICK_KEY_P1);
         boolean kickP2 = pendingKicks.remove(KICK_KEY_P2);
-        applyPlayerInput(domain, 1, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, kickP1);
+        boolean powerP1 = pendingPowers.remove(POWER_KEY_P1);
+        // Contra la máquina, Q no hace nada (se descarta igual para que no quede pendiente).
+        boolean powerP2 = pendingPowers.remove(POWER_KEY_P2);
+        applyPlayerInput(domain, 1, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, kickP1, powerP1);
         if (!domain.isMachineControlled(2)) {
-            applyPlayerInput(domain, 2, KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_W, kickP2);
+            applyPlayerInput(domain, 2, KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_W, kickP2, powerP2);
         }
     }
 
+    /** Código de la tecla; el Ctrl derecho recibe su propio código ({@link #POWER_KEY_P1}). */
+    private static int keyCode(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.VK_CONTROL && e.getKeyLocation() == KeyEvent.KEY_LOCATION_RIGHT) {
+            return POWER_KEY_P1;
+        }
+        return e.getKeyCode();
+    }
+
     /**
-     * Mueve, hace saltar y patear a un jugador. Si está aturdido (o el partido en pausa) el dominio
-     * lanza la excepción y la acción se ignora: las estrellas sobre la cabeza ya lo indican, sin
-     * diálogos que detengan el bucle.
+     * Activa el poder y luego mueve, hace saltar y patear a un jugador. Si la acción no se puede
+     * (aturdido, partido en pausa, barra sin llenar o poder ya activo) el dominio lanza la excepción
+     * y se ignora: el HUD y las estrellas sobre la cabeza ya lo indican, sin diálogos que detengan
+     * el bucle. El poder va aparte para que su rechazo no cancele la patada del mismo cuadro.
      */
     private void applyPlayerInput(HeadSoccer domain, int playerId, int leftKey, int rightKey, int jumpKey,
-            boolean kick) {
+            boolean kick, boolean power) {
         int direction = (activeKeys.contains(rightKey) ? 1 : 0) - (activeKeys.contains(leftKey) ? 1 : 0);
+        if (power) {
+            try {
+                domain.activatePower(playerId);
+            } catch (DOPOSoccerException e) {
+                // Barra sin llenar, poder ya activo, aturdido o en pausa: no pasa nada.
+            }
+        }
         try {
             if (direction != 0) {
                 domain.movePlayer(playerId, direction);
@@ -407,22 +482,53 @@ public class MatchPanel extends JPanel {
 
         HeadSoccer domain = gui.getDomain();
         Rectangle field = domain.getStadiumBounds();
-        int groundY = field.y + field.height;
+        AffineTransform toScreen = fieldTransform();
 
-        drawStadiumImage(g2, groundY);
+        // El fondo cubre todo el panel (también las franjas laterales del escalado) con su línea
+        // del suelo sobre el suelo de la cancha ya escalada.
+        drawStadiumImage(g2, (int) Math.round(screenY(toScreen, field.y + field.height)));
 
+        // Lienzo lógico: coordenadas del dominio, escaladas y centradas.
+        Graphics2D world = (Graphics2D) g2.create();
+        world.transform(toScreen);
         // Porterías: siempre desde los límites del dominio, que son los que evalúan el gol.
-        drawGoal(g2, domain.getLeftGoalBounds(), true);
-        drawGoal(g2, domain.getRightGoalBounds(), false);
+        drawGoal(world, domain.getLeftGoalBounds(), true);
+        drawGoal(world, domain.getRightGoalBounds(), false);
+        drawPlayer(world, domain, 1, spriteP1);
+        drawPlayer(world, domain, 2, spriteP2);
+        drawBall(world, domain);
+        drawExplosion(world, domain);
+        world.dispose();
 
-        drawPlayer(g2, domain, 1, spriteP1);
-        drawPlayer(g2, domain, 2, spriteP2);
-        drawBall(g2, domain);
-        drawExplosion(g2, domain);
-        drawGoalImage(g2, domain);
-        drawPauseOverlay(g2, domain);
+        // Sobre el panel real, centrados en él.
+        int fieldCenterY = (int) Math.round(screenY(toScreen, field.getCenterY()));
+        drawGoalImage(g2, domain, fieldCenterY, toScreen.getScaleX());
+        drawPauseOverlay(g2, domain, fieldCenterY);
 
         g2.dispose();
+    }
+
+    /**
+     * @return transformación del lienzo lógico (el panel en el tamaño base de la ventana, donde
+     *         viven las coordenadas del dominio) al panel real: escala uniforme
+     *         {@code s = min(ancho / anchoLógico, alto / altoLógico)} y traslación para centrar.
+     *         En el tamaño base es la identidad.
+     */
+    private AffineTransform fieldTransform() {
+        Dimension logical = HeadSoccerGUI.baseContentSize(this);
+        double scale = Math.min(getWidth() / (double) logical.width, getHeight() / (double) logical.height);
+        if (!(scale > 0)) {
+            return new AffineTransform();
+        }
+        AffineTransform transform = new AffineTransform();
+        transform.translate((getWidth() - logical.width * scale) / 2, (getHeight() - logical.height * scale) / 2);
+        transform.scale(scale, scale);
+        return transform;
+    }
+
+    /** @return la coordenada y del panel real que corresponde a {@code logicalY} del dominio */
+    private static double screenY(AffineTransform toScreen, double logicalY) {
+        return toScreen.getTranslateY() + logicalY * toScreen.getScaleY();
     }
 
     /** Dibuja el balón en la caja que le asigna el dominio. */
@@ -432,7 +538,8 @@ public class MatchPanel extends JPanel {
         }
         Rectangle bounds = domain.getBallBounds();
         ballSprite.setDiameter(bounds.width);
-        ballSprite.draw(g2, bounds.x, bounds.y, domain.getBallType(), false, domain.getBallFuseTime());
+        ballSprite.draw(g2, bounds.x, bounds.y, domain.getBallType(), domain.isBallPowerShot(),
+                domain.getBallFuseTime());
     }
 
     /** Onda de la explosión de la bomba: crece hasta el radio de impacto mientras se desvanece. */
@@ -454,23 +561,23 @@ public class MatchPanel extends JPanel {
     /**
      * Imagen "¡GOL!" en el centro de la cancha mientras dura la celebración: entra con un rebote
      * (crece un poco más de su tamaño y se asienta) y se desvanece al final. Conserva la
-     * proporción del archivo.
+     * proporción del archivo y crece con la cancha ({@code fieldScale}).
+     * @param centerY centro vertical de la cancha en el panel real
      */
-    private void drawGoalImage(Graphics2D g2, HeadSoccer domain) {
+    private void drawGoalImage(Graphics2D g2, HeadSoccer domain, int centerY, double fieldScale) {
         float progress = domain.getGoalCelebrationProgress();
         if (progress <= 0 || imgGoal == null) {
             return;
         }
         float scale = progress < GOAL_POP_END ? easeOutBack(progress / GOAL_POP_END) : 1f;
         float alpha = progress > GOAL_FADE_START ? (1 - progress) / (1 - GOAL_FADE_START) : 1f;
-        int width = Math.round(GOAL_IMAGE_WIDTH * scale);
+        int width = (int) Math.round(GOAL_IMAGE_WIDTH * scale * fieldScale);
         int height = Math.round(width * imgGoal.getHeight() / (float) imgGoal.getWidth());
         if (width <= 0 || height <= 0) {
             return;
         }
-        Rectangle field = domain.getStadiumBounds();
         int x = (getWidth() - width) / 2;
-        int y = (int) Math.round(field.getCenterY()) - height / 2;
+        int y = centerY - height / 2;
 
         Graphics2D g = (Graphics2D) g2.create();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
@@ -489,17 +596,17 @@ public class MatchPanel extends JPanel {
     /**
      * Velo oscuro sobre la cancha y una tarjeta central con "PAUSA" mientras el partido está en
      * pausa. El HUD queda por encima del velo, así el botón Reanudar se sigue viendo.
+     * @param centerY centro vertical de la cancha en el panel real
      */
-    private void drawPauseOverlay(Graphics2D g2, HeadSoccer domain) {
+    private void drawPauseOverlay(Graphics2D g2, HeadSoccer domain, int centerY) {
         if (!domain.isMatchPaused()) {
             return;
         }
         g2.setColor(Theme.PAUSE_VEIL);
         g2.fillRect(0, 0, getWidth(), getHeight());
 
-        Rectangle field = domain.getStadiumBounds();
         int cardX = (getWidth() - PAUSE_CARD_WIDTH) / 2;
-        int cardY = (int) Math.round(field.getCenterY()) - PAUSE_CARD_HEIGHT / 2;
+        int cardY = centerY - PAUSE_CARD_HEIGHT / 2;
         RoundRectangle2D card = new RoundRectangle2D.Float(cardX, cardY, PAUSE_CARD_WIDTH, PAUSE_CARD_HEIGHT,
                 Theme.RADIUS * 2, Theme.RADIUS * 2);
         g2.setColor(Theme.HUD_CARD);
@@ -520,24 +627,32 @@ public class MatchPanel extends JPanel {
 
     /**
      * Dibuja al jugador en la caja de colisión que le asigna el dominio, mirando hacia donde mira
-     * en el dominio (que es hacia donde patea), con las estrellas si está aturdido y el guayo
-     * levantado si acaba de patear.
+     * en el dominio (que es hacia donde patea), con la pose que corresponde a su estado y, si tiene
+     * el poder activado, con su aura detrás.
      */
     private static void drawPlayer(Graphics2D g2, HeadSoccer domain, int playerId, CharacterSprite sprite) {
-        if (domain.getCurrentMatch() == null) {
+        if (domain.getCurrentMatch() == null || sprite == null) {
             return;
         }
-        Rectangle bounds = domain.getPlayerBounds(playerId);
-        sprite.setFacingRight(domain.isPlayerFacingRight(playerId));
-        sprite.draw(g2, bounds.x, bounds.y, domain.getPlayerCountry(playerId),
-                domain.getPlayerScale(playerId), domain.isPlayerStunned(playerId), false,
-                domain.isPlayerKicking(playerId));
+        sprite.draw(g2, domain.getPlayerBounds(playerId), domain.getPlayerScale(playerId),
+                domain.isPlayerFacingRight(playerId), domain.isPlayerStunned(playerId), false,
+                domain.isPlayerKicking(playerId), domain.isPlayerGrounded(playerId),
+                domain.getPlayerVelocityX(playerId), auraColor(domain, playerId));
+    }
+
+    /** @return color del aura del jugador (el de su HUD) si tiene el poder activado; null si no */
+    private static Color auraColor(HeadSoccer domain, int playerId) {
+        if (!domain.playerHasAura(playerId)) {
+            return null;
+        }
+        return playerId == 1 ? Theme.PLAYER_ONE : Theme.PLAYER_TWO;
     }
 
     /**
-     * Pinta el estadio elegido para el partido en curso, escalado sin deformarlo, de modo que su
-     * línea del suelo caiga exactamente en el suelo de la cancha ({@code groundY}). Si la imagen
-     * no llega al borde inferior, estira la franja de suelo para cubrir el hueco.
+     * Pinta el estadio elegido para el partido en curso sobre todo el panel real, escalado sin
+     * deformarlo, de modo que su línea del suelo caiga exactamente en el suelo de la cancha
+     * ({@code groundY}, ya en coordenadas del panel). Si la imagen no llega al borde inferior,
+     * estira la franja de suelo para cubrir el hueco.
      */
     private void drawStadiumImage(Graphics2D g2, int groundY) {
         StadiumBackground stadium = StadiumBackground.byStadiumName(gui.getDomain().getCurrentStadiumName());
@@ -593,11 +708,39 @@ public class MatchPanel extends JPanel {
                 : domain.getFormattedTime());
         lblPlayer1Info.setText(nameOrDefault(domain.getPlayerName(1), HeadSoccer.DEFAULT_PLAYER1_NAME));
         lblPlayer2Info.setText(opponentName(domain));
-        barEnergyP1.setValue(0);
-        barEnergyP2.setValue(0);
-        barPowerP1.setValue(Math.round(domain.getPlayerEnergy(1)));
-        barPowerP2.setValue(Math.round(domain.getPlayerEnergy(2)));
+        // Contra la máquina, su bandera es la del país elegido para el Jugador 2.
+        flagP1.setCountry(domain.getPlayerCountry(1));
+        flagP2.setCountry(domain.getPlayerCountry(2));
+        updateHealthBar(barHealthP1, domain, 1);
+        updateHealthBar(barHealthP2, domain, 2);
+        updatePowerBar(barPowerP1, domain, 1, POWER_READY_P1);
+        updatePowerBar(barPowerP2, domain, 2, domain.isMachineControlled(2) ? POWER_READY_MACHINE : POWER_READY_P2);
         updatePauseButton();
+    }
+
+    /**
+     * Barra de poder: cargando muestra el porcentaje; llena y sin aura dice "¡LISTO!" con la tecla
+     * y pulsa de brillo; con el poder activado dice "PODER ACTIVO" aunque se esté recargando.
+     */
+    private static void updatePowerBar(EnergyBar bar, HeadSoccer domain, int playerId, String readyText) {
+        bar.setValue(Math.round(domain.getPlayerPower(playerId)));
+        boolean hasAura = domain.playerHasAura(playerId);
+        boolean ready = !hasAura && domain.isPlayerPowerReady(playerId);
+        bar.setOverrideText(hasAura ? POWER_ACTIVE : ready ? readyText : null);
+        bar.setPulsing(ready);
+    }
+
+    /**
+     * Vida del jugador en su barra (máximo según su Survival). Mientras está noqueado (vida en 0,
+     * aturdido 3 s) la barra se ve gris y parpadea, para que se note por qué no se mueve.
+     */
+    private static void updateHealthBar(EnergyBar bar, HeadSoccer domain, int playerId) {
+        int maxHealth = domain.getPlayerMaxHealth(playerId);
+        if (bar.getMaximum() != maxHealth) {
+            bar.setMaximum(maxHealth);
+        }
+        bar.setValue(domain.getPlayerHealth(playerId));
+        bar.setDisabledLook(domain.isPlayerKnockedOut(playerId));
     }
 
     /**
@@ -619,21 +762,27 @@ public class MatchPanel extends JPanel {
     }
 
     /**
-     * Tarjeta de jugador: nombre y, debajo, las barras de energía y de poder con su título.
-     * La tarjeta de la derecha (jugador 1) se alinea a la derecha, hacia el borde de la pantalla.
+     * Tarjeta de jugador: arriba el nombre con la bandera de su país en la esquina superior
+     * derecha y, debajo, las barras de vida y de poder con su título. La tarjeta de la derecha
+     * (jugador 1) se alinea a la derecha: su nombre queda pegado a la izquierda de la bandera.
      */
-    private static JPanel playerCard(JLabel name, JProgressBar energy, JProgressBar power, boolean leftSide) {
+    private static JPanel playerCard(JLabel name, CountryFlag flag, JProgressBar health, JProgressBar power,
+            boolean leftSide) {
         int alignment = leftSide ? SwingConstants.LEFT : SwingConstants.RIGHT;
         name.setHorizontalAlignment(alignment);
-        JLabel lblEnergy = textLabel("Vida", Theme.LABEL, Theme.TEXT_MUTED);
-        lblEnergy.setHorizontalAlignment(alignment);
+        JPanel nameRow = new JPanel(new BorderLayout(Theme.SPACE_8, 0));
+        nameRow.setOpaque(false);
+        nameRow.add(name, BorderLayout.CENTER);
+        nameRow.add(flag, BorderLayout.EAST);
+        JLabel lblHealth = textLabel("Vida", Theme.LABEL, Theme.TEXT_MUTED);
+        lblHealth.setHorizontalAlignment(alignment);
         JLabel lblPower = textLabel("Poder", Theme.LABEL, Theme.TEXT_MUTED);
         lblPower.setHorizontalAlignment(alignment);
 
         RoundedPanel card = hudCard();
-        card.add(name, row(0, 0));
-        card.add(lblEnergy, row(1, Theme.SPACE_8));
-        card.add(energy, row(2, 4));
+        card.add(nameRow, row(0, 0));
+        card.add(lblHealth, row(1, Theme.SPACE_8));
+        card.add(health, row(2, 4));
         card.add(lblPower, row(3, Theme.SPACE_8));
         card.add(power, row(4, 4));
         return card;

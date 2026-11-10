@@ -10,6 +10,7 @@ import domain.HeadSoccer;
 import domain.Match;
 import domain.DOPOSoccerException;
 import domain.Player;
+import domain.PlayerStats;
 import domain.Stadium;
 
 import java.awt.Rectangle;
@@ -36,7 +37,7 @@ public class HeadSoccerCycle2Test {
     }
 
     private Player newPlayerOnGround(float startX) throws DOPOSoccerException {
-        Character character = new Character("Tester", "Colombia", 3, 3, 3, null);
+        Character character = new Character("Tester", "Colombia", new PlayerStats(), null);
         Player player = new Player(1, character, startX, groundY - Player.BASE_HEIGHT);
         // Un paso de física lo asienta en el suelo (isGrounded = true).
         player.updatePhysics(DT, Match.GRAVITY, groundY, minX, maxX);
@@ -44,24 +45,26 @@ public class HeadSoccerCycle2Test {
     }
 
     @Test
-    public void shouldCreateCharacterWithValidStatsBetween1And5() throws DOPOSoccerException {
-        Character character = new Character("Falcao", "Colombia", 5, 3, 4, null);
+    public void shouldCreateCharacterWithThePlayerStats() throws DOPOSoccerException {
+        PlayerStats stats = new PlayerStats(5, 3, 4, 2);
+        Character character = new Character("Falcao", "Colombia", stats, null);
 
-        assertEquals(5, character.getBaseSpeed());
-        assertEquals(3, character.getBaseJumpForce());
-        assertEquals(4, character.getBaseStrength());
-        // Velocidad 1..5 → 180..340 px/s; salto 1..5 → 380..540 px/s.
-        assertEquals(340.0f, character.getEffectiveSpeed(), DELTA);
-        assertEquals(460.0f, character.getEffectiveJumpForce(), DELTA);
-        assertTrue(character.getEffectiveStrength() > 0);
+        assertEquals(5, character.getStats().getSpeed());
+        assertEquals(3, character.getStats().getJump());
+        assertEquals(4, character.getStats().getKick());
+        assertEquals(2, character.getStats().getSurvival());
+        // Speed 5 → 260 × 1,4; Jump 3 → 460 × √1,2; Survival 2 → 110 de vida.
+        assertEquals(364.0f, character.getEffectiveSpeed(), DELTA);
+        assertEquals(460.0f * (float) Math.sqrt(1.2), character.getEffectiveJumpForce(), DELTA);
+        assertEquals(110, character.getMaxHealth());
     }
 
     @Test
-    public void shouldThrowExceptionWhenCharacterStatIsOutOfRange() {
-        int[][] invalidStats = { { 0, 3, 3 }, { 6, 3, 3 }, { 3, 0, 3 }, { 3, 3, 6 } };
+    public void shouldThrowExceptionWhenPlayerStatIsOutOfRange() {
+        int[][] invalidStats = { { 0, 1, 1, 1 }, { 11, 1, 1, 1 }, { 1, 0, 1, 1 }, { 1, 1, 1, 11 } };
         for (int[] stats : invalidStats) {
             try {
-                new Character("Invalido", "Colombia", stats[0], stats[1], stats[2], null);
+                new PlayerStats(stats[0], stats[1], stats[2], stats[3]);
                 fail("Se esperaba DOPOSoccerException para las estadísticas fuera de rango");
             } catch (DOPOSoccerException e) {
                 assertEquals(DOPOSoccerException.INVALID_STAT_RANGE, e.getMessage());
@@ -210,7 +213,7 @@ public class HeadSoccerCycle2Test {
 
     @Test
     public void shouldAssignArrowKeysToPlayerOneAndLettersToPlayerTwo() throws DOPOSoccerException {
-        Character character = new Character("Tester", "Colombia", 3, 3, 3, null);
+        Character character = new Character("Tester", "Colombia", new PlayerStats(), null);
 
         assertEquals("Izquierda", new Player(1, character, 0, 0).getControls()[0]);
         assertEquals("A", new Player(2, character, 0, 0).getControls()[0]);
@@ -256,7 +259,7 @@ public class HeadSoccerCycle2Test {
         game.updateMatchLogic(DT);
 
         assertTrue(game.getPlayerBounds(1).isEmpty());
-        assertEquals(0.0f, game.getPlayerEnergy(1), DELTA);
+        assertEquals(0.0f, game.getPlayerPower(1), DELTA);
         assertFalse(game.isPlayerStunned(1));
     }
 }
