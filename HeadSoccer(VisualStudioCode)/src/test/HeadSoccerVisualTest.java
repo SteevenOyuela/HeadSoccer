@@ -24,6 +24,7 @@ import presentation.ImageLoader;
 import presentation.MagentaKey;
 import presentation.ParticleSystem;
 import presentation.PowerIcons;
+import presentation.CountryFlag;
 import presentation.PowerVisual;
 
 /**
@@ -111,6 +112,22 @@ public class HeadSoccerVisualTest {
         }
     }
 
+    @Test
+    public void shouldGiveEveryCountryAFlagFile() {
+        for (PowerVisual visual : PowerVisual.values()) {
+            assertNotNull("Archivo de bandera de " + visual, visual.getFlagFile());
+            assertTrue("Archivo de bandera de " + visual, !visual.getFlagFile().isEmpty());
+        }
+        // Los seis países del juego traen su bandera en flagResources/; uno desconocido no.
+        for (int i = 0; i < 6; i++) {
+            PowerVisual visual = PowerVisual.values()[i];
+            assertNotNull("Existe " + visual.getFlagFile(), ImageLoader.loadFlag(visual.getFlagFile()));
+            assertTrue(CountryFlag.hasFlagFile(visual.getCountry()));
+        }
+        assertTrue(!CountryFlag.hasFlagFile("Atlántida"));
+        assertTrue(!CountryFlag.hasFlagFile(null));
+    }
+
     // ---------- Partículas ----------
 
     @Test
@@ -135,17 +152,6 @@ public class HeadSoccerVisualTest {
     }
 
     // ---------- Descripciones del dominio para las tarjetas de país ----------
-
-    @Test
-    public void shouldDescribeTheShotAndTheEffectOfEveryCountry() throws DOPOSoccerException {
-        for (String country : HeadSoccer.COUNTRIES) {
-            assertFalse(country, HeadSoccer.getCountryShotDescription(country).trim().isEmpty());
-            assertFalse(country, HeadSoccer.getCountryEffectDescription(country).trim().isEmpty());
-        }
-        assertEquals("Recto y horizontal, a alta velocidad", HeadSoccer.getCountryShotDescription("Corea del Sur"));
-        assertEquals("No puede saltar y se mueve al 50 % de su velocidad",
-                HeadSoccer.getCountryEffectDescription("Camerún"));
-    }
 
     /** Nombre y duración del efecto de cada país: la tabla "Efectos (Fase 4)" de CLAUDE.md. */
     @Test

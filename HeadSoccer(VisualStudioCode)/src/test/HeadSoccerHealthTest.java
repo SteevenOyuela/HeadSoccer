@@ -331,7 +331,7 @@ public class HeadSoccerHealthTest {
         HeadSoccer game = new HeadSoccer();
         game.getActiveProfile().getStats().upgrade(PlayerStats.Stat.SPEED);
         game.createNewMatch(HeadSoccer.MODALITY_PVM, "Experta", HeadSoccer.MATCH_BY_TIME, 1,
-                "Ana", "Camerún", "Feid", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
+                "Ana", "Camerún", "PibeValderrama", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
 
         assertArrayEquals(new int[] { 2, 1, 1, 1 }, game.getPlayerStats(1));
         assertArrayEquals(new int[] { 1, 1, 1, 1 }, game.getPlayerStats(2));

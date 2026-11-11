@@ -15,7 +15,7 @@ public class HeadSoccerMatchSettingsTest {
 
     private static MatchSetup baseSetup(String matchType) {
         return new MatchSetup(HeadSoccer.MODALITY_PVP, null, matchType,
-                "Ana", "Colombia", "Feid", "Beto", "Alemania", "BettyLaFea");
+                "Ana", "Colombia", "PibeValderrama", "Beto", "Alemania", "RigobertoUran");
     }
 
     // ---------- MatchSetup ----------
@@ -40,8 +40,8 @@ public class HeadSoccerMatchSettingsTest {
         assertEquals(HeadSoccer.BALL_BOMB, chosen.getBallType());
         assertEquals(HeadSoccer.MATCH_BY_GOALS, chosen.getMatchType());
         assertEquals(5, chosen.getTargetValue());
-        assertEquals("Feid", chosen.getPlayer1CharacterId());
-        assertEquals("BettyLaFea", chosen.getPlayer2CharacterId());
+        assertEquals("PibeValderrama", chosen.getPlayer1CharacterId());
+        assertEquals("RigobertoUran", chosen.getPlayer2CharacterId());
 
         assertNull(original.getStadiumName());
         assertEquals(HeadSoccer.DEFAULT_BALL_TYPE, original.getBallType());

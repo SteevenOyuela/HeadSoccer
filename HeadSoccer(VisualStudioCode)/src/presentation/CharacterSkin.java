@@ -13,14 +13,16 @@ public enum CharacterSkin {
     AURELIO(1, "Aurelio"),
     BETTY_LA_FEA(2, "BettyLaFea"),
     DIOMEDES_DIAZ(3, "DiomedesDiaz"),
-    EL_MAN_ES_JERMAN(4, "ElManEsJerman"),
+    EL_MAN_ES_JERMAN(4, "ElManEsGerman"),
     FEID(5, "Feid"),
     LUIS_ALFONSO(6, "LuisAlfonso"),
     PABLO_ESCOBAR(7, "PabloEscobar"),
-    PEDRO_EL_ESCAMOSO(8, "PedroElEscamoso"),
-    PIBE_VALDERRAMA(9, "PibeValderrama"),
-    RIGOBERTO_URAN(10, "RigobertoUran"),
-    SHAKIRA(11, "Shakira");
+    PADRE_DIEGO_JARAMILLO(8, "PadreDiegoJaramillo"),
+    PEDRO_EL_ESCAMOSO(9, "PedroElEscamoso"),
+    PIBE_VALDERRAMA(10, "PibeValderrama"),
+    RIGOBERTO_URAN(11, "RigobertoUran"),
+    SHAKIRA(12, "Shakira"),
+    WESTCOL(13, "Westcol");
 
     /** Imágenes de cada personaje; el nombre de archivo es {@code fileName} + extensión. */
     public enum Pose {

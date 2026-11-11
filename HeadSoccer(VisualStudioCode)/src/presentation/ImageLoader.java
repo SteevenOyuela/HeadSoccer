@@ -26,6 +26,8 @@ public final class ImageLoader {
     public static final String CHARACTER_FOLDER = "characterResources/";
     /** Carpeta con los íconos de los tiros de poder (uno por país). */
     public static final String ICON_FOLDER = "iconsResources/";
+    /** Carpeta con las banderas de los países (una por país, "bandera<País>.jpg"). */
+    public static final String FLAG_FOLDER = "flagResources/";
 
     /** Ancho máximo con el que se conserva un fondo en memoria. */
     private static final int MAX_WIDTH = 2048;
@@ -33,6 +35,8 @@ public final class ImageLoader {
     private static final int CHARACTER_MAX_WIDTH = 512;
     /** Ancho máximo de los íconos (vienen de 2048 px y se dibujan como mucho a ~150 px). */
     private static final int ICON_MAX_WIDTH = 256;
+    /** Ancho máximo de las banderas (se dibujan como mucho a unos 60 px de ancho). */
+    public static final int FLAG_MAX_WIDTH = 256;
     private static final String[] EXTENSIONS = { ".jpg", ".png", ".jpeg" };
     /** Carpeta del proyecto dentro del repositorio; las de imágenes viven dentro de ella. */
     private static final String PROJECT_FOLDER = "HeadSoccer(VisualStudioCode)/";
@@ -90,6 +94,16 @@ public final class ImageLoader {
      */
     public static BufferedImage loadIcon(String baseName) {
         return find(baseName, ICON_MAX_WIDTH, new String[] { "/" + ICON_FOLDER }, fileFolders(ICON_FOLDER));
+    }
+
+    /**
+     * Busca la bandera de un país en {@value #FLAG_FOLDER}, reducida a unos {@value #FLAG_MAX_WIDTH} px.
+     *
+     * @param baseName nombre del archivo sin extensión (banderaCamerun, ...)
+     * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
+     */
+    public static BufferedImage loadFlag(String baseName) {
+        return find(baseName, FLAG_MAX_WIDTH, new String[] { "/" + FLAG_FOLDER }, fileFolders(FLAG_FOLDER));
     }
 
     /**

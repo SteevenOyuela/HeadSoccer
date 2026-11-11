@@ -35,6 +35,8 @@ public class Match {
     /** Segundos que se muestran el aviso de gol y el destello de la explosión. */
     public static final float GOAL_CELEBRATION_TIME = 1.0f;
     public static final float EXPLOSION_FLASH_TIME = 0.5f;
+    /** Segundos que se muestra el aviso de muerte súbita (el juego queda quieto mientras tanto). */
+    public static final float SUDDEN_DEATH_ANNOUNCE_TIME = 1.5f;
 
     private int estado;
     private boolean isGameOver;
@@ -52,6 +54,12 @@ public class Match {
     private int winnerId;
     private Ball ball;
     private float goalCelebrationRemaining;
+    /**
+     * Muerte súbita: un partido por tiempo que llegó a 0 empatado sigue hasta el siguiente gol,
+     * que lo gana. El reloj ya no avanza.
+     */
+    private boolean suddenDeath;
+    private float suddenDeathAnnounceRemaining;
     private int lastScorerId;
     /** Último golpe que hizo daño: contador (sube con cada golpe), golpeado, daño y tipo. */
     private int lastHitSequence;
@@ -99,6 +107,8 @@ public class Match {
         timer.reset();
         kickoff();
         goalCelebrationRemaining = 0;
+        suddenDeath = false;
+        suddenDeathAnnounceRemaining = 0;
         explosionFlashRemaining = 0;
         isGameOver = false;
         winnerId = NO_WINNER;
@@ -178,6 +188,10 @@ public class Match {
             goalCelebrationRemaining = Math.max(0, goalCelebrationRemaining - dt);
             return;
         }
+        if (suddenDeathAnnounceRemaining > 0) {
+            suddenDeathAnnounceRemaining = Math.max(0, suddenDeathAnnounceRemaining - dt);
+            return;
+        }
         for (Player player : new Player[] { player1, player2 }) {
             player.getCharacter().updateTimers(dt);
             player.updatePhysics(dt, GRAVITY, groundY, field.x, field.x + field.width);
@@ -190,12 +204,28 @@ public class Match {
         activateMachinePower();
         updateBall(dt, field, groundY);
         updateDecoyBalls(dt, field);
-        if (isTimeMatch()) {
+        if (isTimeMatch() && !suddenDeath) {
             timer.tick(dt);
             if (timer.isTimeUp()) {
-                finish(leaderId());
+                endRegularTime();
             }
         }
+    }
+
+    /**
+     * Se acabó el tiempo: si alguien va ganando, el partido termina; si van empatados, empieza la
+     * muerte súbita con su aviso y un saque desde el centro (como después de un gol).
+     */
+    private void endRegularTime() {
+        int leader = leaderId();
+        if (leader != NO_WINNER) {
+            finish(leader);
+            return;
+        }
+        suddenDeath = true;
+        suddenDeathAnnounceRemaining = SUDDEN_DEATH_ANNOUNCE_TIME;
+        ball.clearPowerShot();
+        kickoff();
     }
 
     /**
@@ -397,6 +427,7 @@ public class Match {
 
     /**
      * Suma un gol al jugador indicado; en un partido por goles, llegar a la meta lo termina.
+     * En muerte súbita, el gol gana el partido.
      * Si el partido sigue, hay un nuevo saque desde el centro. El que recibió el gol suma
      * {@link Player#POWER_BONUS_ON_GOAL_CONCEDED} a su barra de poder, y el balón pierde la marca
      * de tiro de poder (el gol cuenta normal).
@@ -412,7 +443,7 @@ public class Match {
         getPlayer(playerId == 1 ? 2 : 1).addPowerBonus(Player.POWER_BONUS_ON_GOAL_CONCEDED);
         ball.clearPowerShot();
         goalCelebrationRemaining = GOAL_CELEBRATION_TIME;
-        if (!isTimeMatch() && scoreBoard.getScore(playerId) >= targetValue) {
+        if (suddenDeath || (!isTimeMatch() && scoreBoard.getScore(playerId) >= targetValue)) {
             finish(playerId);
         } else {
             kickoff();
@@ -470,6 +501,16 @@ public class Match {
     /** @return segundos que quedan del aviso de gol (0 si no hay aviso) */
     public float getGoalCelebrationRemaining() {
         return goalCelebrationRemaining;
+    }
+
+    /** @return true si el partido está en muerte súbita (por tiempo, terminó empatado el reloj) */
+    public boolean isSuddenDeath() {
+        return suddenDeath;
+    }
+
+    /** @return segundos que quedan del aviso de muerte súbita (0 si no hay aviso) */
+    public float getSuddenDeathAnnounceRemaining() {
+        return suddenDeathAnnounceRemaining;
     }
 
     public int getLastScorerId() {

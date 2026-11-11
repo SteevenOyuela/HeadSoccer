@@ -136,7 +136,7 @@ public class HeadSoccerSkillTest {
     public void shouldGiveEachCharacterTheSkillOfItsCountry() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
         game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 1,
-                "Ana", "Camerún", "Feid", "Beto", "Alemania", "PibeValderrama",
+                "Ana", "Camerún", "PibeValderrama", "Beto", "Alemania", "PibeValderrama",
                 HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
 
         assertTrue(game.getCurrentMatch().getPlayer(1).getCharacter().getSkill() instanceof Lightning);
@@ -150,7 +150,7 @@ public class HeadSoccerSkillTest {
     public void shouldGiveTheMachineACountryOfTheCatalogAndItsSkill() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
         game.createNewMatch(HeadSoccer.MODALITY_PVM, "Experta", HeadSoccer.MATCH_BY_TIME, 1,
-                "Ana", "Nigeria", "Feid", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
+                "Ana", "Nigeria", "PibeValderrama", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
         String country = game.getPlayerCountry(2);
 
         assertTrue(Arrays.asList(HeadSoccer.COUNTRIES).contains(country));
@@ -168,7 +168,7 @@ public class HeadSoccerSkillTest {
         }
         try {
             game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 1,
-                    "Ana", "Japón", "Feid", "Beto", "Nigeria", "Feid",
+                    "Ana", "Japón", "PibeValderrama", "Beto", "Nigeria", "PibeValderrama",
                     HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
             fail("País del jugador 1 inválido");
         } catch (DOPOSoccerException e) {
@@ -176,7 +176,7 @@ public class HeadSoccerSkillTest {
         }
         try {
             game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 1,
-                    "Ana", "Nigeria", "Feid", "Beto", "Uruguay", "Feid",
+                    "Ana", "Nigeria", "PibeValderrama", "Beto", "Uruguay", "PibeValderrama",
                     HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
             fail("País del jugador 2 inválido");
         } catch (DOPOSoccerException e) {
@@ -484,7 +484,7 @@ public class HeadSoccerSkillTest {
     public void shouldCreateSevenDecoysThatVanishAfterTwoAndAHalfSeconds() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
         game.createNewMatch(HeadSoccer.MODALITY_PVP, null, HeadSoccer.MATCH_BY_TIME, 1,
-                "Ana", "Colombia", "Feid", "Beto", "Estados Unidos", "Feid",
+                "Ana", "Colombia", "PibeValderrama", "Beto", "Estados Unidos", "PibeValderrama",
                 HeadSoccer.DEFAULT_STADIUM, HeadSoccer.BALL_BASKET);
         Match match = game.getCurrentMatch();
         markedBallAt(match, 2, (float) field.getCenterX(), field.y + 60);

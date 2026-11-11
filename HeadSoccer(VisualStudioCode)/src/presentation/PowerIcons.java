@@ -48,12 +48,13 @@ public final class PowerIcons {
         return ImageLoader.loadIcon(visual.getIconFile()) != null;
     }
 
-    /** Carga los íconos en segundo plano y luego avisa en el hilo de Swing. */
+    /** Carga los íconos y las banderas en segundo plano y luego avisa en el hilo de Swing. */
     static void preload(Runnable onLoaded) {
         Thread thread = new Thread(() -> {
             for (PowerVisual visual : PowerVisual.values()) {
                 icon(visual);
             }
+            CountryFlag.preload();
             javax.swing.SwingUtilities.invokeLater(onLoaded);
         }, "carga-iconos");
         thread.setDaemon(true);

@@ -37,9 +37,9 @@ public class HeadSoccerCharacterBank {
 
     @Test
     public void shouldCreateMatchWithChosenCharacters() throws DOPOSoccerException {
-        createMatch("Feid", "PibeValderrama");
+        createMatch("RigobertoUran", "PibeValderrama");
 
-        assertEquals("Feid", game.getPlayerCharacterId(1));
+        assertEquals("RigobertoUran", game.getPlayerCharacterId(1));
         assertEquals("PibeValderrama", game.getPlayerCharacterId(2));
         assertEquals("Ana", game.getPlayerName(1));
         assertEquals("Beto", game.getPlayerName(2));
@@ -48,7 +48,7 @@ public class HeadSoccerCharacterBank {
     @Test
     public void shouldRejectUnknownCharacterId() {
         try {
-            createMatch("Feid", "NoExiste");
+            createMatch("PibeValderrama", "NoExiste");
             fail("Se esperaba DOPOSoccerException por personaje inválido");
         } catch (DOPOSoccerException e) {
             assertEquals(DOPOSoccerException.INVALID_CHARACTER, e.getMessage());
@@ -59,7 +59,7 @@ public class HeadSoccerCharacterBank {
     @Test
     public void shouldRejectNullCharacterId() {
         try {
-            createMatch(null, "Feid");
+            createMatch(null, "PibeValderrama");
             fail("Se esperaba DOPOSoccerException por personaje nulo");
         } catch (DOPOSoccerException e) {
             assertEquals(DOPOSoccerException.INVALID_CHARACTER, e.getMessage());
@@ -68,11 +68,11 @@ public class HeadSoccerCharacterBank {
 
     @Test
     public void shouldGiveCharacterTheChosenCountry() throws DOPOSoccerException {
-        createMatch("BettyLaFea", "RigobertoUran");
+        createMatch("PibeValderrama", "RigobertoUran");
 
         Character character1 = game.getCurrentMatch().getPlayer(1).getCharacter();
         Character character2 = game.getCurrentMatch().getPlayer(2).getCharacter();
-        assertEquals("BettyLaFea", character1.getCharacterId());
+        assertEquals("PibeValderrama", character1.getCharacterId());
         assertEquals("RigobertoUran", character2.getCharacterId());
         assertEquals("Camerún", character1.getCountry());
         assertEquals("Alemania", character2.getCountry());
@@ -95,7 +95,7 @@ public class HeadSoccerCharacterBank {
 
     @Test
     public void shouldReportGroundedAndVelocityThroughFacade() throws DOPOSoccerException {
-        createMatch("Feid", "BettyLaFea");
+        createMatch("PibeValderrama", "RigobertoUran");
         game.updateMatchLogic(0.1f);
         assertEquals(true, game.isPlayerGrounded(1));
 
@@ -114,12 +114,12 @@ public class HeadSoccerCharacterBank {
 
     @Test
     public void shouldDrawMachineCharacterAndCountryFromCatalog() throws DOPOSoccerException {
-        createMachineMatch("Feid");
+        createMachineMatch("PibeValderrama");
 
         assertTrue(Arrays.asList(HeadSoccer.CHARACTER_IDS).contains(game.getPlayerCharacterId(2)));
         assertTrue(Arrays.asList(HeadSoccer.COUNTRIES).contains(game.getPlayerCountry(2)));
         assertEquals(HeadSoccer.MACHINE_NAME, game.getPlayerName(2));
-        assertEquals("Feid", game.getPlayerCharacterId(1));
+        assertEquals("PibeValderrama", game.getPlayerCharacterId(1));
         assertEquals("Camerún", game.getPlayerCountry(1));
     }
 
@@ -128,7 +128,7 @@ public class HeadSoccerCharacterBank {
         Set<String> countries = new HashSet<>();
         for (int i = 0; i < 50; i++) {
             game.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
-                    "Ana", "Camerún", "Feid", "Impostor", "Corea del Sur", "NoExiste",
+                    "Ana", "Camerún", "PibeValderrama", "Impostor", "Corea del Sur", "NoExiste",
                     HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
             assertEquals(HeadSoccer.MACHINE_NAME, game.getPlayerName(2));
             assertTrue(Arrays.asList(HeadSoccer.CHARACTER_IDS).contains(game.getPlayerCharacterId(2)));
@@ -142,7 +142,7 @@ public class HeadSoccerCharacterBank {
         game = new HeadSoccer(new Random(7));
         Set<String> drawn = new HashSet<>();
         for (int i = 0; i < 200; i++) {
-            createMachineMatch("Feid");
+            createMachineMatch("PibeValderrama");
             drawn.add(game.getPlayerCharacterId(2));
         }
         assertEquals(new HashSet<>(Arrays.asList(HeadSoccer.CHARACTER_IDS)), drawn);
@@ -151,12 +151,12 @@ public class HeadSoccerCharacterBank {
     @Test
     public void shouldDrawTheSameMachineWithTheSameSeed() throws DOPOSoccerException {
         game = new HeadSoccer(new Random(42));
-        createMachineMatch("Feid");
+        createMachineMatch("PibeValderrama");
         String character = game.getPlayerCharacterId(2);
         String country = game.getPlayerCountry(2);
 
         game = new HeadSoccer(new Random(42));
-        createMachineMatch("Feid");
+        createMachineMatch("PibeValderrama");
         assertEquals(character, game.getPlayerCharacterId(2));
         assertEquals(country, game.getPlayerCountry(2));
     }
