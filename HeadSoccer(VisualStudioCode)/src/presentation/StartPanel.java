@@ -35,7 +35,7 @@ public class StartPanel extends BackgroundPanel {
         setLayout(new BorderLayout());
 
         // Botón arcade con estilo llamativo e inmersivo
-        btnStart = new ArcadeButton("¡Comenzar Juego!");
+        btnStart = new ArcadeButton("START GAME");
         btnStart.setPreferredSize(new Dimension(START_BUTTON_WIDTH, START_BUTTON_HEIGHT));
 
         pnlActions = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));

@@ -70,7 +70,7 @@ public class MenuPanel extends BackgroundPanel {
         styleCombo(cmbMatchType);
         JPanel pnlConfig = new JPanel(new GridLayout(2, 1, 0, Theme.SPACE_8));
         pnlConfig.setOpaque(false);
-        pnlConfig.add(sectionLabel("Tipo de partido"));
+        pnlConfig.add(sectionLabel("Tipo de partida"));
         pnlConfig.add(cmbMatchType);
 
         // GridBagLayout centra la configuración respetando su altura preferida.
@@ -109,13 +109,15 @@ public class MenuPanel extends BackgroundPanel {
         add(pnlContent);
 
         // Fuera del recuadro azul, anclado a la esquina inferior derecha (ver doLayout).
-        btnExit = new ArcadeButton("Salir");
+        btnExit = new ArcadeButton("Exit");
         add(btnExit);
     }
 
     public void prepareActions() {
         btnPlayerVsPlayer.addActionListener(e -> openCharacterSelect(HeadSoccer.MODALITY_PVP));
         btnPlayerVsMachine.addActionListener(e -> openCharacterSelect(HeadSoccer.MODALITY_PVM));
+        btnShop.addActionListener(e -> gui.showShop(HeadSoccerGUI.MENU));
+        btnInventory.addActionListener(e -> gui.showInventory());
         btnExit.addActionListener(e -> gui.requestExit());
     }
 

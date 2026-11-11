@@ -41,6 +41,24 @@ public final class ImageLoader {
     }
 
     /**
+     * @param relativePath ruta dentro de la carpeta del proyecto (por ejemplo
+     *                     "profilesData/perfiles.dat")
+     * @return el archivo dentro de {@code HeadSoccer(VisualStudioCode)/}, sin importar desde dónde
+     *         se lance el juego: la raíz del repositorio (como VS Code), la carpeta del proyecto o
+     *         una subcarpeta suya ({@code src/}, {@code out/}). Se reconoce la carpeta del proyecto
+     *         porque tiene {@value #IMAGE_FOLDER}, con la misma regla que las imágenes.
+     */
+    public static File projectFile(String relativePath) {
+        String base = "";
+        if (new File(PROJECT_FOLDER + IMAGE_FOLDER).isDirectory()) {
+            base = PROJECT_FOLDER;
+        } else if (!new File(IMAGE_FOLDER).isDirectory() && new File("../" + IMAGE_FOLDER).isDirectory()) {
+            base = "../";
+        }
+        return new File(base + relativePath).getAbsoluteFile().toPath().normalize().toFile();
+    }
+
+    /**
      * Busca un fondo por nombre base (sin extensión).
      *
      * @return la imagen, o {@code null} si no se encuentra o no se puede leer.

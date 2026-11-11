@@ -2,6 +2,7 @@ package domain;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -54,12 +55,27 @@ public class HeadSoccer {
      * muestra. La presentación asocia cada id con sus imágenes; el dominio no conoce rutas.
      */
     public static final String[] CHARACTER_IDS = {
-        "AlvaroUribe", "BettyLaFea", "Feid", "LuisAlfonso", "PibeValderrama", "RigobertoUran"
+        "AlvaroUribe", "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsJerman",
+        "Feid", "LuisAlfonso", "PabloEscobar", "PedroElEscamoso", "PibeValderrama", "RigobertoUran", "Shakira"
     };
     public static final String[] CHARACTER_NAMES = {
-        "Álvaro Uribe", "Betty La Fea", "Feid", "Luis Alfonso", "Pibe Valderrama", "Rigoberto Urán"
+        "Álvaro Uribe", "Aurelio", "Betty La Fea", "Diomedes Díaz", "El Man Es Jerman", "Feid",
+        "Luis Alfonso", "Pablo Escobar", "Pedro El Escamoso", "Pibe Valderrama", "Rigoberto Urán", "Shakira"
     };
-    /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje). */
+    /** Precios de la tienda (0 = personaje base, que todo perfil tiene desde el inicio). */
+    public static final int PRICE_LUIS_ALFONSO = 200;
+    public static final int PRICE_PEDRO_EL_ESCAMOSO = 300;
+    public static final int PRICE_DIOMEDES_DIAZ = 350;
+    public static final int PRICE_AURELIO = 400;
+    public static final int PRICE_SHAKIRA = 450;
+    public static final int PRICE_EL_MAN_ES_JERMAN = 500;
+    public static final int PRICE_PABLO_ESCOBAR = 600;
+    /** Precio de cada personaje de {@link #CHARACTER_IDS}, en la misma posición. */
+    public static final int[] CHARACTER_PRICES = {
+        0, PRICE_AURELIO, 0, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_JERMAN, 0,
+        PRICE_LUIS_ALFONSO, PRICE_PABLO_ESCOBAR, PRICE_PEDRO_EL_ESCAMOSO, 0, 0, PRICE_SHAKIRA
+    };
+    /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje); es base. */
     public static final String DEFAULT_CHARACTER_ID = CHARACTER_IDS[0];
 
     /**
@@ -112,6 +128,8 @@ public class HeadSoccer {
     private int lastCoinsEarned;
     /** Sorteo del personaje y el país de la máquina en Jugador vs Máquina. */
     private final Random random;
+    /** Archivo de guardado de los perfiles; null = no se guarda nada (pruebas). */
+    private ProfileStore profileStore;
 
     public HeadSoccer() {
         this(new Random());
@@ -145,7 +163,135 @@ public class HeadSoccer {
         }
         String favoriteCountry = isBlank(country) ? DEFAULT_PLAYER1_COUNTRY : country;
         requireCountryIndex(favoriteCountry);
-        activeProfile = new Profile(username.trim(), favoriteCountry, 0, 0);
+        Profile saved = profileStore != null ? profileStore.find(username) : null;
+        if (saved != null) {
+            saved.setCountry(favoriteCountry);
+            activeProfile = saved;
+        } else {
+            activeProfile = new Profile(username.trim(), favoriteCountry, 0, 0);
+        }
+        saveProfile();
+    }
+
+    /**
+     * Activa el archivo de guardado: desde ahora, registrarse con un nombre ya guardado recupera
+     * ese perfil (monedas, victorias, estadísticas y personajes), y el perfil se guarda al
+     * registrarse, al terminar cada partido y en cada compra. Sin llamar a este método (como en
+     * las pruebas) no se lee ni se escribe ningún archivo.
+     * @param path ruta del archivo; la elige la presentación (el dominio no conoce carpetas)
+     */
+    public void useProfilesFile(String path) {
+        profileStore = new ProfileStore(new File(path));
+    }
+
+    /**
+     * Guarda el perfil activo si hay archivo de guardado. Un fallo de escritura no interrumpe el
+     * juego: el perfil sigue en memoria y se vuelve a intentar en el próximo guardado.
+     */
+    private void saveProfile() {
+        if (profileStore == null) {
+            return;
+        }
+        try {
+            profileStore.save(activeProfile);
+        } catch (DOPOSoccerException e) {
+            // Sin disco disponible se sigue jugando con el perfil en memoria.
+        }
+    }
+
+    // ---------- Tienda e inventario ----------
+
+    /** @return monedas del usuario registrado (Jugador 1) */
+    public int getCoins() {
+        return activeProfile.getCoins();
+    }
+
+    /**
+     * @return precio del personaje en la tienda (0 si es base)
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     */
+    public static int getCharacterPrice(String characterId) throws DOPOSoccerException {
+        return CHARACTER_PRICES[requireCharacterIndex(characterId)];
+    }
+
+    /**
+     * @return true si el personaje es base (precio 0): todo perfil lo tiene desde el inicio
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     */
+    public static boolean isCharacterBase(String characterId) throws DOPOSoccerException {
+        return getCharacterPrice(characterId) == 0;
+    }
+
+    /** @return ids de los personajes base, en orden de catálogo */
+    static List<String> getBaseCharacterIds() {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < CHARACTER_IDS.length; i++) {
+            if (CHARACTER_PRICES[i] == 0) {
+                ids.add(CHARACTER_IDS[i]);
+            }
+        }
+        return ids;
+    }
+
+    /** @return true si el usuario registrado tiene el personaje (false si el id no existe) */
+    public boolean isCharacterOwned(String characterId) {
+        return activeProfile.ownsCharacter(characterId);
+    }
+
+    /** @return ids de los personajes que se venden (precio mayor que 0), en orden de catálogo */
+    public static String[] getShopCharacterIds() {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < CHARACTER_IDS.length; i++) {
+            if (CHARACTER_PRICES[i] > 0) {
+                ids.add(CHARACTER_IDS[i]);
+            }
+        }
+        return ids.toArray(new String[0]);
+    }
+
+    /** @return ids de los personajes que tiene el usuario registrado, en orden de catálogo */
+    public String[] getOwnedCharacterIds() {
+        List<String> ids = new ArrayList<>();
+        for (String id : CHARACTER_IDS) {
+            if (activeProfile.ownsCharacter(id)) {
+                ids.add(id);
+            }
+        }
+        return ids.toArray(new String[0]);
+    }
+
+    /**
+     * @return personajes que se pueden elegir en la selección: los del usuario registrado, que
+     *         valen para el Jugador 1 y también para el Jugador 2 entre dos jugadores (la máquina
+     *         los sortea entre todo el catálogo)
+     */
+    public String[] getSelectableCharacterIds() {
+        return getOwnedCharacterIds();
+    }
+
+    /**
+     * Compra un personaje de la tienda con las monedas del usuario registrado y guarda el perfil.
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo;
+     *         CHARACTER_NOT_FOR_SALE si es base; CHARACTER_ALREADY_OWNED si ya lo tiene;
+     *         NOT_ENOUGH_COINS (el mensaje dice cuánto falta) si no alcanzan las monedas
+     */
+    public void buyCharacter(String characterId) throws DOPOSoccerException {
+        int price = getCharacterPrice(characterId);
+        if (price == 0) {
+            throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_NOT_FOR_SALE);
+        }
+        activeProfile.buyCharacter(characterId, price);
+        saveProfile();
+    }
+
+    /**
+     * @throws DOPOSoccerException CHARACTER_NOT_OWNED si el usuario registrado no tiene el
+     *         personaje (los ids ya se validaron contra el catálogo)
+     */
+    private void requireOwnedCharacter(String characterId) throws DOPOSoccerException {
+        if (!activeProfile.ownsCharacter(characterId)) {
+            throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_NOT_OWNED);
+        }
     }
 
     /**
@@ -199,7 +345,9 @@ public class HeadSoccer {
      * @param player1CharacterId id del catálogo ({@link #CHARACTER_IDS}) del jugador 1
      * @param player2CharacterId id del catálogo del jugador 2; ignorado contra la máquina
      * @throws DOPOSoccerException INVALID_CHARACTER si algún id no está en el catálogo,
-     *         INVALID_COUNTRY si algún país no está en {@link #COUNTRIES}, además de los errores
+     *         INVALID_COUNTRY si algún país no está en {@link #COUNTRIES}, CHARACTER_NOT_OWNED si
+     *         el J1 (o el J2 entre dos jugadores) elige un personaje que el usuario registrado no
+     *         tiene ({@link #getSelectableCharacterIds}), además de los errores
      *         de configuración del partido y del balón
      */
     public void createNewMatch(String modality, String aiProfile, String matchType, int targetValue,
@@ -221,6 +369,12 @@ public class HeadSoccer {
         Character character2 = againstMachine
                 ? createCharacter(randomItem(CHARACTER_IDS), MACHINE_NAME, randomItem(COUNTRIES), new PlayerStats())
                 : createCharacter(player2CharacterId, player2Name, player2Country, new PlayerStats());
+        // El J1 solo usa sus personajes; el J2 (entre dos jugadores) elige entre los mismos. La
+        // máquina sortea entre todo el catálogo, comprado o no.
+        requireOwnedCharacter(player1CharacterId);
+        if (!againstMachine) {
+            requireOwnedCharacter(player2CharacterId);
+        }
         currentMatch = new Match(modality, machineProfile, matchType, targetValue, stadium, character1, character2,
                 ball);
         currentMatch.startMatch();
@@ -605,6 +759,7 @@ public class HeadSoccer {
             activeProfile.recordLoss(lastCoinsEarned);
         }
         resultRecorded = true;
+        saveProfile();
     }
 
     /** @return caja de colisión del jugador, o un rectángulo vacío si no hay partido. */

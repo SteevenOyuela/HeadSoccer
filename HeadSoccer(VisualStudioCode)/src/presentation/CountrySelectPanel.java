@@ -39,9 +39,6 @@ public class CountrySelectPanel extends BackgroundPanel {
     private static final double TURN_TOP = 0.81;
     private static final double TURN_BOTTOM = 0.865;
 
-    private static final int BUTTON_HEIGHT = 50;
-    private static final int BACK_BUTTON_WIDTH = 184;
-    private static final int NEXT_BUTTON_WIDTH = 248;
     private static final String BADGE_P1 = "J1";
 
     private final HeadSoccerGUI gui;
@@ -81,8 +78,8 @@ public class CountrySelectPanel extends BackgroundPanel {
             pnlGrid.add(card);
         }
         lblTurn = new ShadowLabel("", Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.CENTER);
-        btnBack = new ArcadeButton("Volver");
-        btnNext = new ArcadeButton("Siguiente");
+        btnBack = ArcadeButton.navigation("RETURN");
+        btnNext = ArcadeButton.navigation("NEXT");
         add(pnlGrid);
         add(lblTurn);
         add(btnBack);
@@ -150,15 +147,18 @@ public class CountrySelectPanel extends BackgroundPanel {
         if (isAgainstMachine()) {
             lblTurn.setText("Elige tu país");
             lblTurn.setForeground(Theme.PLAYER_ONE);
-            btnNext.setText("Confirmar");
+            btnNext.setText("NEXT");
+            btnNext.setToolTipText("Confirmar y continuar");
         } else if (turn == 1) {
             lblTurn.setText("Jugador 1: elige tu país");
             lblTurn.setForeground(Theme.PLAYER_ONE);
-            btnNext.setText("Siguiente");
+            btnNext.setText("NEXT");
+            btnNext.setToolTipText("Siguiente turno");
         } else {
             lblTurn.setText("Jugador 2: elige tu país");
             lblTurn.setForeground(Theme.PLAYER_TWO);
-            btnNext.setText("Confirmar");
+            btnNext.setText("NEXT");
+            btnNext.setToolTipText("Confirmar y continuar");
         }
         for (CountryCard card : cards) {
             card.setBadge(turn == 2 && card.getCountry().equals(countryP1) ? BADGE_P1 : null);
@@ -193,12 +193,6 @@ public class CountrySelectPanel extends BackgroundPanel {
         lblTurn.setBounds(turnX, turnY, (int) Math.round(w * TURN_RIGHT) - turnX,
                 (int) Math.round(h * TURN_BOTTOM) - turnY);
 
-        int margin = scaled(Theme.SPACE_16);
-        int buttonHeight = scaled(BUTTON_HEIGHT);
-        int nextWidth = scaled(NEXT_BUTTON_WIDTH);
-        int buttonY = h - margin - buttonHeight;
-        btnBack.setBounds(margin, buttonY, scaled(BACK_BUTTON_WIDTH), buttonHeight);
-        btnNext.setBounds(w - margin - nextWidth, buttonY, nextWidth, buttonHeight);
-        scaleButtonText(btnBack, btnNext);
+        layoutNavButtons(btnBack, btnNext);
     }
 }

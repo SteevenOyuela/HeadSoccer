@@ -31,6 +31,27 @@ public class ArcadeButton extends JButton {
     private static final Color COLOR_BOTTOM_HOVER = new Color(255, 140, 20);
     private static final Color COLOR_SHADOW = new Color(170, 50, 0);          // Bisel 3D inferior
     private static final Color COLOR_BORDER = new Color(40, 20, 5);           // Contorno oscuro
+    private static final Color COLOR_TOP_DISABLED = new Color(0xCBD5E1);      // Gris (deshabilitado)
+    private static final Color COLOR_BOTTOM_DISABLED = new Color(0x94A3B8);
+    private static final Color COLOR_SHADOW_DISABLED = new Color(0x64748B);
+
+    /**
+     * Tamaño estándar (en el tamaño base de la ventana) de los botones de navegación inferiores
+     * de las pantallas: RETURN, NEXT, PLAY, SHOP, ITEMS. Cabe con holgura una palabra de hasta 6
+     * letras. Los ubica {@link BackgroundPanel#layoutNavButtons}.
+     */
+    public static final int NAV_BUTTON_WIDTH = 184;
+    public static final int NAV_BUTTON_HEIGHT = 50;
+    /** Fuente de todos los botones arcade, incluidos los de navegación. */
+    private static final Font ARCADE_FONT = new Font("Impact", Font.ITALIC, 24);
+
+    /**
+     * @param text texto corto en mayúsculas (RETURN, NEXT, PLAY, SHOP, ITEMS)
+     * @return botón de navegación inferior con el tamaño y la fuente estándar
+     */
+    public static ArcadeButton navigation(String text) {
+        return new ArcadeButton(text);
+    }
 
     public ArcadeButton(String text) {
         super(text);
@@ -41,7 +62,7 @@ public class ArcadeButton extends JButton {
         setCursor(new Cursor(Cursor.HAND_CURSOR));
         
         // Tipografía gruesa y deportiva
-        setFont(new Font("Impact", Font.ITALIC, 24));
+        setFont(ARCADE_FONT);
         setForeground(Color.WHITE);
 
         addMouseListener(new MouseAdapter() {
@@ -87,13 +108,14 @@ public class ArcadeButton extends JButton {
 
         // 1. Sombra / Bisel 3D inferior (le da profundidad)
         if (!isPressed) {
-            g2.setColor(COLOR_SHADOW);
+            g2.setColor(isEnabled() ? COLOR_SHADOW : COLOR_SHADOW_DISABLED);
             g2.fillRoundRect(x, y + 5, w, h, arc, arc);
         }
 
-        // 2. Fondo con gradiente dinámico
-        Color cTop = isHovered ? COLOR_TOP_HOVER : COLOR_TOP_NORMAL;
-        Color cBottom = isHovered ? COLOR_BOTTOM_HOVER : COLOR_BOTTOM_NORMAL;
+        // 2. Fondo con gradiente dinámico (gris si está deshabilitado)
+        boolean enabled = isEnabled();
+        Color cTop = !enabled ? COLOR_TOP_DISABLED : isHovered ? COLOR_TOP_HOVER : COLOR_TOP_NORMAL;
+        Color cBottom = !enabled ? COLOR_BOTTOM_DISABLED : isHovered ? COLOR_BOTTOM_HOVER : COLOR_BOTTOM_NORMAL;
         g2.setPaint(new GradientPaint(0, y, cTop, 0, y + h, cBottom));
         g2.fillRoundRect(x, y, w, h, arc, arc);
 
@@ -131,6 +153,14 @@ public class ArcadeButton extends JButton {
             this.textScale = textScale;
             repaint();
         }
+    }
+
+    /** Deshabilitado se ve gris y sin cursor de mano. */
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        setCursor(Cursor.getPredefinedCursor(enabled ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        repaint();
     }
 
     /** El texto arcade va siempre en mayúsculas, también si cambia después (p. ej. Pausa → Reanudar). */

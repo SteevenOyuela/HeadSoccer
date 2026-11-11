@@ -3,6 +3,7 @@ package presentation;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -13,32 +14,59 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 
 /**
- * Tarjeta seleccionable de un personaje: su imagen idle (ya sin fondo) a la izquierda y su
- * nombre a la derecha. Los personajes son solo apariencia: las estadísticas son del jugador.
- * Estados: normal, hover (borde claro), seleccionada (borde ámbar grueso) y bloqueada
- * (atenuada, con una etiqueta como "J1", y no se puede elegir).
+ * Tarjeta de un personaje: su imagen idle (ya sin fondo) arriba y su nombre debajo. Los personajes
+ * son solo apariencia: las estadísticas son del jugador.
+ * <p>Si recibe una acción al elegirla, es seleccionable: estados normal, hover (borde claro),
+ * seleccionada (borde ámbar grueso) y bloqueada (atenuada, con una etiqueta como "J1", y no se
+ * puede elegir). Sin acción (tienda, inventario) solo se muestra.
+ * <p>Variantes sin duplicar código: {@link #setTag} pone una etiqueta de color arriba a la
+ * izquierda ("Base", "Comprado"), y las subclases reservan un pie con {@link #footerHeight} y lo
+ * dibujan en {@link #paintFooter}, o dibujan encima con {@link #paintOverlay}. Las fuentes
+ * dependen del alto de la tarjeta, así que se ven bien en 1024×640 y con la ventana maximizada.
  */
 public class CharacterCard extends JComponent {
 
-    private static final int PADDING = 10;
     private static final Color LOCKED_VEIL = new Color(15, 23, 42, 150);
+    /** Velo de una tarjeta atenuada (por ejemplo, las laterales del carrusel de la tienda). */
+    private static final Color DIM_VEIL = new Color(15, 23, 42, 120);
+    /** Fuentes por estilo y tamaño, para no crear una por cuadro. */
+    private static final Map<Integer, Font> FONTS = new HashMap<>();
+    private static final int MIN_NAME_SIZE = 10;
 
     private final CharacterSkin skin;
+    private final boolean selectable;
     private boolean selected;
     private boolean hovered;
     /** Etiqueta de la tarjeta bloqueada ("J1"); null si se puede elegir. */
     private String lockLabel;
+    /** Etiqueta informativa arriba a la izquierda ("Base", "Comprado"); null si no hay. */
+    private String tagText;
+    private Color tagColor;
     /** Retrato ya escalado al tamaño actual; se rehace si cambia el tamaño. */
     private BufferedImage imgPortrait;
+    /** Mientras cambia de tamaño en cada cuadro (animación), se escala al dibujar, sin caché. */
+    private boolean liveResize;
+    private boolean dimmed;
+    /** En un carrusel: true en el centro (contenido completo), false a los lados. */
+    private boolean featured = true;
 
+    /**
+     * @param onSelect acción al hacer clic; null para una tarjeta que solo se muestra
+     */
     public CharacterCard(CharacterSkin skin, Consumer<CharacterSkin> onSelect) {
         this.skin = skin;
-        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        this.selectable = onSelect != null;
         setToolTipText(skin.getDisplayName());
+        if (!selectable) {
+            return;
+        }
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
@@ -73,13 +101,55 @@ public class CharacterCard extends JComponent {
     /** Bloquea la tarjeta mostrando {@code label} (por ejemplo "J1"); null la desbloquea. */
     public void setLocked(String label) {
         this.lockLabel = label;
-        setCursor(Cursor.getPredefinedCursor(label == null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        setCursor(Cursor.getPredefinedCursor(label == null && selectable ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
         setToolTipText(label == null ? skin.getDisplayName() : skin.getDisplayName() + " (ya elegido)");
         repaint();
     }
 
     public boolean isLocked() {
         return lockLabel != null;
+    }
+
+    /**
+     * Mientras es true, el retrato se escala al dibujarlo (sin crear imágenes): sirve cuando la
+     * tarjeta cambia de tamaño en cada cuadro. Al volver a false, se rehace la caché una vez.
+     */
+    public void setLiveResize(boolean liveResize) {
+        if (this.liveResize != liveResize) {
+            this.liveResize = liveResize;
+            repaint();
+        }
+    }
+
+    /**
+     * Central (contenido completo) o lateral (resumido) en un carrusel; las subclases deciden qué
+     * cambia (ver {@link #isFeatured()}). Fuera de un carrusel siempre es central.
+     */
+    public void setFeatured(boolean featured) {
+        if (this.featured != featured) {
+            this.featured = featured;
+            revalidate();
+            repaint();
+        }
+    }
+
+    protected boolean isFeatured() {
+        return featured;
+    }
+
+    /** Atenúa la tarjeta con un velo oscuro (sin bloquearla). */
+    public void setDimmed(boolean dimmed) {
+        if (this.dimmed != dimmed) {
+            this.dimmed = dimmed;
+            repaint();
+        }
+    }
+
+    /** Pone una etiqueta de color arriba a la izquierda (null la quita). */
+    public void setTag(String text, Color color) {
+        this.tagText = text;
+        this.tagColor = color;
+        repaint();
     }
 
     @Override
@@ -96,20 +166,74 @@ public class CharacterCard extends JComponent {
         g2.setColor(Theme.HUD_CARD);
         g2.fill(card);
 
-        int portraitSize = h - 2 * PADDING;
-        Rectangle portraitBox = new Rectangle(PADDING, PADDING, portraitSize, portraitSize);
+        int padding = padding();
+        Font nameFont = nameFont();
+        int nameHeight = g2.getFontMetrics(nameFont).getHeight() * nameLines();
+        int footer = footerHeight(h);
+        int portraitHeight = h - 2 * padding - nameHeight - footer - padding / 2;
+        Rectangle portraitBox = new Rectangle(padding, padding, w - 2 * padding, Math.max(1, portraitHeight));
         drawPortrait(g2, portraitBox);
 
-        int textX = portraitBox.x + portraitBox.width + PADDING;
-        drawName(g2, textX, w - PADDING - textX, h);
+        int nameTop = portraitBox.y + portraitBox.height + padding / 2;
+        drawName(g2, nameFont, padding, nameTop, w - 2 * padding, nameHeight);
+        if (footer > 0) {
+            paintFooter(g2, new Rectangle(padding, nameTop + nameHeight, w - 2 * padding, footer));
+        }
+        if (tagText != null) {
+            drawPill(g2, tagText, tagColor, Theme.TEXT_ON_LIGHT, padding, padding, badgeFont());
+        }
+        if (dimmed) {
+            g2.setColor(DIM_VEIL);
+            g2.fill(card);
+        }
+        paintOverlay(g2, portraitBox);
 
         if (lockLabel != null) {
             g2.setColor(LOCKED_VEIL);
             g2.fill(card);
-            drawBadge(g2, lockLabel, w);
+            Font font = badgeFont();
+            int badgeW = g2.getFontMetrics(font).stringWidth(lockLabel) + 2 * Theme.SPACE_8;
+            drawPill(g2, lockLabel, Theme.PLAYER_ONE, Theme.TEXT_ON_LIGHT, w - padding - badgeW, padding, font);
         }
         drawBorder(g2, card);
         g2.dispose();
+    }
+
+    /** @return alto del pie que la subclase quiere bajo el nombre (0: sin pie) */
+    protected int footerHeight(int cardHeight) {
+        return 0;
+    }
+
+    /** Dibuja el pie de la subclase dentro de {@code area} (debajo del nombre). */
+    protected void paintFooter(Graphics2D g2, Rectangle area) {
+    }
+
+    /** Dibuja encima del contenido (por ejemplo un sello sobre el retrato), antes del borde. */
+    protected void paintOverlay(Graphics2D g2, Rectangle portraitBox) {
+    }
+
+    /** @return margen interior, proporcional al alto de la tarjeta */
+    protected int padding() {
+        return Math.max(4, Math.round(getHeight() * 0.05f));
+    }
+
+    /** @return fuente del nombre, proporcional al alto de la tarjeta (entre 11 y 22 pt) */
+    protected Font nameFont() {
+        return font(Font.BOLD, clamp(Math.round(getHeight() * 0.10f), 11, 22));
+    }
+
+    /** @return fuente de las etiquetas pequeñas (entre 10 y 16 pt) */
+    protected Font badgeFont() {
+        return font(Font.BOLD, clamp(Math.round(getHeight() * 0.075f), 10, 16));
+    }
+
+    /** @return fuente en caché de la familia del tema */
+    protected static Font font(int style, int size) {
+        return FONTS.computeIfAbsent(style * 1000 + size, k -> new Font(Theme.FONT_FAMILY, style, size));
+    }
+
+    protected static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private void drawPortrait(Graphics2D g2, Rectangle box) {
@@ -123,33 +247,89 @@ public class CharacterCard extends JComponent {
             return;
         }
         Rectangle target = CharacterImages.fit(source.getWidth(), source.getHeight(), box, false);
+        if (liveResize) {
+            Object hint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            CharacterImages.draw(g2, source, target, false);
+            if (hint != null) {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
+            }
+            return;
+        }
         if (imgPortrait == null || imgPortrait.getWidth() != target.width || imgPortrait.getHeight() != target.height) {
             imgPortrait = CharacterImages.scale(source, target.width, target.height);
         }
         CharacterImages.draw(g2, imgPortrait, target, false);
     }
 
-    /** Nombre del personaje, centrado verticalmente junto al retrato. */
-    private void drawName(Graphics2D g2, int x, int width, int h) {
-        g2.setFont(Theme.SUBTITLE);
-        FontMetrics metrics = g2.getFontMetrics();
-        int baseline = (h - metrics.getHeight()) / 2 + metrics.getAscent();
+    /**
+     * Nombre del personaje, centrado debajo del retrato dentro de su espacio ({@link #nameLines()}
+     * renglones). Si no cabe en un renglón y hay dos, se parte en el espacio más cercano a la
+     * mitad; si aun así no cabe, se achica la fuente (hasta {@value #MIN_NAME_SIZE} pt) y solo
+     * entonces se recorta con "…".
+     */
+    private void drawName(Graphics2D g2, Font font, int x, int top, int width, int areaHeight) {
+        String name = skin.getDisplayName();
+        String[] lines = { name };
+        if (nameLines() > 1 && g2.getFontMetrics(font).stringWidth(name) > width) {
+            lines = splitInTwo(name);
+        }
+        FontMetrics metrics = shrinkToFit(g2, font, lines, width);
+        g2.setFont(metrics.getFont());
         g2.setColor(selected ? Theme.POWER : Theme.TEXT_ON_DARK);
-        g2.drawString(fitText(skin.getDisplayName(), metrics, width), x, baseline);
+        int y = top + (areaHeight - lines.length * metrics.getHeight()) / 2 + metrics.getAscent();
+        for (String line : lines) {
+            String text = fitText(line, metrics, width);
+            g2.drawString(text, x + (width - metrics.stringWidth(text)) / 2, y);
+            y += metrics.getHeight();
+        }
     }
 
-    /** Píldora con la etiqueta de bloqueo en la esquina superior derecha. */
-    private static void drawBadge(Graphics2D g2, String label, int w) {
-        g2.setFont(Theme.SECTION);
+    /** @return renglones reservados para el nombre (1; la tienda usa 2 porque sus tarjetas son angostas) */
+    protected int nameLines() {
+        return 1;
+    }
+
+    /** @return métricas de la fuente más grande (desde {@code font}) con la que caben todos los renglones */
+    protected static FontMetrics shrinkToFit(Graphics2D g2, Font font, String[] lines, int width) {
+        FontMetrics metrics = g2.getFontMetrics(font);
+        int size = font.getSize();
+        while (size > MIN_NAME_SIZE && widest(metrics, lines) > width) {
+            size--;
+            metrics = g2.getFontMetrics(font(font.getStyle(), size));
+        }
+        return metrics;
+    }
+
+    private static int widest(FontMetrics metrics, String[] lines) {
+        int max = 0;
+        for (String line : lines) {
+            max = Math.max(max, metrics.stringWidth(line));
+        }
+        return max;
+    }
+
+    /** Parte el texto en dos en el espacio más cercano a la mitad (sin espacios, lo deja igual). */
+    static String[] splitInTwo(String text) {
+        int best = -1;
+        for (int i = text.indexOf(' '); i >= 0; i = text.indexOf(' ', i + 1)) {
+            if (best < 0 || Math.abs(i - text.length() / 2) < Math.abs(best - text.length() / 2)) {
+                best = i;
+            }
+        }
+        return best < 0 ? new String[] { text } : new String[] { text.substring(0, best), text.substring(best + 1) };
+    }
+
+    /** Píldora de color con texto, con su esquina superior izquierda en (x, y). */
+    protected static void drawPill(Graphics2D g2, String label, Color fill, Color text, int x, int y, Font font) {
+        g2.setFont(font);
         FontMetrics metrics = g2.getFontMetrics();
         int badgeW = metrics.stringWidth(label) + 2 * Theme.SPACE_8;
         int badgeH = metrics.getHeight() + 4;
-        int bx = w - PADDING - badgeW;
-        int by = PADDING;
-        g2.setColor(Theme.PLAYER_ONE);
-        g2.fillRoundRect(bx, by, badgeW, badgeH, badgeH, badgeH);
-        g2.setColor(Theme.TEXT_ON_LIGHT);
-        g2.drawString(label, bx + Theme.SPACE_8, by + 2 + metrics.getAscent());
+        g2.setColor(fill);
+        g2.fillRoundRect(x, y, badgeW, badgeH, badgeH, badgeH);
+        g2.setColor(text);
+        g2.drawString(label, x + Theme.SPACE_8, y + 2 + metrics.getAscent());
     }
 
     private void drawBorder(Graphics2D g2, Shape card) {
@@ -167,7 +347,7 @@ public class CharacterCard extends JComponent {
     }
 
     /** Recorta el texto con "…" si no cabe en {@code width}. */
-    private static String fitText(String text, FontMetrics metrics, int width) {
+    protected static String fitText(String text, FontMetrics metrics, int width) {
         if (metrics.stringWidth(text) <= width) {
             return text;
         }

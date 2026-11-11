@@ -25,6 +25,12 @@ public class HeadSoccerGUI extends JFrame {
     public static final int BASE_WIDTH = 1024;
     public static final int BASE_HEIGHT = 640;
 
+    /**
+     * Archivo de guardado de los perfiles, dentro de la carpeta del proyecto
+     * ({@link ImageLoader#projectFile}), en su propia carpeta de datos.
+     */
+    public static final String PROFILES_FILE = "profilesData/perfiles.dat";
+
     public static final String START = "START";
     public static final String REGISTER = "REGISTER";
     public static final String MENU = "MENU";
@@ -32,7 +38,10 @@ public class HeadSoccerGUI extends JFrame {
     public static final String COUNTRY_SELECT = "COUNTRY_SELECT";
     public static final String PLAYER_SELECT = "PLAYER_SELECT";
     public static final String STADIUM_SELECT = "STADIUM_SELECT";
+    public static final String MATCH_SETTINGS = "MATCH_SETTINGS";
     public static final String MATCH = "MATCH";
+    public static final String SHOP = "SHOP";
+    public static final String INVENTORY = "INVENTORY";
 
     private HeadSoccer domain;
     private CardLayout cardLayout;
@@ -44,7 +53,10 @@ public class HeadSoccerGUI extends JFrame {
     private CountrySelectPanel pnlCountrySelect;
     private PlayerSelectPanel pnlPlayerSelect;
     private StadiumSelectPanel pnlStadiumSelect;
+    private MatchSettingsPanel pnlMatchSettings;
     private MatchPanel pnlMatch;
+    private ShopPanel pnlShop;
+    private InventoryPanel pnlInventory;
 
     public HeadSoccerGUI() {
         super("DOPOSoccer 2026-2");
@@ -62,6 +74,8 @@ public class HeadSoccerGUI extends JFrame {
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
         domain = new HeadSoccer();
+        // Las monedas y los personajes comprados se guardan entre sesiones.
+        domain.useProfilesFile(ImageLoader.projectFile(PROFILES_FILE).getPath());
 
         cardLayout = new CardLayout();
         pnlMainContainer = new JPanel(cardLayout);
@@ -72,7 +86,10 @@ public class HeadSoccerGUI extends JFrame {
         pnlCountrySelect = new CountrySelectPanel(this);
         pnlPlayerSelect = new PlayerSelectPanel(this);
         pnlStadiumSelect = new StadiumSelectPanel(this);
+        pnlMatchSettings = new MatchSettingsPanel(this);
         pnlMatch = new MatchPanel(this);
+        pnlShop = new ShopPanel(this);
+        pnlInventory = new InventoryPanel(this);
         pnlMainContainer.add(pnlStart, START);
         pnlMainContainer.add(pnlRegister, REGISTER);
         pnlMainContainer.add(pnlMenu, MENU);
@@ -80,7 +97,10 @@ public class HeadSoccerGUI extends JFrame {
         pnlMainContainer.add(pnlCountrySelect, COUNTRY_SELECT);
         pnlMainContainer.add(pnlPlayerSelect, PLAYER_SELECT);
         pnlMainContainer.add(pnlStadiumSelect, STADIUM_SELECT);
+        pnlMainContainer.add(pnlMatchSettings, MATCH_SETTINGS);
         pnlMainContainer.add(pnlMatch, MATCH);
+        pnlMainContainer.add(pnlShop, SHOP);
+        pnlMainContainer.add(pnlInventory, INVENTORY);
         setContentPane(pnlMainContainer);
 
         showScreen(START);
@@ -121,7 +141,34 @@ public class HeadSoccerGUI extends JFrame {
      * el tipo de partido elegidos en el menú.
      */
     public void showCharacterSelect(String modality, String matchType) {
+        pnlMatchSettings.startNewSetup();
         pnlCharacterSelect.prepareSelection(modality, matchType);
+        showScreen(CHARACTER_SELECT);
+    }
+
+    /**
+     * Muestra la tienda con las monedas y las compras actuales del perfil.
+     * @param returnScreen pantalla a la que vuelve su botón "Volver": {@link #MENU},
+     *        {@link #INVENTORY} si se abrió desde el inventario, o {@link #CHARACTER_SELECT} si se
+     *        abrió desde el espacio "+ Tienda" de la selección
+     */
+    public void showShop(String returnScreen) {
+        pnlShop.prepareShop(returnScreen);
+        showScreen(SHOP);
+    }
+
+    /** Muestra el inventario con los personajes actuales del perfil. */
+    public void showInventory() {
+        pnlInventory.prepareInventory();
+        showScreen(INVENTORY);
+    }
+
+    /**
+     * Vuelve de la tienda a la selección de personaje en el mismo turno y con lo ya elegido,
+     * mostrando los personajes recién comprados.
+     */
+    public void resumeCharacterSelect() {
+        pnlCharacterSelect.resumeCurrentTurn();
         showScreen(CHARACTER_SELECT);
     }
 
@@ -171,6 +218,17 @@ public class HeadSoccerGUI extends JFrame {
     /** Muestra la selección de estadio con la configuración reunida en la selección de jugadores. */
     public void showStadiumSelect(MatchSetup setup) {
         pnlStadiumSelect.prepareSelection(setup);
+        showScreen(STADIUM_SELECT);
+    }
+
+    /** Muestra los detalles del partido (balón, duración o goles) con el estadio ya elegido. */
+    public void showMatchSettings(MatchSetup setup) {
+        pnlMatchSettings.prepareSettings(setup);
+        showScreen(MATCH_SETTINGS);
+    }
+
+    /** Vuelve de los detalles del partido a la selección de estadio, conservando lo elegido. */
+    public void backToStadiumSelect() {
         showScreen(STADIUM_SELECT);
     }
 

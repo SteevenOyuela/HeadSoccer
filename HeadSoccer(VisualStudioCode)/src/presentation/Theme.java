@@ -43,6 +43,10 @@ public final class Theme {
     public static final Color POWER = new Color(0xFBBF24);
     /** Texto del efecto que sufre un jugador en el HUD (alerta). */
     public static final Color EFFECT_ALERT = new Color(0xF87171);
+    /** Verde de lo adquirido en la tienda y el inventario (sello, "Ya es tuyo", puntos). */
+    public static final Color OWNED = new Color(0x22C55E);
+    /** Punto indicador neutro de los carruseles. */
+    public static final Color DOT_NEUTRAL = new Color(203, 213, 225, 150);
     public static final Color TEXT_MUTED = new Color(0xCBD5E1);
     /** Velo oscuro sobre la cancha mientras el partido está en pausa. */
     public static final Color PAUSE_VEIL = new Color(15, 23, 42, 150);

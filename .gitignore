@@ -23,3 +23,6 @@ output/
 
 # Carpeta "C:\Users\JOSE\OneDrive\Desktop\4. ECI (Sistemas)\4. Git-Hub, HeadSoccer\HeadSoccer\lib"
 lib/
+# Datos de guardado de los perfiles (monedas y personajes de cada usuario)
+profilesData/
+perfiles.dat

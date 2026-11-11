@@ -95,7 +95,7 @@ public class HeadSoccerCharacterBank {
 
     @Test
     public void shouldReportGroundedAndVelocityThroughFacade() throws DOPOSoccerException {
-        createMatch("Feid", "LuisAlfonso");
+        createMatch("Feid", "BettyLaFea");
         game.updateMatchLogic(0.1f);
         assertEquals(true, game.isPlayerGrounded(1));
 

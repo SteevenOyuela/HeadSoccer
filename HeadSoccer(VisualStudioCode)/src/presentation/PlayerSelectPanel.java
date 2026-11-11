@@ -30,7 +30,7 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private static final String BACKGROUND_IMAGE = "Imagen_Capa_4_2";
 
     /*
-     * Zonas medidas sobre Imagen_Capa_4, como fracción del ancho/alto de la imagen (la imagen se
+     * Zonas medidas sobre Imagen_Capa_4_2 como fracción del ancho/alto de la imagen (la imagen se
      * escala al panel, así que las fracciones se conservan). Por aro, de arriba hacia abajo:
      * nombre (entre el borde del recuadro verde y el aro), personaje (dentro del aro) y país
      * (entre el aro y el borde inferior del recuadro). El jugador 1 usa el aro derecho.
@@ -47,11 +47,6 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private static final double COUNTRY_BOTTOM = 0.814;
     /** Ancho de la fila del país (bandera, ícono y "País — Tiro"), un poco más que el aro. */
     private static final double COUNTRY_ROW_WIDTH = 0.29;
-    /** Debajo de la punta del "VS": duración o meta de goles del partido. */
-    private static final double PARAM_CENTER_X = 0.500;
-    private static final double PARAM_WIDTH = 0.200;
-    private static final double PARAM_TOP = 0.722;
-    private static final double PARAM_BOTTOM = 0.818;
 
     /** Caja del personaje dentro del aro (el interior del aro mide ≈0.21 × 0.31 de la imagen). */
     private static final double PORTRAIT_WIDTH = 0.150;
@@ -61,10 +56,6 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private static final String RANDOM_COUNTRY_TEXT = "País aleatorio";
     private static final Font MYSTERY_FONT = new Font(Theme.FONT_FAMILY, Font.BOLD, 96);
 
-    private static final int BUTTON_HEIGHT = 50;
-    private static final int BACK_BUTTON_WIDTH = 344;
-    private static final int START_BUTTON_WIDTH = 248;
-    private static final int MAX_MINUTES_LENGTH = 3;
 
     private final HeadSoccerGUI gui;
 
@@ -81,13 +72,9 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private JPanel pnlNameP1;
     private JPanel pnlNameP2;
     private JPanel pnlAIProfile;
-    private JPanel pnlMinutes;
-    private JPanel pnlGoalLimit;
     private JTextField txtNameP1;
     private JTextField txtNameP2;
-    private JTextField txtMatchParam;
     private JComboBox<String> cmbAIProfile;
-    private JComboBox<Integer> cmbGoalLimit;
     private JButton btnBack;
     private JButton btnNext;
 
@@ -115,32 +102,18 @@ public class PlayerSelectPanel extends BackgroundPanel {
         cmbAIProfile = FormFields.styledCombo(new JComboBox<>(HeadSoccer.AI_PROFILES));
         pnlAIProfile = FormFields.labeledField("Perfil de la máquina", cmbAIProfile);
 
-        txtMatchParam = FormFields.textField(String.valueOf(HeadSoccer.DEFAULT_MATCH_MINUTES), MAX_MINUTES_LENGTH,
-                "Minutos de juego: un entero mayor a cero");
-        pnlMinutes = FormFields.labeledField("Duración (minutos)", txtMatchParam);
-        Integer[] goalLimits = new Integer[HeadSoccer.GOAL_LIMITS.length];
-        for (int i = 0; i < goalLimits.length; i++) {
-            goalLimits[i] = HeadSoccer.GOAL_LIMITS[i];
-        }
-        cmbGoalLimit = FormFields.styledCombo(new JComboBox<>(goalLimits));
-        cmbGoalLimit.setSelectedItem(HeadSoccer.DEFAULT_GOAL_LIMIT);
-        pnlGoalLimit = FormFields.labeledField("Goles para ganar", cmbGoalLimit);
-
-        btnBack = new ArcadeButton("Volver a países");
-        btnNext = new ArcadeButton("Elegir estadio");
+        btnBack = ArcadeButton.navigation("RETURN");
+        btnNext = ArcadeButton.navigation("NEXT");
 
         add(pnlNameP1);
         add(pnlNameP2);
         add(pnlAIProfile);
-        add(pnlMinutes);
-        add(pnlGoalLimit);
         add(btnBack);
         add(btnNext);
     }
 
     public void prepareActions() {
         txtNameP2.addActionListener(e -> goToStadiumSelect());
-        txtMatchParam.addActionListener(e -> goToStadiumSelect());
 
         btnBack.addActionListener(e -> gui.backToCountrySelect());
         btnNext.addActionListener(e -> goToStadiumSelect());
@@ -150,8 +123,8 @@ public class PlayerSelectPanel extends BackgroundPanel {
      * Prepara la pantalla con la modalidad y el tipo de partido elegidos en el menú, los
      * personajes elegidos en la selección de personaje y los países de la selección de país.
      * El jugador 1 toma el nombre del usuario registrado.
-     * En Jugador vs Máquina, el nombre del jugador 2 se reemplaza por el perfil de la máquina;
-     * según el tipo de partido se pide la duración en minutos o la meta de goles.
+     * En Jugador vs Máquina, el nombre del jugador 2 se reemplaza por el perfil de la máquina.
+     * La duración o la meta de goles y el balón se eligen después, en los detalles del partido.
      * Conserva los demás datos de la selección anterior para no tener que reescribirlos.
      */
     public void prepareSelection(String modality, String matchType, String player1CharacterId,
@@ -168,9 +141,6 @@ public class PlayerSelectPanel extends BackgroundPanel {
         boolean againstMachine = HeadSoccer.MODALITY_PVM.equals(modality);
         pnlNameP2.setVisible(!againstMachine);
         pnlAIProfile.setVisible(againstMachine);
-        boolean byGoals = HeadSoccer.MATCH_BY_GOALS.equals(matchType);
-        pnlMinutes.setVisible(!byGoals);
-        pnlGoalLimit.setVisible(byGoals);
         resumeSelection();
     }
 
@@ -201,30 +171,16 @@ public class PlayerSelectPanel extends BackgroundPanel {
         String name2 = againstMachine ? HeadSoccer.MACHINE_NAME
                 : nameOrDefault(txtNameP2, HeadSoccer.DEFAULT_PLAYER2_NAME);
         try {
-            int targetValue = readTargetValue();
-            gui.getDomain().validateMatchSettings(modality, aiProfile, matchType, targetValue);
-            MatchSetup setup = new MatchSetup(modality, aiProfile, matchType, targetValue,
+            // Valida la modalidad y el perfil de la máquina; el valor definitivo se elige después.
+            gui.getDomain().validateMatchSettings(modality, aiProfile, matchType,
+                    MatchSetup.defaultTargetValue(matchType));
+            MatchSetup setup = new MatchSetup(modality, aiProfile, matchType,
                     name1, countryP1, characterP1.getCharacterId(),
                     name2, againstMachine ? null : countryP2,
                     againstMachine ? null : characterP2.getCharacterId());
             gui.showStadiumSelect(setup);
         } catch (DOPOSoccerException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error de Configuración", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    /**
-     * @return la meta de goles elegida, o los minutos escritos en {@code txtMatchParam}
-     * @throws DOPOSoccerException INVALID_MATCH_PARAMETER si los minutos no son un número entero
-     */
-    private int readTargetValue() throws DOPOSoccerException {
-        if (HeadSoccer.MATCH_BY_GOALS.equals(matchType)) {
-            return (Integer) cmbGoalLimit.getSelectedItem();
-        }
-        try {
-            return Integer.parseInt(txtMatchParam.getText().trim());
-        } catch (NumberFormatException e) {
-            throw new DOPOSoccerException(DOPOSoccerException.INVALID_MATCH_PARAMETER, e);
         }
     }
 
@@ -247,20 +203,7 @@ public class PlayerSelectPanel extends BackgroundPanel {
         pnlNameP2.setBounds(p2X, nameY, groupWidth, nameHeight);
         pnlAIProfile.setBounds(p2X, nameY, groupWidth, nameHeight);
 
-        int paramWidth = (int) Math.round(w * PARAM_WIDTH);
-        int paramX = centeredX(w, PARAM_CENTER_X, paramWidth);
-        int paramY = (int) Math.round(h * PARAM_TOP);
-        int paramHeight = (int) Math.round(h * PARAM_BOTTOM) - paramY;
-        pnlMinutes.setBounds(paramX, paramY, paramWidth, paramHeight);
-        pnlGoalLimit.setBounds(paramX, paramY, paramWidth, paramHeight);
-
-        int margin = scaled(Theme.SPACE_16);
-        int buttonHeight = scaled(BUTTON_HEIGHT);
-        int nextWidth = scaled(START_BUTTON_WIDTH);
-        int buttonY = h - margin - buttonHeight;
-        btnBack.setBounds(margin, buttonY, scaled(BACK_BUTTON_WIDTH), buttonHeight);
-        btnNext.setBounds(w - margin - nextWidth, buttonY, nextWidth, buttonHeight);
-        scaleButtonText(btnBack, btnNext);
+        layoutNavButtons(btnBack, btnNext);
     }
 
     /**
