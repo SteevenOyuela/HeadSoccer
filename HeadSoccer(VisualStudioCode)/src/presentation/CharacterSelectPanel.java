@@ -3,7 +3,9 @@ package presentation;
 import domain.HeadSoccer;
 import java.awt.GridLayout;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -15,13 +17,16 @@ import javax.swing.SwingConstants;
  * se puede elegir, para que ambos no se vean iguales en la cancha. Al confirmar el segundo turno
  * se pasa a la selección de país. Contra la máquina solo hay un turno (el del Jugador 1):
  * el dominio sortea el personaje de la máquina.
+ * <p>Solo se muestran los personajes del Jugador 1 ({@link HeadSoccer#getSelectableCharacterIds()}),
+ * que también son los que puede usar el Jugador 2. Si quedan personajes por comprar, al final hay
+ * un espacio "+ Tienda" que abre la tienda; al volver se conserva lo elegido.
  */
 public class CharacterSelectPanel extends BackgroundPanel {
 
     private static final String BACKGROUND_IMAGE = "Imagen_Capa_4";
 
     /*
-     * Zonas medidas sobre Imagen_Capa_4_1 como fracción del ancho/alto de la imagen (la imagen se
+     * Zonas medidas sobre Imagen_Capa_4 como fracción del ancho/alto de la imagen (la imagen se
      * escala al panel, así que las fracciones se conservan): la cuadrícula va en el área verde,
      * debajo del rótulo "CHOOSE YOUR PLAYER", y el turno en la barra oscura inferior.
      */
@@ -29,15 +34,14 @@ public class CharacterSelectPanel extends BackgroundPanel {
     private static final double GRID_RIGHT = 0.93;
     private static final double GRID_TOP = 0.31;
     private static final double GRID_BOTTOM = 0.77;
-    private static final int GRID_COLUMNS = 3;
+    private static final int GRID_COLUMNS = 5;
+    private static final int GRID_ROWS = 2;
+    private static final int GRID_GAP = 12;
     private static final double TURN_LEFT = 0.345;
     private static final double TURN_RIGHT = 0.66;
     private static final double TURN_TOP = 0.81;
     private static final double TURN_BOTTOM = 0.865;
 
-    private static final int BUTTON_HEIGHT = 50;
-    private static final int BACK_BUTTON_WIDTH = 184;
-    private static final int NEXT_BUTTON_WIDTH = 248;
     private static final String LOCK_LABEL_P1 = "J1";
 
     private final HeadSoccerGUI gui;
@@ -50,7 +54,11 @@ public class CharacterSelectPanel extends BackgroundPanel {
     private CharacterSkin characterP2;
 
     private JPanel pnlGrid;
+    /** Tarjeta de cada personaje del catálogo (se muestran solo las del Jugador 1). */
+    private final Map<CharacterSkin, CharacterCard> allCards = new LinkedHashMap<>();
+    /** Tarjetas que están en la cuadrícula ahora, en orden de catálogo. */
     private final List<CharacterCard> cards = new ArrayList<>();
+    private ShopSlotCard shopSlot;
     private JLabel lblTurn;
     private JButton btnBack;
     private JButton btnNext;
@@ -65,26 +73,23 @@ public class CharacterSelectPanel extends BackgroundPanel {
     public void prepareElements() {
         setLayout(null);
 
-        CharacterSkin[] skins = CharacterSkin.values();
-        int rows = (skins.length + GRID_COLUMNS - 1) / GRID_COLUMNS;
-        pnlGrid = new JPanel(new GridLayout(rows, GRID_COLUMNS, Theme.SPACE_16, Theme.SPACE_16));
+        pnlGrid = new JPanel(new GridLayout(GRID_ROWS, GRID_COLUMNS, GRID_GAP, GRID_GAP));
         pnlGrid.setOpaque(false);
-        for (CharacterSkin skin : skins) {
-            CharacterCard card = new CharacterCard(skin, this::selectCharacter);
-            cards.add(card);
-            pnlGrid.add(card);
+        for (CharacterSkin skin : CharacterSkin.values()) {
+            allCards.put(skin, new CharacterCard(skin, this::selectCharacter));
         }
+        shopSlot = new ShopSlotCard(() -> gui.showShop(HeadSoccerGUI.CHARACTER_SELECT));
 
         lblTurn = new ShadowLabel("", Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.CENTER);
-        btnBack = new ArcadeButton("Volver");
-        btnNext = new ArcadeButton("Siguiente");
+        btnBack = ArcadeButton.navigation("RETURN");
+        btnNext = ArcadeButton.navigation("NEXT");
 
         add(pnlGrid);
         add(lblTurn);
         add(btnBack);
         add(btnNext);
 
-        // Las seis imágenes idle se cargan en segundo plano; las tarjetas se repintan al terminar.
+        // Las imágenes idle se cargan en segundo plano; las tarjetas se repintan al terminar.
         CharacterImages.preloadPortraits(pnlGrid::repaint);
     }
 
@@ -100,7 +105,43 @@ public class CharacterSelectPanel extends BackgroundPanel {
     public void prepareSelection(String modality, String matchType) {
         this.modality = modality;
         this.matchType = matchType;
+        rebuildGrid();
         showTurn(1);
+    }
+
+    /** Vuelve de la tienda al mismo turno, con lo elegido y los personajes recién comprados. */
+    public void resumeCurrentTurn() {
+        rebuildGrid();
+        showTurn(turn);
+    }
+
+    /**
+     * Pone en la cuadrícula los personajes del Jugador 1 en orden de catálogo y, si aún quedan
+     * por comprar, el espacio "+ Tienda" al final; el resto de los espacios queda vacío.
+     */
+    private void rebuildGrid() {
+        pnlGrid.removeAll();
+        cards.clear();
+        String[] selectable = gui.getDomain().getSelectableCharacterIds();
+        for (String id : selectable) {
+            CharacterCard card = allCards.get(CharacterSkin.byId(id));
+            if (card != null) {
+                cards.add(card);
+                pnlGrid.add(card);
+            }
+        }
+        int used = cards.size();
+        if (selectable.length < HeadSoccer.CHARACTER_IDS.length) {
+            pnlGrid.add(shopSlot);
+            used++;
+        }
+        for (int i = used; i < GRID_ROWS * GRID_COLUMNS; i++) {
+            JPanel empty = new JPanel();
+            empty.setOpaque(false);
+            pnlGrid.add(empty);
+        }
+        pnlGrid.revalidate();
+        pnlGrid.repaint();
     }
 
     /**
@@ -108,6 +149,7 @@ public class CharacterSelectPanel extends BackgroundPanel {
      * contra la máquina), sin perder lo elegido.
      */
     public void resumeLastTurn() {
+        rebuildGrid();
         showTurn(isAgainstMachine() ? 1 : 2);
     }
 
@@ -153,20 +195,31 @@ public class CharacterSelectPanel extends BackgroundPanel {
         if (turn == 1) {
             lblTurn.setText("Jugador 1: elige tu personaje");
             lblTurn.setForeground(Theme.PLAYER_ONE);
-            btnNext.setText(isAgainstMachine() ? "Confirmar" : "Siguiente");
+            btnNext.setText("NEXT");
+            btnNext.setToolTipText(isAgainstMachine() ? "Confirmar y continuar" : "Siguiente turno");
         } else {
             lblTurn.setText("Jugador 2: elige tu personaje");
             lblTurn.setForeground(Theme.PLAYER_TWO);
-            btnNext.setText("Confirmar");
+            btnNext.setText("NEXT");
+            btnNext.setToolTipText("Confirmar y continuar");
         }
         for (CharacterCard card : cards) {
             card.setLocked(turn == 2 && card.getSkin() == characterP1 ? LOCK_LABEL_P1 : null);
         }
         CharacterSkin current = turn == 1 ? characterP1 : characterP2;
-        if (current == null || (turn == 2 && current == characterP1)) {
+        if (current == null || !isShown(current) || (turn == 2 && current == characterP1)) {
             current = firstAvailable();
         }
         selectCharacter(current);
+    }
+
+    private boolean isShown(CharacterSkin skin) {
+        for (CharacterCard card : cards) {
+            if (card.getSkin() == skin) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private CharacterSkin firstAvailable() {
@@ -197,6 +250,9 @@ public class CharacterSelectPanel extends BackgroundPanel {
         int h = getHeight();
         int gridX = (int) Math.round(w * GRID_LEFT);
         int gridY = (int) Math.round(h * GRID_TOP);
+        GridLayout grid = (GridLayout) pnlGrid.getLayout();
+        grid.setHgap(scaled(GRID_GAP));
+        grid.setVgap(scaled(GRID_GAP));
         pnlGrid.setBounds(gridX, gridY, (int) Math.round(w * GRID_RIGHT) - gridX,
                 (int) Math.round(h * GRID_BOTTOM) - gridY);
 
@@ -205,12 +261,6 @@ public class CharacterSelectPanel extends BackgroundPanel {
         lblTurn.setBounds(turnX, turnY, (int) Math.round(w * TURN_RIGHT) - turnX,
                 (int) Math.round(h * TURN_BOTTOM) - turnY);
 
-        int margin = scaled(Theme.SPACE_16);
-        int buttonHeight = scaled(BUTTON_HEIGHT);
-        int nextWidth = scaled(NEXT_BUTTON_WIDTH);
-        int buttonY = h - margin - buttonHeight;
-        btnBack.setBounds(margin, buttonY, scaled(BACK_BUTTON_WIDTH), buttonHeight);
-        btnNext.setBounds(w - margin - nextWidth, buttonY, nextWidth, buttonHeight);
-        scaleButtonText(btnBack, btnNext);
+        layoutNavButtons(btnBack, btnNext);
     }
 }

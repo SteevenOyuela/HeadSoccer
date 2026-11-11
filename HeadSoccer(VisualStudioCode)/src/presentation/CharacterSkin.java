@@ -10,11 +10,17 @@ import domain.HeadSoccer;
  */
 public enum CharacterSkin {
     ALVARO_URIBE(0, "AlvaroUribe"),
-    BETTY_LA_FEA(1, "BettyLaFea"),
-    FEID(2, "Feid"),
-    LUIS_ALFONSO(3, "LuisAlfonso"),
-    PIBE_VALDERRAMA(4, "PibeValderrama"),
-    RIGOBERTO_URAN(5, "RigobertoUran");
+    AURELIO(1, "Aurelio"),
+    BETTY_LA_FEA(2, "BettyLaFea"),
+    DIOMEDES_DIAZ(3, "DiomedesDiaz"),
+    EL_MAN_ES_JERMAN(4, "ElManEsJerman"),
+    FEID(5, "Feid"),
+    LUIS_ALFONSO(6, "LuisAlfonso"),
+    PABLO_ESCOBAR(7, "PabloEscobar"),
+    PEDRO_EL_ESCAMOSO(8, "PedroElEscamoso"),
+    PIBE_VALDERRAMA(9, "PibeValderrama"),
+    RIGOBERTO_URAN(10, "RigobertoUran"),
+    SHAKIRA(11, "Shakira");
 
     /** Imágenes de cada personaje; el nombre de archivo es {@code fileName} + extensión. */
     public enum Pose {

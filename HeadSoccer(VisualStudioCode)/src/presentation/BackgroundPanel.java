@@ -16,6 +16,10 @@ public class BackgroundPanel extends JPanel {
 
     /** Tope del crecimiento de botones y márgenes al maximizar, para que no se vean enormes. */
     private static final double MAX_LAYOUT_SCALE = 1.5;
+    /** Margen inferior de los botones de navegación: quedan debajo de la barra de la imagen. */
+    protected static final int BUTTON_BOTTOM_MARGIN = 6;
+    /** Margen lateral de los botones de navegación. */
+    private static final int NAV_SIDE_MARGIN = Theme.SPACE_16;
 
     private final Image background;
 
@@ -42,6 +46,40 @@ public class BackgroundPanel extends JPanel {
     /** @return la medida de diseño {@code px} escalada con {@link #layoutScale()} */
     protected int scaled(int px) {
         return (int) Math.round(px * layoutScale());
+    }
+
+    /**
+     * Ubica los botones de navegación inferiores con el estándar de todas las pantallas: tamaño
+     * {@link ArcadeButton#NAV_BUTTON_WIDTH} × {@link ArcadeButton#NAV_BUTTON_HEIGHT}, el izquierdo
+     * (RETURN) abajo a la izquierda y el derecho (NEXT, PLAY, SHOP, ITEMS) abajo a la derecha, con
+     * {@value #NAV_SIDE_MARGIN} px a los lados y {@value #BUTTON_BOTTOM_MARGIN} px abajo. Todo crece
+     * con {@link #scaled}, y el texto con {@link #scaleButtonText}.
+     * @param left  botón de la izquierda, o null si no hay
+     * @param right botón de la derecha, o null si no hay
+     */
+    protected void layoutNavButtons(JButton left, JButton right) {
+        int width = scaled(ArcadeButton.NAV_BUTTON_WIDTH);
+        int height = scaled(ArcadeButton.NAV_BUTTON_HEIGHT);
+        int side = scaled(NAV_SIDE_MARGIN);
+        int y = getHeight() - scaled(BUTTON_BOTTOM_MARGIN) - height;
+        if (left != null) {
+            left.setBounds(side, y, width, height);
+            scaleButtonText(left);
+        }
+        if (right != null) {
+            right.setBounds(getWidth() - side - width, y, width, height);
+            scaleButtonText(right);
+        }
+    }
+
+    /** @return fila (y, alto) de los botones de navegación, para alinear algo con ellos */
+    protected int navButtonsTop() {
+        return getHeight() - scaled(BUTTON_BOTTOM_MARGIN) - scaled(ArcadeButton.NAV_BUTTON_HEIGHT);
+    }
+
+    /** @return espacio que ocupa un botón de navegación más sus márgenes laterales */
+    protected int navButtonSpan() {
+        return 2 * scaled(NAV_SIDE_MARGIN) + scaled(ArcadeButton.NAV_BUTTON_WIDTH);
     }
 
     /** Escala el texto de los botones arcade del panel con {@link #layoutScale()}. */

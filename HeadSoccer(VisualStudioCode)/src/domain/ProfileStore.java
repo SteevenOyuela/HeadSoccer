@@ -1,0 +1,65 @@
+package domain;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Archivo de guardado de los perfiles: un mapa nombre de usuario → {@link Profile} serializado.
+ * El nombre se compara sin distinguir mayúsculas ("Ana" y "ana" son el mismo usuario).
+ * <p>Cada operación lee o escribe el archivo completo (son pocos perfiles). Un archivo que no
+ * existe o que no se puede leer cuenta como vacío, para que un archivo dañado no impida jugar.
+ */
+class ProfileStore {
+
+    private final File file;
+
+    ProfileStore(File file) {
+        this.file = file;
+    }
+
+    /** @return el perfil guardado con ese nombre, o null si no hay ninguno */
+    Profile find(String username) {
+        return readAll().get(key(username));
+    }
+
+    /**
+     * Guarda (o reemplaza) el perfil en el archivo.
+     * @throws DOPOSoccerException IO_ACCESS_ERROR si no se pudo escribir el archivo
+     */
+    void save(Profile profile) throws DOPOSoccerException {
+        Map<String, Profile> profiles = readAll();
+        profiles.put(key(profile.getUsername()), profile);
+        File parent = file.getAbsoluteFile().getParentFile();
+        if (parent != null) {
+            parent.mkdirs();
+        }
+        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(file))) {
+            out.writeObject(profiles);
+        } catch (IOException e) {
+            throw new DOPOSoccerException(DOPOSoccerException.IO_ACCESS_ERROR, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Profile> readAll() {
+        if (!file.isFile()) {
+            return new HashMap<>();
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(file))) {
+            return (Map<String, Profile>) in.readObject();
+        } catch (IOException | ClassNotFoundException | ClassCastException e) {
+            return new HashMap<>();
+        }
+    }
+
+    private static String key(String username) {
+        return username.trim().toLowerCase(Locale.ROOT);
+    }
+}

@@ -31,9 +31,6 @@ public class RegisterPanel extends BackgroundPanel {
     private static final double BOX_RIGHT = 0.708;
     private static final double BOX_BOTTOM = 0.765;
 
-    private static final int BUTTON_HEIGHT = 50;
-    private static final int BACK_BUTTON_WIDTH = 184;
-    private static final int CONTINUE_BUTTON_WIDTH = 248;
 
     private final HeadSoccerGUI gui;
 
@@ -71,8 +68,9 @@ public class RegisterPanel extends BackgroundPanel {
         pnlForm.add(FormFields.labeledField("País favorito", cmbCountry), row(2, Theme.SPACE_8));
         pnlForm.add(lblHint, row(3, Theme.SPACE_16));
 
-        btnBack = new ArcadeButton("Volver");
-        btnContinue = new ArcadeButton("Continuar");
+
+        btnBack = ArcadeButton.navigation("RETURN");
+        btnContinue = ArcadeButton.navigation("NEXT");
 
         add(pnlForm);
         add(btnBack);
@@ -113,13 +111,7 @@ public class RegisterPanel extends BackgroundPanel {
         int boxHeight = (int) Math.round(h * BOX_BOTTOM) - boxY;
         pnlForm.setBounds(boxX + Theme.SPACE_32, boxY, boxWidth - 2 * Theme.SPACE_32, boxHeight);
 
-        int margin = scaled(Theme.SPACE_16);
-        int buttonHeight = scaled(BUTTON_HEIGHT);
-        int continueWidth = scaled(CONTINUE_BUTTON_WIDTH);
-        int buttonY = h - margin - buttonHeight;
-        btnBack.setBounds(margin, buttonY, scaled(BACK_BUTTON_WIDTH), buttonHeight);
-        btnContinue.setBounds(w - margin - continueWidth, buttonY, continueWidth, buttonHeight);
-        scaleButtonText(btnBack, btnContinue);
+        layoutNavButtons(btnBack, btnContinue);
     }
 
     /** Fila del formulario a todo el ancho; GridBagLayout centra el bloque en el recuadro. */

@@ -55,6 +55,15 @@ public class DOPOSoccerException extends Exception {
             "El artículo seleccionado ya fue desbloqueado previamente en el inventario.";
     public static final String ITEM_NOT_UNLOCKED =
             "No se puede equipar un personaje o guayo que no ha sido desbloqueado.";
+    public static final String CHARACTER_NOT_FOR_SALE =
+            "Ese personaje es de los base: ya lo tienes y no se vende en la tienda.";
+    public static final String CHARACTER_ALREADY_OWNED =
+            "Ya compraste ese personaje: lo encuentras en tu inventario.";
+    /** Prefijo del mensaje: se completa con las monedas que faltan (ver {@link #notEnoughCoins}). */
+    public static final String NOT_ENOUGH_COINS =
+            "No tienes suficientes monedas para comprar ese personaje. Te faltan ";
+    public static final String CHARACTER_NOT_OWNED =
+            "Ese personaje no está en tu inventario: cómpralo primero en la tienda.";
 
     // ---------- Persistencia ----------
     public static final String FILE_NOT_FOUND =
@@ -83,5 +92,13 @@ public class DOPOSoccerException extends Exception {
      */
     public DOPOSoccerException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * @param missing monedas que le faltan al perfil para la compra
+     * @return excepción {@link #NOT_ENOUGH_COINS} con la cantidad que falta al final del mensaje
+     */
+    public static DOPOSoccerException notEnoughCoins(int missing) {
+        return new DOPOSoccerException(NOT_ENOUGH_COINS + missing + (missing == 1 ? " moneda." : " monedas."));
     }
 }

@@ -1,11 +1,18 @@
 package domain;
 
+import java.io.Serializable;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /**
  * Perfil del usuario registrado: nombre, país favorito, monedas, victorias (totales y
- * consecutivas) y sus estadísticas de jugador. El usuario registrado es siempre el Jugador 1 de
- * cada partido.
+ * consecutivas), sus estadísticas de jugador y los personajes que tiene (inventario). El usuario
+ * registrado es siempre el Jugador 1 de cada partido. Es {@link Serializable}: la fachada lo
+ * guarda en el archivo de perfiles para que las monedas y las compras sigan ahí al volver a jugar.
  */
-public class Profile {
+public class Profile implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** País con el que arranca un perfil si no se elige otro. */
     public static final String DEFAULT_COUNTRY = "Colombia";
@@ -17,6 +24,8 @@ public class Profile {
     private int winStreak;
     /** Progreso del jugador: estadísticas Speed, Jump, Kick y Survival (todas en 1 al empezar). */
     private PlayerStats stats;
+    /** Ids de los personajes que tiene: los base desde el inicio, más los comprados. */
+    private Set<String> ownedCharacters;
 
     public Profile(String username, int coins, int wins) {
         this(username, DEFAULT_COUNTRY, coins, wins);
@@ -29,6 +38,7 @@ public class Profile {
         this.wins = wins;
         this.winStreak = 0;
         this.stats = new PlayerStats();
+        this.ownedCharacters = new LinkedHashSet<>(HeadSoccer.getBaseCharacterIds());
     }
 
     /** Suma una victoria (total y racha) y las monedas ganadas. */
@@ -48,6 +58,34 @@ public class Profile {
     public void recordLoss(int coinsEarned) {
         winStreak = 0;
         coins += coinsEarned;
+    }
+
+    /**
+     * Compra un personaje: descuenta su precio y lo agrega al inventario. Si falla, nada cambia.
+     * @param characterId id del catálogo (la fachada ya validó que exista y que se venda)
+     * @param price       precio en monedas
+     * @throws DOPOSoccerException CHARACTER_ALREADY_OWNED si ya lo tiene; NOT_ENOUGH_COINS (con lo
+     *         que falta) si no le alcanzan las monedas
+     */
+    public void buyCharacter(String characterId, int price) throws DOPOSoccerException {
+        if (ownsCharacter(characterId)) {
+            throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_ALREADY_OWNED);
+        }
+        if (coins < price) {
+            throw DOPOSoccerException.notEnoughCoins(price - coins);
+        }
+        coins -= price;
+        ownedCharacters.add(characterId);
+    }
+
+    /** @return true si el personaje está en el inventario del perfil */
+    public boolean ownsCharacter(String characterId) {
+        return ownedCharacters.contains(characterId);
+    }
+
+    /** Cambia el país favorito (al volver a registrarse con el mismo nombre). */
+    void setCountry(String country) {
+        this.country = country;
     }
 
     public String getUsername() {
