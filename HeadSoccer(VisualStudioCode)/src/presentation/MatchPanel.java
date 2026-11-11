@@ -106,6 +106,12 @@ public class MatchPanel extends JPanel {
 
     /** Imagen "¡GOL!" (PNG transparente) que aparece en el centro de la cancha tras cada gol. */
     private static final String GOAL_IMAGE = "Imagen_Capa_5_Gol";
+    /** Imagen "MUERTE SÚBITA" (PNG transparente, del mismo tamaño que la de gol). */
+    private static final String SUDDEN_DEATH_IMAGE = "Imagen_Capa_5_MuerteSubita";
+    /** Texto del HUD en lugar del reloj durante la muerte súbita. */
+    private static final String SUDDEN_DEATH_TEXT = "MUERTE SÚBITA";
+    /** Fuentes (ya creadas en Theme) para el texto del reloj, de mayor a menor. */
+    private static final Font[] TIMER_FONTS = { Theme.SECTION, Theme.BODY_BOLD, Theme.LABEL };
     /** Ancho final de la imagen de gol: algo menos de la mitad de la cancha; el alto es proporcional. */
     private static final int GOAL_IMAGE_WIDTH = 448;
     /** La imagen entra con un rebote hasta el 25 % de la celebración y se desvanece desde el 75 %. */
@@ -155,6 +161,7 @@ public class MatchPanel extends JPanel {
      */
     private final List<BallSprite> decoySprites = new ArrayList<>();
     private BufferedImage imgGoal;
+    private BufferedImage imgSuddenDeath;
     /**
      * Patadas pedidas desde el último cuadro. Patear se dispara al presionar la tecla (no al
      * mantenerla), así una tecla sostenida no patea en cada cuadro.
@@ -179,6 +186,7 @@ public class MatchPanel extends JPanel {
 
         ballSprite = new BallSprite(HeadSoccer.PLAYER_BASE_WIDTH / 2);
         imgGoal = ImageLoader.load(GOAL_IMAGE);
+        imgSuddenDeath = ImageLoader.load(SUDDEN_DEATH_IMAGE);
 
         lblPlayer1Info = textLabel("Jugador 1", Theme.SECTION, Theme.PLAYER_ONE);
         lblPlayer2Info = textLabel("Jugador 2", Theme.SECTION, Theme.PLAYER_TWO);
@@ -538,7 +546,9 @@ public class MatchPanel extends JPanel {
 
         // Sobre el panel real, centrados en él.
         int fieldCenterY = (int) Math.round(screenY(toScreen, field.getCenterY()));
-        drawGoalImage(g2, domain, fieldCenterY, toScreen.getScaleX());
+        drawBannerImage(g2, imgGoal, domain.getGoalCelebrationProgress(), fieldCenterY, toScreen.getScaleX());
+        drawBannerImage(g2, imgSuddenDeath, domain.getSuddenDeathAnnounceProgress(), fieldCenterY,
+                toScreen.getScaleX());
         drawPauseOverlay(g2, domain, fieldCenterY);
 
         g2.dispose();
@@ -616,20 +626,23 @@ public class MatchPanel extends JPanel {
     }
 
     /**
-     * Imagen "¡GOL!" en el centro de la cancha mientras dura la celebración: entra con un rebote
-     * (crece un poco más de su tamaño y se asienta) y se desvanece al final. Conserva la
-     * proporción del archivo y crece con la cancha ({@code fieldScale}).
-     * @param centerY centro vertical de la cancha en el panel real
+     * Letrero en el centro de la cancha ("¡GOL!" o "MUERTE SÚBITA") mientras dura su aviso: entra
+     * con un rebote (crece un poco más de su tamaño y se asienta) y se desvanece al final. Conserva
+     * la proporción del archivo y crece con la cancha ({@code fieldScale}). Sin imagen o sin aviso
+     * no dibuja nada.
+     * @param image    imagen del letrero (puede ser null)
+     * @param progress avance del aviso, de 0 a 1 (0 = no hay aviso)
+     * @param centerY  centro vertical de la cancha en el panel real
      */
-    private void drawGoalImage(Graphics2D g2, HeadSoccer domain, int centerY, double fieldScale) {
-        float progress = domain.getGoalCelebrationProgress();
-        if (progress <= 0 || imgGoal == null) {
+    private void drawBannerImage(Graphics2D g2, BufferedImage image, float progress, int centerY,
+            double fieldScale) {
+        if (progress <= 0 || image == null) {
             return;
         }
         float scale = progress < GOAL_POP_END ? easeOutBack(progress / GOAL_POP_END) : 1f;
         float alpha = progress > GOAL_FADE_START ? (1 - progress) / (1 - GOAL_FADE_START) : 1f;
         int width = (int) Math.round(GOAL_IMAGE_WIDTH * scale * fieldScale);
-        int height = Math.round(width * imgGoal.getHeight() / (float) imgGoal.getWidth());
+        int height = Math.round(width * image.getHeight() / (float) image.getWidth());
         if (width <= 0 || height <= 0) {
             return;
         }
@@ -639,7 +652,7 @@ public class MatchPanel extends JPanel {
         Graphics2D g = (Graphics2D) g2.create();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, alpha))));
-        g.drawImage(imgGoal, x, y, width, height, null);
+        g.drawImage(image, x, y, width, height, null);
         g.dispose();
     }
 
@@ -757,10 +770,7 @@ public class MatchPanel extends JPanel {
         ScoreBoard scoreBoard = match != null ? match.getScoreBoard() : null;
         lblScoreP1.setText(String.valueOf(scoreBoard != null ? scoreBoard.getScorePlayer1() : 0));
         lblScoreP2.setText(String.valueOf(scoreBoard != null ? scoreBoard.getScorePlayer2() : 0));
-        // Por tiempo: cuenta del reloj. Por goles: la meta para ganar.
-        lblTimer.setText(HeadSoccer.MATCH_BY_GOALS.equals(domain.getMatchType())
-                ? "Meta: " + domain.getTargetGoals() + " goles"
-                : domain.getFormattedTime());
+        updateTimerLabel(domain);
         lblPlayer1Info.setText(nameOrDefault(domain.getPlayerName(1), HeadSoccer.DEFAULT_PLAYER1_NAME));
         lblPlayer2Info.setText(opponentName(domain));
         // Contra la máquina, su bandera es la del país elegido para el Jugador 2.
@@ -831,6 +841,39 @@ public class MatchPanel extends JPanel {
         }
         bar.setValue(domain.getPlayerHealth(playerId));
         bar.setDisabledLook(domain.isPlayerKnockedOut(playerId));
+    }
+
+    /**
+     * Por tiempo: cuenta del reloj, o "MUERTE SÚBITA" en color de alerta cuando el reloj llegó a 0
+     * con empate. Por goles: la meta para ganar. Si el texto no cabe en el espacio del reloj se
+     * usa una fuente más pequeña de {@link #TIMER_FONTS} (no se crean fuentes por cuadro).
+     */
+    private void updateTimerLabel(HeadSoccer domain) {
+        boolean suddenDeath = domain.isSuddenDeath();
+        String text = HeadSoccer.MATCH_BY_GOALS.equals(domain.getMatchType())
+                ? "Meta: " + domain.getTargetGoals() + " goles"
+                : suddenDeath ? SUDDEN_DEATH_TEXT : domain.getFormattedTime();
+        lblTimer.setText(text);
+        lblTimer.setForeground(suddenDeath ? Theme.EFFECT_ALERT : Theme.TEXT_ON_DARK);
+        lblTimer.setFont(timerFont(text));
+    }
+
+    /** @return la fuente más grande de {@link #TIMER_FONTS} con la que el texto cabe entre los marcadores */
+    private Font timerFont(String text) {
+        java.awt.Container pill = lblTimer.getParent();
+        java.awt.Container card = pill == null ? null : pill.getParent();
+        if (card == null || card.getWidth() <= 0) {
+            return TIMER_FONTS[0];
+        }
+        java.awt.Insets insets = card.getInsets();
+        int available = card.getWidth() - insets.left - insets.right - lblScoreP1.getWidth()
+                - lblScoreP2.getWidth() - 2 * Theme.SPACE_16;
+        for (Font font : TIMER_FONTS) {
+            if (lblTimer.getFontMetrics(font).stringWidth(text) <= available) {
+                return font;
+            }
+        }
+        return TIMER_FONTS[TIMER_FONTS.length - 1];
     }
 
     /**

@@ -42,7 +42,7 @@ public class HeadSoccer {
      * La presentación asocia cada nombre con su imagen de fondo.
      */
     public static final String[] STADIUM_NAMES = {
-        "Estadio Clásico", "Arena Futura", "Coliseo Super", "Templo del Torneo",
+        "Estadio Amazónico", "Estadio Futuro", "Estadio Super", "Templo del Torneo",
         "Estadio Prehistórico", "Estadio Cafetero", "Estadio Marioverso", "Estadio Magos"
     };
     public static final String DEFAULT_STADIUM = STADIUM_NAMES[0];
@@ -56,24 +56,29 @@ public class HeadSoccer {
      */
     public static final String[] CHARACTER_IDS = {
         "AlvaroUribe", "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsJerman",
-        "Feid", "LuisAlfonso", "PabloEscobar", "PedroElEscamoso", "PibeValderrama", "RigobertoUran", "Shakira"
+        "Feid", "LuisAlfonso", "PabloEscobar", "PadreDiegoJaramillo","PedroElEscamoso", "PibeValderrama", "RigobertoUran", "Shakira", "Westcol"
     };
     public static final String[] CHARACTER_NAMES = {
-        "Álvaro Uribe", "Aurelio", "Betty La Fea", "Diomedes Díaz", "El Man Es Jerman", "Feid",
-        "Luis Alfonso", "Pablo Escobar", "Pedro El Escamoso", "Pibe Valderrama", "Rigoberto Urán", "Shakira"
+        "Álvaro Uribe", "Aurelio", "Betty La Fea", "Diomedes Díaz", "El Man Es German", "Feid",
+        "Luis Alfonso", "Pablo Escobar", "Padre Diego Jaramillo", "Pedro El Escamoso", "Pibe Valderrama", "Rigoberto Urán", "Shakira", "Westcol"
     };
     /** Precios de la tienda (0 = personaje base, que todo perfil tiene desde el inicio). */
-    public static final int PRICE_LUIS_ALFONSO = 200;
-    public static final int PRICE_PEDRO_EL_ESCAMOSO = 300;
-    public static final int PRICE_DIOMEDES_DIAZ = 350;
-    public static final int PRICE_AURELIO = 400;
-    public static final int PRICE_SHAKIRA = 450;
-    public static final int PRICE_EL_MAN_ES_JERMAN = 500;
-    public static final int PRICE_PABLO_ESCOBAR = 600;
+    public static final int PRICE_AURELIO = 300;
+    public static final int PRICE_LUIS_ALFONSO = 350;
+    public static final int PRICE_SHAKIRA = 400;
+    public static final int PRICE_PEDRO_EL_ESCAMOSO = 450;
+    public static final int PRICE_PADRE_DIEGO_JARAMILLO = 475;
+    public static final int PRICE_WESTCOL = 500;
+    public static final int PRICE_BETTY_LA_FEA = 535;
+    public static final int PRICE_EL_MAN_ES_JERMAN = 550;
+    public static final int PRICE_FEID = 575;
+    public static final int PRICE_DIOMEDES_DIAZ = 600;
+    public static final int PRICE_PABLO_ESCOBAR = 650;
+
     /** Precio de cada personaje de {@link #CHARACTER_IDS}, en la misma posición. */
     public static final int[] CHARACTER_PRICES = {
-        0, PRICE_AURELIO, 0, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_JERMAN, 0,
-        PRICE_LUIS_ALFONSO, PRICE_PABLO_ESCOBAR, PRICE_PEDRO_EL_ESCAMOSO, 0, 0, PRICE_SHAKIRA
+        0, PRICE_AURELIO, PRICE_BETTY_LA_FEA, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_JERMAN, PRICE_FEID,
+        PRICE_LUIS_ALFONSO, PRICE_PABLO_ESCOBAR, PRICE_PADRE_DIEGO_JARAMILLO, PRICE_PEDRO_EL_ESCAMOSO, 0, 0, PRICE_SHAKIRA, PRICE_WESTCOL
     };
     /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje); es base. */
     public static final String DEFAULT_CHARACTER_ID = CHARACTER_IDS[0];
@@ -725,6 +730,21 @@ public class HeadSoccer {
             return 0;
         }
         return 1 - currentMatch.getGoalCelebrationRemaining() / Match.GOAL_CELEBRATION_TIME;
+    }
+
+    /** @return true si hay un partido y está en muerte súbita */
+    public boolean isSuddenDeath() {
+        return currentMatch != null && currentMatch.isSuddenDeath();
+    }
+
+    /**
+     * @return avance (0 → 1) del aviso de muerte súbita mientras dura; 0 si no hay aviso
+     */
+    public float getSuddenDeathAnnounceProgress() {
+        if (currentMatch == null || currentMatch.getSuddenDeathAnnounceRemaining() <= 0) {
+            return 0;
+        }
+        return 1 - currentMatch.getSuddenDeathAnnounceRemaining() / Match.SUDDEN_DEATH_ANNOUNCE_TIME;
     }
 
     /** @return true si hay un partido y ya terminó */

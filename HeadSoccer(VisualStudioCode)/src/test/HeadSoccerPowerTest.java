@@ -356,7 +356,7 @@ public class HeadSoccerPowerTest {
     public void shouldLetTheMachineActivateItsPowerByItself() throws DOPOSoccerException {
         HeadSoccer machineGame = new HeadSoccer();
         machineGame.createNewMatch(HeadSoccer.MODALITY_PVM, "Experta", HeadSoccer.MATCH_BY_TIME, 1,
-                "Ana", "Camerún", "Feid", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
+                "Ana", "Camerún", "PibeValderrama", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
 
         advance(machineGame, 9.5f);
         assertFalse(machineGame.playerHasAura(2));
@@ -372,7 +372,7 @@ public class HeadSoccerPowerTest {
     public void shouldIgnoreKeyboardActivationForTheMachine() throws DOPOSoccerException {
         HeadSoccer machineGame = new HeadSoccer();
         machineGame.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
-                "Ana", "Camerún", "Feid", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
+                "Ana", "Camerún", "PibeValderrama", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
         machineGame.activatePower(2);
         assertFalse(machineGame.playerHasAura(2));
     }

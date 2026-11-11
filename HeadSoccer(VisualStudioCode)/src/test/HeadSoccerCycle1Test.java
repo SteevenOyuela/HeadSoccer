@@ -117,7 +117,7 @@ public class HeadSoccerCycle1Test {
     }
 
     @Test
-    public void shouldEndTimeMatchAsDrawWhenTimeRunsOutWithTiedScore() throws DOPOSoccerException {
+    public void shouldEnterSuddenDeathWhenTimeRunsOutWithTiedScore() throws DOPOSoccerException {
         game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
 
         for (int second = 0; second < 59; second++) {
@@ -129,10 +129,12 @@ public class HeadSoccerCycle1Test {
         game.updateMatchLogic(1f);
         game.updateMatchLogic(1f);
 
-        assertTrue(game.isMatchOver());
+        // Empate al acabarse el tiempo: no termina, entra en muerte súbita y aún no hay ganador.
+        assertFalse(game.isMatchOver());
+        assertTrue(game.isSuddenDeath());
         assertEquals("00:00", game.getFormattedTime());
         assertEquals(HeadSoccer.NO_WINNER, game.getWinnerId());
-        assertEquals(HeadSoccer.COINS_FOR_DRAW, game.getActiveProfile().getCoins());
+        assertEquals(0, game.getActiveProfile().getCoins());
     }
 
     @Test

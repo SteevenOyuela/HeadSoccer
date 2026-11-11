@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage;
  */
 public enum StadiumBackground {
     STADIUM_1(0, "Imagen_Capa_3(Estadio1)", 0.947),
-    STADIUM_2(1, "Imagen_Capa_3(Estadio2)", 0.874),
+    STADIUM_2(1, "Imagen_Capa_3(Estadio2)", 0.947),
     STADIUM_3(2, "Imagen_Capa_3(Estadio3)", 0.932),
     STADIUM_4(3, "Imagen_Capa_3(Estadio4)", 0.920), 
     STADIUM_5(4, "Imagen_Capa_3(Estadio5)", 0.874),
