@@ -22,12 +22,6 @@ public final class Theme {
     public static final Color BORDER = new Color(0x475569);
     public static final Color FALLBACK_BACKGROUND = new Color(20, 60, 30);
 
-    /** Recuadro claro y semitransparente para tarjetas informativas (perfil). */
-    public static final Color CARD_SURFACE = new Color(224, 242, 254, 220);
-    public static final Color CARD_BORDER = new Color(186, 230, 253, 200);
-    public static final Color COINS = new Color(0xB45309);
-    public static final Color WINS = new Color(0x15803D);
-
     /** Sombra suave bajo los títulos de sección para que se lean sobre el fondo. */
     public static final Color TEXT_SHADOW = new Color(15, 23, 42, 160);
 

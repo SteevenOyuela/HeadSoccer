@@ -42,6 +42,7 @@ public class HeadSoccerGUI extends JFrame {
     public static final String MATCH = "MATCH";
     public static final String SHOP = "SHOP";
     public static final String INVENTORY = "INVENTORY";
+    public static final String UPGRADE = "UPGRADE";
 
     private HeadSoccer domain;
     private CardLayout cardLayout;
@@ -57,6 +58,7 @@ public class HeadSoccerGUI extends JFrame {
     private MatchPanel pnlMatch;
     private ShopPanel pnlShop;
     private InventoryPanel pnlInventory;
+    private UpgradePanel pnlUpgrade;
 
     public HeadSoccerGUI() {
         super("DOPOSoccer 2026-2");
@@ -74,6 +76,8 @@ public class HeadSoccerGUI extends JFrame {
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
         domain = new HeadSoccer();
+        // La imagen de la moneda se usa en el menú, la tienda, el inventario y las mejoras.
+        CoinIcon.preload();
         // Las monedas y los personajes comprados se guardan entre sesiones.
         domain.useProfilesFile(ImageLoader.projectFile(PROFILES_FILE).getPath());
 
@@ -90,6 +94,7 @@ public class HeadSoccerGUI extends JFrame {
         pnlMatch = new MatchPanel(this);
         pnlShop = new ShopPanel(this);
         pnlInventory = new InventoryPanel(this);
+        pnlUpgrade = new UpgradePanel(this);
         pnlMainContainer.add(pnlStart, START);
         pnlMainContainer.add(pnlRegister, REGISTER);
         pnlMainContainer.add(pnlMenu, MENU);
@@ -101,6 +106,7 @@ public class HeadSoccerGUI extends JFrame {
         pnlMainContainer.add(pnlMatch, MATCH);
         pnlMainContainer.add(pnlShop, SHOP);
         pnlMainContainer.add(pnlInventory, INVENTORY);
+        pnlMainContainer.add(pnlUpgrade, UPGRADE);
         setContentPane(pnlMainContainer);
 
         showScreen(START);
@@ -137,24 +143,40 @@ public class HeadSoccerGUI extends JFrame {
     }
 
     /**
-     * Muestra la selección de personaje (turno del Jugador 1) con la modalidad (botón del menú) y
-     * el tipo de partido elegidos en el menú.
+     * Muestra la selección de personaje (turno del Jugador 1) con la modalidad elegida en el menú
+     * (su botón). El tipo de partido se elige al final, en los detalles del partido.
      */
-    public void showCharacterSelect(String modality, String matchType) {
-        pnlMatchSettings.startNewSetup();
-        pnlCharacterSelect.prepareSelection(modality, matchType);
+    public void showCharacterSelect(String modality) {
+        pnlCharacterSelect.prepareSelection(modality);
         showScreen(CHARACTER_SELECT);
     }
 
     /**
      * Muestra la tienda con las monedas y las compras actuales del perfil.
      * @param returnScreen pantalla a la que vuelve su botón "Volver": {@link #MENU},
-     *        {@link #INVENTORY} si se abrió desde el inventario, o {@link #CHARACTER_SELECT} si se
-     *        abrió desde el espacio "+ Tienda" de la selección
+     *        {@link #INVENTORY} si se abrió desde el inventario, {@link #CHARACTER_SELECT} si se
+     *        abrió desde el espacio "+ Tienda" de la selección, o {@link #UPGRADE} si se abrió
+     *        desde las mejoras
      */
     public void showShop(String returnScreen) {
         pnlShop.prepareShop(returnScreen);
         showScreen(SHOP);
+    }
+
+    /**
+     * Muestra la mejora de estadísticas con las monedas y los niveles actuales del perfil.
+     * @param returnScreen pantalla a la que vuelve RETURN: {@link #MENU} o {@link #PLAYER_SELECT}
+     *        (que conserva lo elegido)
+     */
+    public void showUpgrade(String returnScreen) {
+        pnlUpgrade.prepareUpgrades(returnScreen);
+        showScreen(UPGRADE);
+    }
+
+    /** Vuelve de la tienda a las mejoras, con las monedas al día y el mismo destino de RETURN. */
+    public void resumeUpgrade() {
+        pnlUpgrade.refreshState();
+        showScreen(UPGRADE);
     }
 
     /** Muestra el inventario con los personajes actuales del perfil. */
@@ -179,13 +201,12 @@ public class HeadSoccerGUI extends JFrame {
     }
 
     /**
-     * Muestra la selección de país (turno del Jugador 1) con la configuración del menú y los
+     * Muestra la selección de país (turno del Jugador 1) con la modalidad del menú y los
      * personajes elegidos.
      * @param player2CharacterId id del personaje del Jugador 2; null contra la máquina
      */
-    public void showCountrySelect(String modality, String matchType, String player1CharacterId,
-            String player2CharacterId) {
-        pnlCountrySelect.prepareSelection(modality, matchType, player1CharacterId, player2CharacterId);
+    public void showCountrySelect(String modality, String player1CharacterId, String player2CharacterId) {
+        pnlCountrySelect.prepareSelection(modality, player1CharacterId, player2CharacterId);
         showScreen(COUNTRY_SELECT);
     }
 
@@ -196,16 +217,16 @@ public class HeadSoccerGUI extends JFrame {
     }
 
     /**
-     * Muestra la selección de jugadores con la configuración del menú, los personajes y los países
+     * Muestra la selección de jugadores con la modalidad del menú, los personajes y los países
      * elegidos.
      * @param player1CharacterId id del dominio del personaje del Jugador 1
      * @param player2CharacterId id del dominio del personaje del Jugador 2; null contra la máquina
      * @param player2Country     país del Jugador 2; null contra la máquina (lo sortea el dominio)
      */
-    public void showPlayerSelect(String modality, String matchType, String player1CharacterId,
-            String player2CharacterId, String player1Country, String player2Country) {
+    public void showPlayerSelect(String modality, String player1CharacterId, String player2CharacterId,
+            String player1Country, String player2Country) {
         showScreen(PLAYER_SELECT);
-        pnlPlayerSelect.prepareSelection(modality, matchType, player1CharacterId, player2CharacterId,
+        pnlPlayerSelect.prepareSelection(modality, player1CharacterId, player2CharacterId,
                 player1Country, player2Country);
     }
 

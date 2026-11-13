@@ -47,7 +47,6 @@ public class CharacterSelectPanel extends BackgroundPanel {
     private final HeadSoccerGUI gui;
     /** Configuración elegida en el menú; se pasa tal cual a la selección de jugadores. */
     private String modality = HeadSoccer.MODALITY_PVP;
-    private String matchType = HeadSoccer.MATCH_BY_TIME;
     /** 1 o 2: jugador que está eligiendo. */
     private int turn = 1;
     private CharacterSkin characterP1;
@@ -99,12 +98,11 @@ public class CharacterSelectPanel extends BackgroundPanel {
     }
 
     /**
-     * Empieza la selección en el turno del Jugador 1 con la modalidad y el tipo de partido del
-     * menú. Conserva los personajes elegidos la vez anterior.
+     * Empieza la selección en el turno del Jugador 1 con la modalidad del menú. Conserva los
+     * personajes elegidos la vez anterior.
      */
-    public void prepareSelection(String modality, String matchType) {
+    public void prepareSelection(String modality) {
         this.modality = modality;
-        this.matchType = matchType;
         rebuildGrid();
         showTurn(1);
     }
@@ -175,7 +173,7 @@ public class CharacterSelectPanel extends BackgroundPanel {
     private void confirmTurn() {
         if (isAgainstMachine()) {
             CharacterImages.preloadFrames(characterP1);
-            gui.showCountrySelect(modality, matchType, characterP1.getCharacterId(), null);
+            gui.showCountrySelect(modality, characterP1.getCharacterId(), null);
             return;
         }
         if (turn == 1) {
@@ -183,7 +181,7 @@ public class CharacterSelectPanel extends BackgroundPanel {
             return;
         }
         CharacterImages.preloadFrames(characterP1, characterP2);
-        gui.showCountrySelect(modality, matchType, characterP1.getCharacterId(), characterP2.getCharacterId());
+        gui.showCountrySelect(modality, characterP1.getCharacterId(), characterP2.getCharacterId());
     }
 
     /**

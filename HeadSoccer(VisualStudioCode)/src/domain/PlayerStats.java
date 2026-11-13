@@ -21,7 +21,14 @@ public class PlayerStats implements Serializable {
     /** Daño de una patada normal con Kick 1. */
     public static final int KICK_BASE_DAMAGE = 10;
 
-    /** Estadísticas que se pueden mejorar (tienda, Fase 6). */
+    /** Precio de subir una estadística del nivel 1 al 2. */
+    public static final int UPGRADE_BASE_PRICE = 500;
+    /** Cada nivel cuesta este factor por el precio del anterior (500, 1000, 2000…). */
+    public static final int UPGRADE_PRICE_FACTOR = 2;
+    /** Precio de una estadística que ya está en {@value #MAX_STAT}: no se puede mejorar. */
+    public static final int UPGRADE_PRICE_MAXED = -1;
+
+    /** Estadísticas que se pueden mejorar con monedas (Fase 6). */
     public enum Stat {
         SPEED, JUMP, KICK, SURVIVAL
     }
@@ -100,7 +107,26 @@ public class PlayerStats implements Serializable {
     }
 
     /**
-     * Sube un punto la estadística (sin precio todavía; la tienda llega en la Fase 6).
+     * Precio de subir un punto la estadística, por estadística: del nivel N al N+1 cuesta
+     * {@value #UPGRADE_BASE_PRICE} × {@value #UPGRADE_PRICE_FACTOR}^(N−1) (1→2: 500, 2→3: 1000,
+     * 3→4: 2000…), y cada estadística lleva su propia cuenta. Es el único lugar donde se calcula
+     * el precio: para pasar a una cuenta global (todas las mejoras compradas) basta con cambiar
+     * el exponente aquí.
+     * @return el precio, o {@value #UPGRADE_PRICE_MAXED} si ya está en {@value #MAX_STAT}
+     */
+    public int getUpgradePrice(Stat stat) {
+        if (!canUpgrade(stat)) {
+            return UPGRADE_PRICE_MAXED;
+        }
+        int price = UPGRADE_BASE_PRICE;
+        for (int level = MIN_STAT; level < get(stat); level++) {
+            price *= UPGRADE_PRICE_FACTOR;
+        }
+        return price;
+    }
+
+    /**
+     * Sube un punto la estadística (el precio lo cobra {@link Profile#upgradeStat}).
      * @throws DOPOSoccerException INVALID_STAT_RANGE si ya está en {@value #MAX_STAT}
      */
     public void upgrade(Stat stat) throws DOPOSoccerException {

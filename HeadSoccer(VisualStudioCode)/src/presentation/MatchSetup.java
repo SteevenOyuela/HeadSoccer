@@ -23,19 +23,22 @@ public final class MatchSetup {
     private final String stadiumName;
     private final String ballType;
 
+    /** Tipo de partido con el que empieza una configuración (se cambia en los detalles del partido). */
+    public static final String DEFAULT_MATCH_TYPE = HeadSoccer.MATCH_BY_TIME;
+
     /**
-     * Configuración de la selección de jugadores: sin estadio, con el balón por defecto y el
-     * valor por defecto del tipo de partido del menú ({@link #defaultTargetValue}); los
-     * detalles se eligen después.
+     * Configuración de la selección de jugadores: sin estadio, con el balón por defecto y un
+     * partido de {@link HeadSoccer#DEFAULT_MATCH_MINUTES} minutos ({@link #DEFAULT_MATCH_TYPE});
+     * los detalles se eligen después, en los detalles del partido ({@link #withMatch}).
      * @param aiProfile          perfil de la máquina, o null en Jugador vs Jugador
      * @param player1CharacterId id del dominio del personaje del Jugador 1
      * @param player2Country     país del Jugador 2; null contra la máquina (lo sortea el dominio)
      * @param player2CharacterId id del dominio del personaje del Jugador 2; null contra la máquina
      */
-    public MatchSetup(String modality, String aiProfile, String matchType,
+    public MatchSetup(String modality, String aiProfile,
             String player1Name, String player1Country, String player1CharacterId,
             String player2Name, String player2Country, String player2CharacterId) {
-        this(modality, aiProfile, matchType, defaultTargetValue(matchType), player1Name, player1Country,
+        this(modality, aiProfile, DEFAULT_MATCH_TYPE, HeadSoccer.DEFAULT_MATCH_MINUTES, player1Name, player1Country,
                 player1CharacterId, player2Name, player2Country, player2CharacterId, null,
                 HeadSoccer.DEFAULT_BALL_TYPE);
     }
@@ -56,16 +59,6 @@ public final class MatchSetup {
         this.player2CharacterId = player2CharacterId;
         this.stadiumName = stadiumName;
         this.ballType = ballType;
-    }
-
-    /**
-     * @return {@link HeadSoccer#DEFAULT_GOAL_LIMIT} si el partido es por goles, o
-     *         {@link HeadSoccer#DEFAULT_MATCH_MINUTES} si es por tiempo
-     */
-    public static int defaultTargetValue(String matchType) {
-        return HeadSoccer.MATCH_BY_GOALS.equals(matchType)
-                ? HeadSoccer.DEFAULT_GOAL_LIMIT
-                : HeadSoccer.DEFAULT_MATCH_MINUTES;
     }
 
     /** @return copia con el estadio elegido */

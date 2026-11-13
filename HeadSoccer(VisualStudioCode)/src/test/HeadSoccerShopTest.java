@@ -206,7 +206,11 @@ public class HeadSoccerShopTest {
         try {
             game = new HeadSoccer();
             game.useProfilesFile(file.getPath());
+            assertFalse(game.hasSavedProfile("Ana"));
             game.registerProfile("Ana", "Colombia");
+            assertTrue(game.hasSavedProfile(" ANA "));
+            assertFalse(game.hasSavedProfile("Beto"));
+            assertFalse(game.hasSavedProfile("  "));
             giveCoins(500);
             game.buyCharacter("Aurelio");
             assertTrue(file.isFile());
@@ -232,6 +236,7 @@ public class HeadSoccerShopTest {
         game.buyCharacter("Aurelio");
 
         HeadSoccer other = new HeadSoccer();
+        assertFalse(other.hasSavedProfile("Jugador"));
         other.registerProfile("Ana", "Colombia");
         assertEquals(0, other.getCoins());
         assertFalse(other.isCharacterOwned("Aurelio"));
