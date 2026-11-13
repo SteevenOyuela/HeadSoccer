@@ -61,7 +61,6 @@ public class PlayerSelectPanel extends BackgroundPanel {
 
     /** Configuración elegida en el menú; la fija {@link #prepareSelection}. */
     private String modality = HeadSoccer.MODALITY_PVP;
-    private String matchType = HeadSoccer.MATCH_BY_TIME;
     /** Personajes elegidos en la selección de personaje; el de la máquina es null (se sortea). */
     private CharacterSkin characterP1;
     private CharacterSkin characterP2;
@@ -77,6 +76,7 @@ public class PlayerSelectPanel extends BackgroundPanel {
     private JComboBox<String> cmbAIProfile;
     private JButton btnBack;
     private JButton btnNext;
+    private JButton btnUpgrade;
 
     /** Retratos ya escalados al tamaño del aro (se rehacen si cambia el personaje o el tamaño). */
     private BufferedImage imgPortraitP1;
@@ -104,12 +104,16 @@ public class PlayerSelectPanel extends BackgroundPanel {
 
         btnBack = ArcadeButton.navigation("RETURN");
         btnNext = ArcadeButton.navigation("NEXT");
+        // Las mejoras son del Jugador 1 (el perfil registrado), en los dos modos de juego.
+        btnUpgrade = ArcadeButton.navigation("MEJORAR");
+        btnUpgrade.setToolTipText("Mejora las estadísticas del Jugador 1 (tu perfil) con monedas");
 
         add(pnlNameP1);
         add(pnlNameP2);
         add(pnlAIProfile);
         add(btnBack);
         add(btnNext);
+        add(btnUpgrade);
     }
 
     public void prepareActions() {
@@ -117,20 +121,21 @@ public class PlayerSelectPanel extends BackgroundPanel {
 
         btnBack.addActionListener(e -> gui.backToCountrySelect());
         btnNext.addActionListener(e -> goToStadiumSelect());
+        // RETURN de las mejoras vuelve aquí conservando nombres y perfil de la máquina.
+        btnUpgrade.addActionListener(e -> gui.showUpgrade(HeadSoccerGUI.PLAYER_SELECT));
     }
 
     /**
-     * Prepara la pantalla con la modalidad y el tipo de partido elegidos en el menú, los
-     * personajes elegidos en la selección de personaje y los países de la selección de país.
+     * Prepara la pantalla con la modalidad elegida en el menú, los personajes elegidos en la
+     * selección de personaje y los países de la selección de país.
      * El jugador 1 toma el nombre del usuario registrado.
      * En Jugador vs Máquina, el nombre del jugador 2 se reemplaza por el perfil de la máquina.
      * La duración o la meta de goles y el balón se eligen después, en los detalles del partido.
      * Conserva los demás datos de la selección anterior para no tener que reescribirlos.
      */
-    public void prepareSelection(String modality, String matchType, String player1CharacterId,
-            String player2CharacterId, String player1Country, String player2Country) {
+    public void prepareSelection(String modality, String player1CharacterId, String player2CharacterId,
+            String player1Country, String player2Country) {
         this.modality = modality;
-        this.matchType = matchType;
         this.characterP1 = CharacterSkin.byId(player1CharacterId);
         this.characterP2 = CharacterSkin.byId(player2CharacterId);
         this.countryP1 = player1Country;
@@ -171,13 +176,13 @@ public class PlayerSelectPanel extends BackgroundPanel {
         String name2 = againstMachine ? HeadSoccer.MACHINE_NAME
                 : nameOrDefault(txtNameP2, HeadSoccer.DEFAULT_PLAYER2_NAME);
         try {
-            // Valida la modalidad y el perfil de la máquina; el valor definitivo se elige después.
-            gui.getDomain().validateMatchSettings(modality, aiProfile, matchType,
-                    MatchSetup.defaultTargetValue(matchType));
-            MatchSetup setup = new MatchSetup(modality, aiProfile, matchType,
+            MatchSetup setup = new MatchSetup(modality, aiProfile,
                     name1, countryP1, characterP1.getCharacterId(),
                     name2, againstMachine ? null : countryP2,
                     againstMachine ? null : characterP2.getCharacterId());
+            // Valida la modalidad y el perfil de la máquina; el tipo de partido se elige después.
+            gui.getDomain().validateMatchSettings(modality, aiProfile, setup.getMatchType(),
+                    setup.getTargetValue());
             gui.showStadiumSelect(setup);
         } catch (DOPOSoccerException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error de Configuración", JOptionPane.ERROR_MESSAGE);
@@ -204,6 +209,7 @@ public class PlayerSelectPanel extends BackgroundPanel {
         pnlAIProfile.setBounds(p2X, nameY, groupWidth, nameHeight);
 
         layoutNavButtons(btnBack, btnNext);
+        layoutCenterNavButton(btnUpgrade);
     }
 
     /**

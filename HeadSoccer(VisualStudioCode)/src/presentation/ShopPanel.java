@@ -21,7 +21,7 @@ public class ShopPanel extends CharacterGalleryPanel {
 
     private final List<ShopCharacterCard> cards = new ArrayList<>();
     private final CharacterCarousel carousel;
-    /** Pantalla a la que vuelve "Volver": MENU, INVENTORY o CHARACTER_SELECT. */
+    /** Pantalla a la que vuelve "Volver": MENU, INVENTORY, CHARACTER_SELECT o UPGRADE. */
     private String returnScreen = HeadSoccerGUI.MENU;
 
     public ShopPanel(HeadSoccerGUI gui) {
@@ -117,6 +117,8 @@ public class ShopPanel extends CharacterGalleryPanel {
     protected void onLeftButton() {
         if (HeadSoccerGUI.CHARACTER_SELECT.equals(returnScreen)) {
             gui.resumeCharacterSelect();
+        } else if (HeadSoccerGUI.UPGRADE.equals(returnScreen)) {
+            gui.resumeUpgrade();
         } else if (HeadSoccerGUI.INVENTORY.equals(returnScreen)) {
             gui.showInventory();
         } else {

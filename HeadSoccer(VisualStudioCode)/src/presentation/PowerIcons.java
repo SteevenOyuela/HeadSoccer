@@ -63,18 +63,16 @@ public final class PowerIcons {
 
     private static BufferedImage load(PowerVisual visual) {
         BufferedImage raw = ImageLoader.loadIcon(visual.getIconFile());
-        if (raw == null) {
-            return fallback(visual);
-        }
-        BufferedImage keyed = MagentaKey.removeConnectedToBorder(raw);
-        BufferedImage cropped = CharacterImages.crop(keyed, CharacterImages.visibleBounds(keyed));
-        // Cuadrado, centrado, para que todos los íconos se dibujen igual.
-        int side = Math.max(cropped.getWidth(), cropped.getHeight());
-        BufferedImage square = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = square.createGraphics();
-        g2.drawImage(cropped, (side - cropped.getWidth()) / 2, (side - cropped.getHeight()) / 2, null);
-        g2.dispose();
-        return square;
+        return raw != null ? keyedSquare(raw) : fallback(visual);
+    }
+
+    /**
+     * Quita el fondo magenta conectado con los bordes ({@link MagentaKey#removeConnectedToBorder}),
+     * recorta al contorno y centra el resultado en un cuadrado. Lo usan también los íconos de las
+     * estadísticas ({@link StatIcons}).
+     */
+    static BufferedImage keyedSquare(BufferedImage raw) {
+        return CharacterImages.cropToSquare(MagentaKey.removeConnectedToBorder(raw));
     }
 
     /** Ícono de respaldo: cuadrado redondeado con los colores del país y la inicial del país. */

@@ -157,6 +157,20 @@ final class CharacterImages {
     }
 
     /**
+     * Recorta la imagen (ya sin fondo) a su contorno visible y la centra en un cuadrado, para que
+     * los íconos (poderes, estadísticas, moneda) se dibujen todos igual.
+     */
+    static BufferedImage cropToSquare(BufferedImage keyed) {
+        BufferedImage cropped = crop(keyed, visibleBounds(keyed));
+        int side = Math.max(cropped.getWidth(), cropped.getHeight());
+        BufferedImage square = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = square.createGraphics();
+        g2.drawImage(cropped, (side - cropped.getWidth()) / 2, (side - cropped.getHeight()) / 2, null);
+        g2.dispose();
+        return square;
+    }
+
+    /**
      * Escala con buena calidad (reduce a la mitad en pasos sucesivos y termina con bilineal),
      * para que las imágenes no se vean pixeladas al dibujarse pequeñas.
      */

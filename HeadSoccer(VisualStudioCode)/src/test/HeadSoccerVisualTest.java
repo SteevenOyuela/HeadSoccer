@@ -16,6 +16,7 @@ import domain.Player;
 import domain.PlayerStats;
 import domain.Skill;
 import domain.Stadium;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
@@ -24,6 +25,7 @@ import presentation.ImageLoader;
 import presentation.MagentaKey;
 import presentation.ParticleSystem;
 import presentation.PowerIcons;
+import presentation.CoinIcon;
 import presentation.CountryFlag;
 import presentation.PowerVisual;
 
@@ -266,5 +268,23 @@ public class HeadSoccerVisualTest {
             }
         }
         return count;
+    }
+
+    /** La moneda sale de iconsResources/coin.jpg: sin fondo magenta y con el hueco central transparente. */
+    @Test
+    public void coinShouldBeDrawnFromTheImageWithTransparentBackgroundAndHole() {
+        assertNotNull("Falta iconsResources/coin.jpg", ImageLoader.loadIcon("coin"));
+        int size = 64;
+        BufferedImage canvas = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = canvas.createGraphics();
+        CoinIcon.paint(g2, 0, 0, size);
+        g2.dispose();
+        int center = size / 2;
+        assertEquals("El hueco del centro debe ser transparente", 0, canvas.getRGB(center, center) >>> 24);
+        assertEquals("La esquina debe ser transparente", 0, canvas.getRGB(1, 1) >>> 24);
+        // El anillo dorado, entre el hueco y el borde, es opaco.
+        int ring = canvas.getRGB(center, size / 5);
+        assertEquals(255, ring >>> 24);
+        assertTrue("El anillo es dorado (más rojo que azul)", ((ring >> 16) & 0xFF) > (ring & 0xFF) + 60);
     }
 }

@@ -13,9 +13,13 @@ import javax.swing.SwingConstants;
 /**
  * Encabezado del menú con el perfil del usuario registrado: nombre, monedas, victorias totales
  * y racha de victorias consecutivas. Cada dato lleva una leyenda pequeña encima de su valor; el
- * nombre tiene el doble de ancho porque es el dato más largo.
+ * nombre tiene el doble de ancho porque es el dato más largo. Usa el mismo fondo oscuro
+ * translúcido que las tarjetas de personajes, países y balones ({@link Theme#HUD_CARD}).
  */
 public class ProfileHeaderPanel extends RoundedPanel {
+
+    /** Moneda junto al número de monedas (del alto de la fuente del valor). */
+    private static final int COIN_ICON_SIZE = 16;
 
     private JLabel lblUsername;
     private JLabel lblCoins;
@@ -23,17 +27,19 @@ public class ProfileHeaderPanel extends RoundedPanel {
     private JLabel lblWinStreak;
 
     public ProfileHeaderPanel() {
-        super(new GridBagLayout(), Theme.CARD_SURFACE, Theme.CARD_BORDER, Theme.RADIUS);
+        super(new GridBagLayout(), Theme.HUD_CARD, Theme.HUD_CARD_BORDER, Theme.RADIUS);
         prepareElements();
     }
 
     public void prepareElements() {
         setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_8, Theme.SPACE_16, Theme.SPACE_8, Theme.SPACE_16));
 
-        lblUsername = valueLabel("Jugador", Theme.TEXT_ON_LIGHT);
-        lblCoins = valueLabel("0", Theme.COINS);
-        lblWins = valueLabel("0", Theme.WINS);
-        lblWinStreak = valueLabel("0", Theme.WINS);
+        lblUsername = valueLabel("Jugador", Theme.TEXT_ON_DARK);
+        lblCoins = valueLabel("0", Theme.POWER);
+        lblCoins.setIcon(new CoinIcon(COIN_ICON_SIZE));
+        lblCoins.setIconTextGap(Theme.SPACE_8 / 2);
+        lblWins = valueLabel("0", Theme.OWNED);
+        lblWinStreak = valueLabel("0", Theme.OWNED);
 
         add(stat("Jugador", lblUsername), column(0, 2));
         add(stat("Monedas", lblCoins), column(1, 1));
@@ -57,7 +63,7 @@ public class ProfileHeaderPanel extends RoundedPanel {
     private static JPanel stat(String caption, JLabel value) {
         JLabel lblCaption = new JLabel(caption, SwingConstants.CENTER);
         lblCaption.setFont(Theme.LABEL);
-        lblCaption.setForeground(Theme.TEXT_SUBTLE);
+        lblCaption.setForeground(Theme.TEXT_MUTED);
 
         JPanel group = new JPanel(new GridLayout(2, 1, 0, 0));
         group.setOpaque(false);

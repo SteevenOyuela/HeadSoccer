@@ -121,7 +121,19 @@ public class HeadSoccer {
     /** Monedas que recibe el usuario registrado (Jugador 1) según el resultado del partido. */
     public static final int COINS_FOR_WIN = 100;
     public static final int COINS_FOR_DRAW = 25;
-    public static final int COINS_FOR_LOSS = 10;
+    public static final int COINS_FOR_LOSS = 25;
+
+    /** Estadísticas que el Jugador 1 mejora con monedas (arreglos paralelos, en este orden). */
+    public static final String STAT_SPEED = "SPEED";
+    public static final String STAT_JUMP = "JUMP";
+    public static final String STAT_KICK = "KICK";
+    public static final String STAT_SURVIVAL = "SURVIVAL";
+    public static final String[] STAT_IDS = { STAT_SPEED, STAT_JUMP, STAT_KICK, STAT_SURVIVAL };
+    public static final String[] STAT_NAMES = { "Velocidad", "Salto", "Patada", "Vida" };
+    /** Nivel máximo de una estadística. */
+    public static final int STAT_MAX_LEVEL = PlayerStats.MAX_STAT;
+    /** Lo que da {@link #getUpgradePrice} cuando la estadística ya está en el máximo. */
+    public static final int UPGRADE_PRICE_MAXED = PlayerStats.UPGRADE_PRICE_MAXED;
     /** Ganador de un partido empatado (o aún sin terminar). */
     public static final int NO_WINNER = Match.NO_WINNER;
 
@@ -176,6 +188,14 @@ public class HeadSoccer {
             activeProfile = new Profile(username.trim(), favoriteCountry, 0, 0);
         }
         saveProfile();
+    }
+
+    /**
+     * @return true si hay un perfil guardado con ese nombre (sin distinguir mayúsculas), que
+     *         {@link #registerProfile} recuperaría; false sin archivo de guardado o con el nombre vacío
+     */
+    public boolean hasSavedProfile(String username) {
+        return profileStore != null && !isBlank(username) && profileStore.find(username) != null;
     }
 
     /**
@@ -287,6 +307,87 @@ public class HeadSoccer {
         }
         activeProfile.buyCharacter(characterId, price);
         saveProfile();
+    }
+
+    // ---------- Mejora de estadísticas (Fase 6) ----------
+
+    /**
+     * @param statId uno de {@link #STAT_IDS}
+     * @return nivel actual (1 a {@value PlayerStats#MAX_STAT}) de la estadística del Jugador 1
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public int getStatLevel(String statId) throws DOPOSoccerException {
+        return activeProfile.getStats().get(requireStat(statId));
+    }
+
+    /**
+     * @return precio de subir un punto la estadística, o {@link #UPGRADE_PRICE_MAXED} si ya está
+     *         en el máximo (ver {@link PlayerStats#getUpgradePrice})
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public int getUpgradePrice(String statId) throws DOPOSoccerException {
+        return activeProfile.getStats().getUpgradePrice(requireStat(statId));
+    }
+
+    /**
+     * @return true si la estadística no está en el máximo y al Jugador 1 le alcanzan las monedas
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public boolean canUpgradeStat(String statId) throws DOPOSoccerException {
+        int price = getUpgradePrice(statId);
+        return price != UPGRADE_PRICE_MAXED && activeProfile.getCoins() >= price;
+    }
+
+    /**
+     * Sube un punto la estadística del Jugador 1 con sus monedas y guarda el perfil. Vale para los
+     * partidos nuevos: el partido en curso conserva la copia de las estadísticas con que empezó.
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística; STAT_AT_MAX si ya está en
+     *         el máximo; NOT_ENOUGH_COINS (el mensaje dice cuánto falta) si no alcanzan las monedas
+     */
+    public void upgradeStat(String statId) throws DOPOSoccerException {
+        PlayerStats.Stat stat = requireStat(statId);
+        activeProfile.upgradeStat(stat, activeProfile.getStats().getUpgradePrice(stat));
+        saveProfile();
+    }
+
+    /**
+     * Valor que se ve en juego antes y después de la mejora: velocidad (px/s), impulso de salto,
+     * daño de patada o vida máxima, con las fórmulas de {@link PlayerStats}.
+     * @return { actual, siguiente }; en el máximo, los dos son iguales
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public int[] getStatPreview(String statId) throws DOPOSoccerException {
+        PlayerStats.Stat stat = requireStat(statId);
+        PlayerStats current = activeProfile.getStats();
+        PlayerStats next = current.copy();
+        if (next.canUpgrade(stat)) {
+            next.upgrade(stat);
+        }
+        return new int[] { statValue(current, stat), statValue(next, stat) };
+    }
+
+    /** Valor en juego de la estadística (ver {@link #getStatPreview}). */
+    private static int statValue(PlayerStats stats, PlayerStats.Stat stat) {
+        switch (stat) {
+            case SPEED:
+                return Math.round(Character.BASE_SPEED * stats.getSpeedMultiplier());
+            case JUMP:
+                return Math.round(Character.BASE_JUMP_FORCE * stats.getJumpMultiplier());
+            case KICK:
+                return stats.getKickDamage();
+            default:
+                return stats.getMaxHealth();
+        }
+    }
+
+    /** @throws DOPOSoccerException INVALID_STAT si el id no está en {@link #STAT_IDS} */
+    private static PlayerStats.Stat requireStat(String statId) throws DOPOSoccerException {
+        for (PlayerStats.Stat stat : PlayerStats.Stat.values()) {
+            if (stat.name().equals(statId)) {
+                return stat;
+            }
+        }
+        throw new DOPOSoccerException(DOPOSoccerException.INVALID_STAT);
     }
 
     /**

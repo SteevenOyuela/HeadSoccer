@@ -1,50 +1,55 @@
 package presentation;
 
 import domain.HeadSoccer;
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 
 /**
- * Menú principal: perfil, tipo de partido y accesos. La modalidad se elige con los botones
- * "Jugador vs Jugador" y "Jugador vs Máquina", que llevan a la selección de personaje.
- * El contenido se ubica dentro del recuadro azul de la imagen de fondo.
+ * Menú principal, dentro del panel de vidrio de la imagen de fondo: arriba, la barra del perfil
+ * (nombre, monedas, victorias y racha); debajo, centrados, los dos modos de juego ("Jugador vs
+ * Jugador" y "Jugador vs Máquina", que llevan a la selección de personaje) y, en una segunda
+ * fila, Tienda, Inventario y Mejoras. El tipo de partido se elige al final, en los detalles del
+ * partido. "Exit" va fuera del panel, en la esquina inferior derecha.
  */
 public class MenuPanel extends BackgroundPanel {
 
     private static final String BACKGROUND_IMAGE = "Imagen_Capa_2";
 
     /*
-     * Recuadro oscuro medido sobre Imagen_Capa_2 (debajo del rótulo "Main Menu" y dentro del
-     * marco verde), como fracción del ancho/alto de la imagen
-     * (la imagen se escala al panel, por lo que las fracciones se conservan).
+     * Panel de vidrio translúcido medido sobre Imagen_Capa_2, como fracción del ancho/alto de la
+     * imagen (la imagen se escala al panel, por lo que las fracciones se conservan): va de
+     * 0.220 a 0.826 de ancho y de 0.179 a 0.874 de alto, pero el título "MAIN MENU" lo tapa
+     * arriba hasta 0.287; el contenido empieza en CONTENT_TOP, debajo del título.
      */
-    private static final double BOX_LEFT = 0.239;
-    private static final double BOX_TOP = 0.245;
-    private static final double BOX_RIGHT = 0.822;
-    private static final double BOX_BOTTOM = 0.840;
+    private static final double BOX_LEFT = 0.220;
+    private static final double BOX_RIGHT = 0.826;
+    private static final double CONTENT_TOP = 0.300;
+    private static final double BOX_BOTTOM = 0.874;
 
-    private static final int BUTTON_HEIGHT = 50;
+    /*
+     * Reparto del alto del contenido (de CONTENT_TOP a BOX_BOTTOM, menos el margen inferior), en
+     * fracciones: la barra del perfil, la fila de los modos (la acción principal, la más alta) y
+     * la de Tienda/Inventario/Mejoras. Lo que sobra se reparte en 4 espacios iguales (arriba,
+     * entre las filas y abajo), así el panel queda lleno y proporcionado a cualquier tamaño.
+     */
+    private static final double HEADER_SHARE = 0.20;
+    private static final double MODE_SHARE = 0.21;
+    private static final double STORE_SHARE = 0.17;
+
+    /** Medidas de diseño (en el tamaño base de la ventana); crecen con {@link #scaled}. */
+    private static final int BOX_PADDING_X = Theme.SPACE_32;
+    private static final int BOX_PADDING_BOTTOM = Theme.SPACE_16;
+    private static final int BUTTON_GAP = Theme.SPACE_16;
     private static final int EXIT_BUTTON_WIDTH = 136;
-    private static final int COMBO_HEIGHT = 32;
+    private static final int EXIT_BUTTON_HEIGHT = 50;
 
     private final HeadSoccerGUI gui;
 
-    private JPanel pnlContent;
     private ProfileHeaderPanel pnlProfileInfo;
-    private JComboBox<String> cmbMatchType;
     private JButton btnPlayerVsPlayer;
     private JButton btnPlayerVsMachine;
     private JButton btnShop;
     private JButton btnInventory;
+    private JButton btnUpgrade;
     private JButton btnExit;
 
     public MenuPanel(HeadSoccerGUI gui) {
@@ -56,116 +61,80 @@ public class MenuPanel extends BackgroundPanel {
 
     public void prepareElements() {
         setLayout(null);
-
-        pnlContent = new JPanel(new BorderLayout(0, Theme.SPACE_16));
-        pnlContent.setOpaque(false);
-        pnlContent.setBorder(BorderFactory.createEmptyBorder(
-                Theme.SPACE_16, Theme.SPACE_24, Theme.SPACE_16, Theme.SPACE_24));
-
         pnlProfileInfo = new ProfileHeaderPanel();
-        pnlContent.add(pnlProfileInfo, BorderLayout.NORTH);
-
-        // Tipo de partido a todo el ancho: la duración o la meta de goles se eligen al configurar a los jugadores.
-        cmbMatchType = new JComboBox<>(new String[] { HeadSoccer.MATCH_BY_TIME, HeadSoccer.MATCH_BY_GOALS });
-        styleCombo(cmbMatchType);
-        JPanel pnlConfig = new JPanel(new GridLayout(2, 1, 0, Theme.SPACE_8));
-        pnlConfig.setOpaque(false);
-        pnlConfig.add(sectionLabel("Tipo de partida"));
-        pnlConfig.add(cmbMatchType);
-
-        // GridBagLayout centra la configuración respetando su altura preferida.
-        JPanel pnlCenter = new JPanel(new GridBagLayout());
-        pnlCenter.setOpaque(false);
-        GridBagConstraints constraints = new GridBagConstraints();
-        constraints.fill = GridBagConstraints.HORIZONTAL;
-        constraints.weightx = 1;
-        pnlCenter.add(pnlConfig, constraints);
-        pnlContent.add(pnlCenter, BorderLayout.CENTER);
-
         btnPlayerVsPlayer = new ArcadeButton("Jugador vs Jugador");
         btnPlayerVsMachine = new ArcadeButton("Jugador vs Máquina");
         btnShop = new ArcadeButton("Tienda");
         btnInventory = new ArcadeButton("Inventario");
-        for (JButton button : new JButton[] { btnPlayerVsPlayer, btnPlayerVsMachine, btnShop, btnInventory }) {
-            button.setPreferredSize(new Dimension(0, BUTTON_HEIGHT));
-        }
-
-        JPanel pnlModes = new JPanel(new GridLayout(1, 2, Theme.SPACE_16, 0));
-        pnlModes.setOpaque(false);
-        pnlModes.add(btnPlayerVsPlayer);
-        pnlModes.add(btnPlayerVsMachine);
-
-        JPanel pnlStore = new JPanel(new GridLayout(1, 2, Theme.SPACE_16, 0));
-        pnlStore.setOpaque(false);
-        pnlStore.add(btnShop);
-        pnlStore.add(btnInventory);
-
-        JPanel pnlActions = new JPanel(new GridLayout(2, 1, 0, Theme.SPACE_16));
-        pnlActions.setOpaque(false);
-        pnlActions.add(pnlModes);
-        pnlActions.add(pnlStore);
-        pnlContent.add(pnlActions, BorderLayout.SOUTH);
-
-        add(pnlContent);
-
+        btnUpgrade = new ArcadeButton("Mejoras");
         // Fuera del recuadro azul, anclado a la esquina inferior derecha (ver doLayout).
         btnExit = new ArcadeButton("Exit");
+
+        add(pnlProfileInfo);
+        add(btnPlayerVsPlayer);
+        add(btnPlayerVsMachine);
+        add(btnShop);
+        add(btnInventory);
+        add(btnUpgrade);
         add(btnExit);
     }
 
     public void prepareActions() {
-        btnPlayerVsPlayer.addActionListener(e -> openCharacterSelect(HeadSoccer.MODALITY_PVP));
-        btnPlayerVsMachine.addActionListener(e -> openCharacterSelect(HeadSoccer.MODALITY_PVM));
+        btnPlayerVsPlayer.addActionListener(e -> gui.showCharacterSelect(HeadSoccer.MODALITY_PVP));
+        btnPlayerVsMachine.addActionListener(e -> gui.showCharacterSelect(HeadSoccer.MODALITY_PVM));
         btnShop.addActionListener(e -> gui.showShop(HeadSoccerGUI.MENU));
         btnInventory.addActionListener(e -> gui.showInventory());
+        btnUpgrade.addActionListener(e -> gui.showUpgrade(HeadSoccerGUI.MENU));
         btnExit.addActionListener(e -> gui.requestExit());
     }
 
-    /** Ubica el contenido sobre el recuadro azul del fondo, sea cual sea el tamaño del panel. */
+    /**
+     * Dentro del panel de vidrio, debajo del título: la barra del perfil y las dos filas de
+     * botones, con alturas proporcionales al panel y espacios iguales entre ellas (ver
+     * {@link #HEADER_SHARE}). Todo crece con la ventana.
+     */
     @Override
     public void doLayout() {
-        int x = (int) Math.round(getWidth() * BOX_LEFT);
-        int y = (int) Math.round(getHeight() * BOX_TOP);
-        int width = (int) Math.round(getWidth() * BOX_RIGHT) - x;
-        int height = (int) Math.round(getHeight() * BOX_BOTTOM) - y;
-        // Los botones del recuadro crecen con la ventana; solo se tocan si cambia la medida.
-        int buttonHeight = scaled(BUTTON_HEIGHT);
-        for (JButton button : new JButton[] { btnPlayerVsPlayer, btnPlayerVsMachine, btnShop, btnInventory }) {
-            if (button.getPreferredSize().height != buttonHeight) {
-                button.setPreferredSize(new Dimension(0, buttonHeight));
-                button.invalidate();
-            }
-        }
-        pnlContent.setBounds(x, y, width, height);
-        // Margen de 8 px: con 16 el botón se monta sobre el marco verde del menú.
+        int boxX = (int) Math.round(getWidth() * BOX_LEFT);
+        int boxW = (int) Math.round(getWidth() * BOX_RIGHT) - boxX;
+        int top = (int) Math.round(getHeight() * CONTENT_TOP);
+        int bottom = (int) Math.round(getHeight() * BOX_BOTTOM) - scaled(BOX_PADDING_BOTTOM);
+        int padX = scaled(BOX_PADDING_X);
+        int innerX = boxX + padX;
+        int innerW = boxW - 2 * padX;
+
+        int areaH = bottom - top;
+        int headerH = (int) Math.round(areaH * HEADER_SHARE);
+        int modeH = (int) Math.round(areaH * MODE_SHARE);
+        int storeH = (int) Math.round(areaH * STORE_SHARE);
+        int space = Math.max(0, (areaH - headerH - modeH - storeH) / 4);
+        int gap = scaled(BUTTON_GAP);
+
+        int y = top + space;
+        pnlProfileInfo.setBounds(innerX, y, innerW, headerH);
+        y += headerH + space;
+        placeRow(y, modeH, innerX, innerW, gap, btnPlayerVsPlayer, btnPlayerVsMachine);
+        y += modeH + space;
+        placeRow(y, storeH, innerX, innerW, gap, btnShop, btnInventory, btnUpgrade);
+
+        // Fuera del panel, en la esquina inferior derecha.
         int margin = scaled(Theme.SPACE_8);
         int exitWidth = scaled(EXIT_BUTTON_WIDTH);
-        btnExit.setBounds(getWidth() - margin - exitWidth, getHeight() - margin - buttonHeight,
-                exitWidth, buttonHeight);
-        scaleButtonText(btnPlayerVsPlayer, btnPlayerVsMachine,
-                btnShop, btnInventory, btnExit);
+        int exitHeight = scaled(EXIT_BUTTON_HEIGHT);
+        btnExit.setBounds(getWidth() - margin - exitWidth, getHeight() - margin - exitHeight, exitWidth, exitHeight);
+        scaleButtonText(btnPlayerVsPlayer, btnPlayerVsMachine, btnShop, btnInventory, btnUpgrade, btnExit);
     }
 
-    /** Pasa a la selección de personaje con la modalidad del botón y el tipo de partido elegido. */
-    private void openCharacterSelect(String modality) {
-        gui.showCharacterSelect(modality, (String) cmbMatchType.getSelectedItem());
+    /** Reparte el ancho entre los botones de una fila, con {@code gap} entre ellos. */
+    private static void placeRow(int y, int height, int x, int width, int gap, JButton... buttons) {
+        int buttonW = (width - gap * (buttons.length - 1)) / buttons.length;
+        for (int i = 0; i < buttons.length; i++) {
+            buttons[i].setBounds(x + i * (buttonW + gap), y, buttonW, height);
+        }
     }
 
     /** Muestra el perfil del usuario registrado: nombre, monedas, victorias totales y racha. */
     public void updateProfileHeader(String username, int coins, int wins, int winStreak) {
         pnlProfileInfo.updateData(username, coins, wins, winStreak);
-    }
-
-    /** Título de sección con la misma escala que el perfil y una sombra suave para leerse sobre el fondo. */
-    private static JLabel sectionLabel(String text) {
-        return new ShadowLabel(text, Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.LEFT);
-    }
-
-    private static void styleCombo(JComboBox<String> combo) {
-        combo.setFont(Theme.BODY);
-        combo.setBackground(Theme.SURFACE);
-        combo.setForeground(Theme.TEXT_ON_LIGHT);
-        combo.setFocusable(false);
-        combo.setPreferredSize(new Dimension(0, COMBO_HEIGHT));
     }
 }

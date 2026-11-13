@@ -78,6 +78,24 @@ public class Profile implements Serializable {
         ownedCharacters.add(characterId);
     }
 
+    /**
+     * Mejora una estadística: descuenta el precio y la sube un punto. Si falla, nada cambia.
+     * @param stat  estadística a subir
+     * @param price precio en monedas (la fachada lo toma de {@link PlayerStats#getUpgradePrice})
+     * @throws DOPOSoccerException STAT_AT_MAX si ya está en {@value PlayerStats#MAX_STAT};
+     *         NOT_ENOUGH_COINS (con lo que falta) si no le alcanzan las monedas
+     */
+    public void upgradeStat(PlayerStats.Stat stat, int price) throws DOPOSoccerException {
+        if (!stats.canUpgrade(stat)) {
+            throw new DOPOSoccerException(DOPOSoccerException.STAT_AT_MAX);
+        }
+        if (coins < price) {
+            throw DOPOSoccerException.notEnoughCoins(price - coins);
+        }
+        stats.upgrade(stat);
+        coins -= price;
+    }
+
     /** @return true si el personaje está en el inventario del perfil */
     public boolean ownsCharacter(String characterId) {
         return ownedCharacters.contains(characterId);

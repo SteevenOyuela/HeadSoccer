@@ -365,6 +365,35 @@ public class Player {
         posY = feetY - getHeight();
     }
 
+    /**
+     * Desplaza al jugador en x sin sacarlo de la cancha (lo usa el choque entre jugadores).
+     * @return cuánto se movió de verdad (puede ser menos que dx si topa con el borde)
+     */
+    float shiftX(float dx, float minX, float maxX) {
+        float before = posX;
+        posX = Math.max(minX, Math.min(maxX - getWidth(), posX + dx));
+        return posX - before;
+    }
+
+    /** Anula la velocidad horizontal solo si va en la dirección indicada (-1 o 1). */
+    void stopMovingToward(int direction) {
+        if (Math.signum(velocityX) == direction) {
+            velocityX = 0;
+        }
+    }
+
+    /**
+     * Deja al jugador apoyado sobre la cabeza del rival (y = topY) sin contarlo como en el suelo:
+     * no puede saltar desde ahí y se resbala hacia un lado.
+     */
+    void restOn(float topY) {
+        posY = topY - getHeight();
+        if (velocityY > 0) {
+            velocityY = 0;
+        }
+        isGrounded = false;
+    }
+
     /** El rival está a distancia de contacto cuerpo a cuerpo, delante del pie. */
     private boolean isInKickContact(Player opponent, int direction) {
         Rectangle body = getBounds();

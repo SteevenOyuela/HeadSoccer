@@ -72,6 +72,17 @@ public class BackgroundPanel extends JPanel {
         }
     }
 
+    /**
+     * Ubica un botón de navegación en el centro de la fila inferior, entre el izquierdo y el
+     * derecho, con el mismo tamaño y la misma altura que ellos (ver {@link #layoutNavButtons}).
+     */
+    protected void layoutCenterNavButton(JButton center) {
+        int width = scaled(ArcadeButton.NAV_BUTTON_WIDTH);
+        int height = scaled(ArcadeButton.NAV_BUTTON_HEIGHT);
+        center.setBounds((getWidth() - width) / 2, navButtonsTop(), width, height);
+        scaleButtonText(center);
+    }
+
     /** @return fila (y, alto) de los botones de navegación, para alinear algo con ellos */
     protected int navButtonsTop() {
         return getHeight() - scaled(BUTTON_BOTTOM_MARGIN) - scaled(ArcadeButton.NAV_BUTTON_HEIGHT);

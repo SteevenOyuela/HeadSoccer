@@ -61,9 +61,15 @@ public class DOPOSoccerException extends Exception {
             "Ya compraste ese personaje: lo encuentras en tu inventario.";
     /** Prefijo del mensaje: se completa con las monedas que faltan (ver {@link #notEnoughCoins}). */
     public static final String NOT_ENOUGH_COINS =
-            "No tienes suficientes monedas para comprar ese personaje. Te faltan ";
+            "No tienes suficientes monedas. Te faltan ";
     public static final String CHARACTER_NOT_OWNED =
             "Ese personaje no está en tu inventario: cómpralo primero en la tienda.";
+
+    // ---------- Mejora de estadísticas ----------
+    public static final String INVALID_STAT =
+            "Esa estadística no existe: las mejorables son Velocidad, Salto, Patada y Vida.";
+    public static final String STAT_AT_MAX =
+            "Esa estadística ya está en el nivel máximo (10): no se puede mejorar más.";
 
     // ---------- Persistencia ----------
     public static final String FILE_NOT_FOUND =
@@ -95,7 +101,7 @@ public class DOPOSoccerException extends Exception {
     }
 
     /**
-     * @param missing monedas que le faltan al perfil para la compra
+     * @param missing monedas que le faltan al perfil para la compra o la mejora
      * @return excepción {@link #NOT_ENOUGH_COINS} con la cantidad que falta al final del mensaje
      */
     public static DOPOSoccerException notEnoughCoins(int missing) {

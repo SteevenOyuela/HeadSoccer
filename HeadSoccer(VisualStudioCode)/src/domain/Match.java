@@ -17,6 +17,10 @@ public class Match {
 
     /** Aceleración de la gravedad en px/s². */
     public static final float GRAVITY = 1200.0f;
+    /** Espacio mínimo (px) entre dos jugadores que chocan de lado: quedan nariz contra nariz. */
+    public static final float MIN_PLAYER_GAP = 2.0f;
+    /** Rapidez (px/s) con que un jugador apoyado en la cabeza del rival se resbala hacia su lado. */
+    public static final float HEAD_SLIDE_SPEED = 240.0f;
     /** Distancia entre cada jugador y el borde interior de su portería al iniciar. */
     public static final int SPAWN_OFFSET = 120;
 
@@ -201,6 +205,7 @@ public class Match {
             player.chargePower(dt);
             player.updateEffect(dt, this);
         }
+        separatePlayers(dt, field);
         activateMachinePower();
         updateBall(dt, field, groundY);
         updateDecoyBalls(dt, field);
@@ -210,6 +215,48 @@ public class Match {
                 endRegularTime();
             }
         }
+    }
+
+    /**
+     * Los jugadores son sólidos entre sí: nunca se atraviesan ni se enciman.
+     * <ul>
+     * <li>De lado: se separan en x (mitad cada uno; si uno está contra el borde, el otro se mueve
+     * todo) hasta quedar a {@link #MIN_PLAYER_GAP} y se anula la velocidad con que se acercaban.
+     * Así quedan "nariz contra nariz".</li>
+     * <li>Desde arriba: si uno cae sobre la cabeza del otro, queda apoyado en ella (sin poder
+     * saltar desde ahí) y se resbala hacia su lado a {@link #HEAD_SLIDE_SPEED}. Así, la única
+     * forma de pasar al otro lado es saltándolo.</li>
+     * </ul>
+     */
+    private void separatePlayers(float dt, Rectangle field) {
+        // Con los centros iguales, el J2 (que juega a la izquierda) queda a la izquierda.
+        Player left = centerX(player1) < centerX(player2) ? player1 : player2;
+        Player right = left == player1 ? player2 : player1;
+        float overlapY = Math.min(left.getPosY() + left.getHeight(), right.getPosY() + right.getHeight())
+                - Math.max(left.getPosY(), right.getPosY());
+        float overlapX = left.getPosX() + left.getWidth() + MIN_PLAYER_GAP - right.getPosX();
+        if (overlapX <= 0 || overlapY <= 0) {
+            return;
+        }
+        float minX = field.x;
+        float maxX = field.x + field.width;
+        Player upper = left.getPosY() <= right.getPosY() ? left : right;
+        Player lower = upper == left ? right : left;
+        float bodyOverlapX = overlapX - MIN_PLAYER_GAP;
+        if (bodyOverlapX > 0 && overlapY < bodyOverlapX && upper.getVelocityY() >= 0
+                && upper.getPosY() < lower.getPosY()) {
+            upper.restOn(lower.getPosY());
+            upper.shiftX((upper == left ? -1 : 1) * HEAD_SLIDE_SPEED * dt, minX, maxX);
+            return;
+        }
+        float movedLeft = -left.shiftX(-overlapX / 2, minX, maxX);
+        float movedRight = right.shiftX(overlapX - movedLeft, minX, maxX);
+        float missing = overlapX - movedLeft - movedRight;
+        if (missing > 0) {
+            left.shiftX(-missing, minX, maxX);
+        }
+        left.stopMovingToward(1);
+        right.stopMovingToward(-1);
     }
 
     /**

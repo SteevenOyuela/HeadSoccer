@@ -71,10 +71,9 @@ public class MatchSettingsPanel extends BackgroundPanel {
     private final HeadSoccerGUI gui;
     /** Configuración que llega de la selección de estadio. */
     private MatchSetup setup;
-    private String matchType = HeadSoccer.MATCH_BY_TIME;
+    private String matchType = MatchSetup.DEFAULT_MATCH_TYPE;
     private String ballType = HeadSoccer.DEFAULT_BALL_TYPE;
     /** true si se volvió a la selección de estadio desde aquí: al regresar se conserva el tipo. */
-    private boolean keepMatchType;
 
     private JLabel lblBallTitle;
     private JLabel lblTypeTitle;
@@ -164,26 +163,16 @@ public class MatchSettingsPanel extends BackgroundPanel {
     }
 
     /**
-     * Recibe la configuración con el estadio elegido. El tipo de partido empieza con el del menú,
-     * salvo que se vuelva aquí desde la selección de estadio (entonces se conserva lo elegido).
-     * El balón, los minutos y los goles se conservan de la vez anterior.
+     * Recibe la configuración con el estadio elegido. El tipo de partido, el balón, los minutos y
+     * los goles se conservan de la vez anterior durante la sesión (la primera vez: por tiempo,
+     * {@link HeadSoccer#DEFAULT_MATCH_MINUTES} minutos y el balón por defecto).
      */
     public void prepareSettings(MatchSetup newSetup) {
         this.setup = newSetup;
-        if (!keepMatchType) {
-            matchType = newSetup.getMatchType();
-        }
-        keepMatchType = false;
         refreshControls();
     }
 
-    /** Una configuración nueva desde el menú: el tipo vuelve a tomarse del menú. */
-    public void startNewSetup() {
-        keepMatchType = false;
-    }
-
     private void goBack() {
-        keepMatchType = true;
         gui.backToStadiumSelect();
     }
 

@@ -13,25 +13,26 @@ import presentation.MatchSetup;
  */
 public class HeadSoccerMatchSettingsTest {
 
-    private static MatchSetup baseSetup(String matchType) {
-        return new MatchSetup(HeadSoccer.MODALITY_PVP, null, matchType,
+    private static MatchSetup baseSetup() {
+        return new MatchSetup(HeadSoccer.MODALITY_PVP, null,
                 "Ana", "Colombia", "PibeValderrama", "Beto", "Alemania", "RigobertoUran");
     }
 
     // ---------- MatchSetup ----------
 
     @Test
-    public void setupShouldStartWithTheDefaultsOfTheMenuType() {
-        MatchSetup byTime = baseSetup(HeadSoccer.MATCH_BY_TIME);
-        assertEquals(HeadSoccer.DEFAULT_MATCH_MINUTES, byTime.getTargetValue());
-        assertEquals(HeadSoccer.DEFAULT_BALL_TYPE, byTime.getBallType());
-        assertNull(byTime.getStadiumName());
-        assertEquals(HeadSoccer.DEFAULT_GOAL_LIMIT, baseSetup(HeadSoccer.MATCH_BY_GOALS).getTargetValue());
+    public void setupShouldStartByTimeWithTheDefaultMinutesAndBall() {
+        MatchSetup setup = baseSetup();
+        assertEquals(MatchSetup.DEFAULT_MATCH_TYPE, setup.getMatchType());
+        assertEquals(HeadSoccer.MATCH_BY_TIME, setup.getMatchType());
+        assertEquals(HeadSoccer.DEFAULT_MATCH_MINUTES, setup.getTargetValue());
+        assertEquals(HeadSoccer.DEFAULT_BALL_TYPE, setup.getBallType());
+        assertNull(setup.getStadiumName());
     }
 
     @Test
     public void setupCopiesShouldNotChangeTheOriginal() {
-        MatchSetup original = baseSetup(HeadSoccer.MATCH_BY_TIME);
+        MatchSetup original = baseSetup();
         MatchSetup chosen = original.withStadium(HeadSoccer.DEFAULT_STADIUM)
                 .withBallType(HeadSoccer.BALL_BOMB)
                 .withMatch(HeadSoccer.MATCH_BY_GOALS, 5);
@@ -52,7 +53,7 @@ public class HeadSoccerMatchSettingsTest {
     @Test
     public void chosenSetupShouldCreateAValidMatch() throws Exception {
         HeadSoccer game = new HeadSoccer();
-        MatchSetup setup = baseSetup(HeadSoccer.MATCH_BY_TIME).withStadium(HeadSoccer.DEFAULT_STADIUM)
+        MatchSetup setup = baseSetup().withStadium(HeadSoccer.DEFAULT_STADIUM)
                 .withBallType(HeadSoccer.BALL_BASKET).withMatch(HeadSoccer.MATCH_BY_TIME, 7);
         game.validateMatchSettings(setup.getModality(), setup.getAIProfile(), setup.getMatchType(),
                 setup.getTargetValue());
