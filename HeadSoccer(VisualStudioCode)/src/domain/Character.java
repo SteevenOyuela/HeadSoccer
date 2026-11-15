@@ -1,5 +1,7 @@
 package domain;
 
+import java.io.Serializable;
+
 /**
  * Personaje en la cancha: apariencia del catálogo (id), nombre y país del jugador que lo
  * controla, sus estadísticas de jugador ({@link PlayerStats}) traducidas a valores físicos
@@ -7,7 +9,9 @@ package domain;
  * <p>Cuando la vida llega a 0 (nocaut) queda aturdido {@value #STUN_DURATION} s y, al terminar,
  * su vida vuelve a la máxima. Otros aturdimientos (la explosión de la bomba) no cambian la vida.
  */
-public class Character {
+public class Character implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** Velocidad horizontal con Speed 1 (px/s). */
     public static final float BASE_SPEED = 260.0f;

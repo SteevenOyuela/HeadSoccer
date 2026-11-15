@@ -1,11 +1,14 @@
 package domain;
 
 import java.awt.Rectangle;
+import java.io.Serializable;
 
 /**
  * Portería del estadio. Define la zona de colisión en la que el balón cuenta como gol.
  */
-public class Goal {
+public class Goal implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** Grosor del travesaño, centrado en el borde superior de la portería. */
     public static final int CROSSBAR_THICKNESS = 6;

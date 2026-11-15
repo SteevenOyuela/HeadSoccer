@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Bomb.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">Bomb.java</span></div><h1>Bomb.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.awt.Rectangle;
+
+/**
+ * Balón bomba: rebota poco y, en cada saque, enciende una mecha de 10 s. Al llegar a 0 explota
+ * y aturde 3 s a los jugadores que estén dentro de su radio de impacto.
+ */
+public class Bomb extends Ball {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final String TYPE = &quot;Bomba&quot;;
+    public static final float RADIUS = 18.0f;
+    public static final float FUSE_TIME = 10.0f;
+    public static final float IMPACT_RADIUS = 110.0f;
+    private static final float BOUNCE = 0.5f;
+
+<span class="fc" id="L19">    private float tiempoParaExplosion = FUSE_TIME;</span>
+<span class="fc" id="L20">    private float radioDeImpacto = IMPACT_RADIUS;</span>
+    private boolean estaActivada;
+    /** Posición horizontal (centro) de cada jugador en el momento de la explosión. */
+    private float explosionP1X;
+    private float explosionP2X;
+
+    public Bomb() {
+<span class="fc" id="L27">        super(RADIUS);</span>
+<span class="fc" id="L28">    }</span>
+
+    /** Enciende la mecha: la bomba explotará en {@link #FUSE_TIME} segundos. */
+    public void iniciarTemporizador() {
+<span class="fc" id="L32">        tiempoParaExplosion = FUSE_TIME;</span>
+<span class="fc" id="L33">        estaActivada = true;</span>
+<span class="fc" id="L34">    }</span>
+
+    /** Además de la física, consume la mecha mientras está encendida. */
+    @Override
+    public void updatePhysics(float dt, float gravity, float groundFriction) {
+<span class="fc" id="L39">        super.updatePhysics(dt, gravity, groundFriction);</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (estaActivada) {</span>
+<span class="fc" id="L41">            tiempoParaExplosion = Math.max(0, tiempoParaExplosion - dt);</span>
+        }
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Explota: aturde a los jugadores cercanos y apaga la mecha.
+     * @param posP1X centro horizontal del jugador 1
+     * @param posP2X centro horizontal del jugador 2
+     */
+    public void explotar(Character p1, Character p2, float posP1X, float posP2X) {
+<span class="fc" id="L51">        explosionP1X = posP1X;</span>
+<span class="fc" id="L52">        explosionP2X = posP2X;</span>
+<span class="fc" id="L53">        aturdirJugadoresCercanos(p1, p2);</span>
+<span class="fc" id="L54">        estaActivada = false;</span>
+<span class="fc" id="L55">    }</span>
+
+    /** Aplica {@link Character#STUN_DURATION} a cada jugador dentro del radio de impacto. */
+    public void aturdirJugadoresCercanos(Character p1, Character p2) {
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (Math.abs(posX - explosionP1X) &lt;= radioDeImpacto) {</span>
+<span class="fc" id="L60">            p1.applyStun(Character.STUN_DURATION);</span>
+        }
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        if (Math.abs(posX - explosionP2X) &lt;= radioDeImpacto) {</span>
+<span class="nc" id="L63">            p2.applyStun(Character.STUN_DURATION);</span>
+        }
+<span class="fc" id="L65">    }</span>
+
+    @Override
+    public boolean hasExpired() {
+<span class="fc bfc" id="L69" title="All 4 branches covered.">        return estaActivada &amp;&amp; tiempoParaExplosion &lt;= 0;</span>
+    }
+
+    @Override
+    public void onTimerExpired(Character p1, Character p2, float posP1X, float posP2X) {
+<span class="fc" id="L74">        explotar(p1, p2, posP1X, posP2X);</span>
+<span class="fc" id="L75">    }</span>
+
+    @Override
+    protected void onReset() {
+<span class="fc" id="L79">        iniciarTemporizador();</span>
+<span class="fc" id="L80">    }</span>
+
+    @Override
+    public float getFuseTimeRemaining() {
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">        return estaActivada ? tiempoParaExplosion : -1.0f;</span>
+    }
+
+    @Override
+    public void applyForce(float forceX, float forceY) {
+<span class="nc" id="L89">        velocityX += forceX;</span>
+<span class="nc" id="L90">        velocityY += forceY;</span>
+<span class="nc" id="L91">    }</span>
+
+    @Override
+    public void checkCollision(Rectangle stadiumBounds, Goal leftGoal, Goal rightGoal) {
+<span class="fc" id="L95">        bounceInside(stadiumBounds, leftGoal, rightGoal, BOUNCE, BOUNCE);</span>
+<span class="fc" id="L96">    }</span>
+
+    @Override
+    public String getType() {
+<span class="fc" id="L100">        return TYPE;</span>
+    }
+
+    public boolean isActivada() {
+<span class="nc" id="L104">        return estaActivada;</span>
+    }
+
+    public float getRadioDeImpacto() {
+<span class="nc" id="L108">        return radioDeImpacto;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

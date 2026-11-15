@@ -150,9 +150,9 @@ public class HeadSoccerCycle2Test {
         Rectangle p1 = game.getPlayerBounds(1);
         Rectangle p2 = game.getPlayerBounds(2);
 
-        // El jugador 1 (usuario registrado, flechas) juega a la derecha; el 2, a la izquierda.
-        assertTrue(p1.getCenterX() > field.getCenterX());
-        assertTrue(p2.getCenterX() < field.getCenterX());
+        // El jugador 1 (usuario registrado, A / D / W) juega a la izquierda; el 2, a la derecha.
+        assertTrue(p1.getCenterX() < field.getCenterX());
+        assertTrue(p2.getCenterX() > field.getCenterX());
         assertEquals(field.y + field.height, p1.y + p1.height);
         assertEquals(field.y + field.height, p2.y + p2.height);
     }
@@ -212,11 +212,11 @@ public class HeadSoccerCycle2Test {
     }
 
     @Test
-    public void shouldAssignArrowKeysToPlayerOneAndLettersToPlayerTwo() throws DOPOSoccerException {
+    public void shouldAssignLettersToPlayerOneAndArrowKeysToPlayerTwo() throws DOPOSoccerException {
         Character character = new Character("Tester", "Colombia", new PlayerStats(), null);
 
-        assertEquals("Izquierda", new Player(1, character, 0, 0).getControls()[0]);
-        assertEquals("A", new Player(2, character, 0, 0).getControls()[0]);
+        assertEquals("A", new Player(1, character, 0, 0).getControls()[0]);
+        assertEquals("Izquierda", new Player(2, character, 0, 0).getControls()[0]);
     }
 
     @Test

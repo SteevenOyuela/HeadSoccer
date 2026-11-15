@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StatusEffect.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">StatusEffect.java</span></div><h1>StatusEffect.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.io.Serializable;
+
+/**
+ * Efecto de un tiro de poder sobre el rival (Anexo 1, &quot;Efecto si golpea al rival&quot;). A diferencia
+ * de {@link Skill}, tiene estado: cada impacto crea una instancia nueva ({@link Skill#createEffect})
+ * con su propio tiempo restante.
+ * &lt;p&gt;Ciclo de vida, llamado por {@link Player}: {@link #onApply} al aplicarse, {@link #update} en
+ * cada paso de juego y {@link #onEnd} al terminar, al ser reemplazado por otro efecto (regla 8),
+ * al entrar en nocaut o al terminar el partido. Por defecto no hace nada y no restringe nada.
+ */
+public abstract class StatusEffect implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    private final String name;
+    private final float duration;
+    private float remaining;
+
+<span class="fc" id="L21">    protected StatusEffect(String name, float duration) {</span>
+<span class="fc" id="L22">        this.name = name;</span>
+<span class="fc" id="L23">        this.duration = duration;</span>
+<span class="fc" id="L24">        this.remaining = duration;</span>
+<span class="fc" id="L25">    }</span>
+
+    /** @return qué le pasa al rival, en una frase corta (Anexo 1, &quot;Efecto si golpea al rival&quot;) */
+    public abstract String getDescription();
+
+    /** Al aplicarse sobre {@code target}. @param match partido en curso; puede ser null */
+    public void onApply(Player target, Match match) {
+<span class="fc" id="L32">    }</span>
+
+    /** En cada paso de juego, antes de descontar {@code dt} del tiempo restante. */
+    public void update(Player target, float dt, Match match) {
+<span class="fc" id="L36">    }</span>
+
+    /** Al terminar, al ser reemplazado o al quitarse; deshace lo que cambió {@link #onApply}. */
+    public void onEnd(Player target, Match match) {
+<span class="fc" id="L40">    }</span>
+
+    public boolean canMove() {
+<span class="fc" id="L43">        return true;</span>
+    }
+
+    public boolean canJump() {
+<span class="fc" id="L47">        return true;</span>
+    }
+
+    public boolean canKick() {
+<span class="fc" id="L51">        return true;</span>
+    }
+
+    /** @return factor de la velocidad al moverse (1 = normal) */
+    public float speedFactor() {
+<span class="fc" id="L56">        return 1.0f;</span>
+    }
+
+    /** Descuenta {@code dt} del tiempo restante. */
+    void elapse(float dt) {
+<span class="fc" id="L61">        remaining = Math.max(0, remaining - dt);</span>
+<span class="fc" id="L62">    }</span>
+
+    public boolean isFinished() {
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        return remaining &lt;= 1e-4f;</span>
+    }
+
+    public float getRemaining() {
+<span class="fc" id="L69">        return remaining;</span>
+    }
+
+    /** @return segundos transcurridos desde que se aplicó */
+    public float getElapsed() {
+<span class="nc" id="L74">        return duration - remaining;</span>
+    }
+
+    public float getDuration() {
+<span class="fc" id="L78">        return duration;</span>
+    }
+
+    public String getName() {
+<span class="fc" id="L82">        return name;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Timer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">Timer.java</span></div><h1>Timer.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.io.Serializable;
+
+/**
+ * Reloj del partido (cuenta regresiva en segundos).
+ */
+public class Timer implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final int DEFAULT_DURATION = 60;
+
+    private int duration;
+    private int remainingSeconds;
+    /** Fracción de segundo acumulada entre cuadros que todavía no completa un segundo. */
+    private float pendingSeconds;
+
+    /** Crea un reloj de 60 segundos (01:00). */
+    public Timer() {
+<span class="fc" id="L21">        this(DEFAULT_DURATION);</span>
+<span class="fc" id="L22">    }</span>
+
+<span class="fc" id="L24">    public Timer(int duration) {</span>
+<span class="fc" id="L25">        this.duration = duration;</span>
+<span class="fc" id="L26">        reset();</span>
+<span class="fc" id="L27">    }</span>
+
+    public int getDuration() {
+<span class="fc" id="L30">        return duration;</span>
+    }
+
+    public int getRemainingSeconds() {
+<span class="fc" id="L34">        return remainingSeconds;</span>
+    }
+
+    public void reset() {
+<span class="fc" id="L38">        remainingSeconds = duration;</span>
+<span class="fc" id="L39">        pendingSeconds = 0;</span>
+<span class="fc" id="L40">    }</span>
+
+    /**
+     * Descuenta {@code dt} segundos; nunca baja de 00:00.
+     * @param dt segundos transcurridos desde el paso anterior
+     */
+    public void tick(float dt) {
+<span class="fc" id="L47">        pendingSeconds += dt;</span>
+<span class="pc bpc" id="L48" title="1 of 4 branches missed.">        while (pendingSeconds &gt;= 1f &amp;&amp; remainingSeconds &gt; 0) {</span>
+<span class="fc" id="L49">            pendingSeconds -= 1f;</span>
+<span class="fc" id="L50">            remainingSeconds--;</span>
+        }
+<span class="fc" id="L52">    }</span>
+
+    public boolean isTimeUp() {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        return remainingSeconds &lt;= 0;</span>
+    }
+
+    /** @return tiempo restante con formato mm:ss */
+    public String getFormattedTime() {
+<span class="fc" id="L60">        return String.format(&quot;%02d:%02d&quot;, remainingSeconds / 60, remainingSeconds % 60);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

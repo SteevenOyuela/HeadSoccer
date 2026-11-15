@@ -1,13 +1,16 @@
 package domain;
 
 import java.awt.Rectangle;
+import java.io.Serializable;
 
 /**
  * Jugador en la cancha: controla un {@link Character} y mantiene su estado físico
  * (posición, velocidad, contacto con el suelo). La posición es la esquina superior
  * izquierda de su caja de colisión.
  */
-public class Player {
+public class Player implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** Tamaño de la caja de colisión con escala 1.0: cabeza (ancho) más el guayo (alto extra). */
     public static final int BASE_WIDTH = 56;
@@ -55,7 +58,10 @@ public class Player {
     protected boolean hasAura;
     protected String[] controls;
     protected boolean controlsInverted;
-    /** Hacia dónde mira (y patea): el jugador 2 empieza mirando a la derecha y el 1 a la izquierda. */
+    /**
+     * Hacia dónde mira (y patea): cada jugador empieza mirando hacia el centro, es decir, hacia el
+     * arco rival ({@link Match#attackDirection}): el J1 a la derecha y el J2 a la izquierda.
+     */
     protected boolean facingRight;
     protected float kickCooldown;
     /** Efecto de tiro de poder que sufre ahora; null si ninguno. Solo uno a la vez (regla 8). */
@@ -64,12 +70,13 @@ public class Player {
     public Player(int playerId, Character character, float startX, float startY) {
         this.playerId = playerId;
         this.character = character;
-        // El jugador 1 juega a la derecha con las flechas; el jugador 2, a la izquierda con A / D / W.
-        this.controls = playerId == 1
-                ? new String[] { "Izquierda", "Derecha", "Arriba", "Abajo", "Ctrl derecho" }
-                : new String[] { "A", "D", "W", "S", "Q" };
-        // Cada uno mira hacia la portería rival: el jugador 2 juega a la izquierda.
-        this.facingRight = playerId == 2;
+        // El que juega a la izquierda usa la parte izquierda del teclado (A / D / W, S, Q) y el de la
+        // derecha, las flechas, ↓ y Ctrl derecho (en Jugador vs Máquina el J1 acepta las dos).
+        this.controls = Match.isLeftSide(playerId)
+                ? new String[] { "A", "D", "W", "S", "Q" }
+                : new String[] { "Izquierda", "Derecha", "Arriba", "Abajo", "Ctrl derecho" };
+        // Cada uno mira hacia la portería rival (hacia el centro).
+        this.facingRight = Match.attackDirection(playerId) > 0;
         this.powerBar = 0.0f;
         this.hasAura = false;
         this.controlsInverted = false;
@@ -432,7 +439,7 @@ public class Player {
         velocityY = 0;
         isGrounded = false;
         kickCooldown = 0;
-        facingRight = playerId == 2;
+        facingRight = Match.attackDirection(playerId) > 0;
     }
 
     public Rectangle getBounds() {

@@ -1,6 +1,7 @@
 package domain;
 
 import java.awt.Rectangle;
+import java.io.Serializable;
 
 /**
  * Balón falso de Ilusión. Solo guarda posición (centro), velocidad y radio: viaja en línea recta,
@@ -8,7 +9,9 @@ import java.awt.Rectangle;
  * extiende {@link Ball} a propósito: no toca a los jugadores, no hace goles, no hace daño ni
  * explota.
  */
-public class DecoyBall {
+public class DecoyBall implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private float posX;
     private float posY;

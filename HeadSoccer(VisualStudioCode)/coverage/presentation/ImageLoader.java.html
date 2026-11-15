@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ImageLoader.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">ImageLoader.java</span></div><h1>ImageLoader.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.Log;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+
+/**
+ * Carga imágenes buscándolas en el classpath y en el sistema de archivos, sin importar la
+ * extensión. Los fondos viven en {@value #IMAGE_FOLDER} y los personajes en
+ * {@value #CHARACTER_FOLDER}{@code &lt;Carpeta&gt;/}, ambas dentro de {@code HeadSoccer(VisualStudioCode)/},
+ * junto a {@code src/} y {@code lib/}; los fondos también se aceptan sueltos junto al directorio
+ * de trabajo. Las imágenes muy grandes se leen submuestreadas para no agotar la memoria.
+ */
+public final class ImageLoader {
+
+    /** Carpeta que agrupa todos los recursos gráficos del juego. */
+    public static final String RESOURCES_FOLDER = &quot;Resources/&quot;;
+
+    /** Carpeta donde están las imágenes de las capas (fondos de cada pantalla y estadios). */
+    public static final String IMAGE_FOLDER = RESOURCES_FOLDER + &quot;layerResources/&quot;;
+    /** Carpeta con una subcarpeta de imágenes por personaje. */
+    public static final String CHARACTER_FOLDER = RESOURCES_FOLDER + &quot;characterResources/&quot;;
+    /** Carpeta con los íconos de los tiros de poder (uno por país). */
+    public static final String ICON_FOLDER = RESOURCES_FOLDER + &quot;iconsResources/&quot;;
+    /** Carpeta con las banderas de los países (una por país, &quot;bandera&lt;País&gt;.jpg&quot;). */
+    public static final String FLAG_FOLDER = RESOURCES_FOLDER + &quot;flagResources/&quot;;
+
+    /** Ancho máximo con el que se conserva un fondo en memoria. */
+    private static final int MAX_WIDTH = 2048;
+    /** Ancho máximo de las imágenes de personaje (se dibujan pequeñas). */
+    private static final int CHARACTER_MAX_WIDTH = 512;
+    /** Ancho máximo de los íconos (vienen de 2048 px y se dibujan como mucho a ~150 px). */
+    private static final int ICON_MAX_WIDTH = 256;
+    /** Ancho máximo de las banderas (se dibujan como mucho a unos 60 px de ancho). */
+    public static final int FLAG_MAX_WIDTH = 256;
+<span class="fc" id="L47">    private static final String[] EXTENSIONS = { &quot;.jpg&quot;, &quot;.png&quot;, &quot;.jpeg&quot; };</span>
+    /** Carpeta del proyecto dentro del repositorio; las de imágenes viven dentro de ella. */
+    private static final String PROJECT_FOLDER = &quot;HeadSoccer(VisualStudioCode)/&quot;;
+
+    /** Imágenes ilegibles que ya se registraron (la carga puede repetirse desde varios hilos). */
+<span class="fc" id="L52">    private static final Set&lt;String&gt; WARNED_IMAGES = Collections.synchronizedSet(new HashSet&lt;&gt;());</span>
+
+    private ImageLoader() {
+    }
+
+    /**
+     * @param relativePath ruta dentro de la carpeta del proyecto (por ejemplo
+     *                     &quot;profilesData/perfiles.dat&quot;)
+     * @return el archivo dentro de {@code HeadSoccer(VisualStudioCode)/}, sin importar desde dónde
+     *         se lance el juego: la raíz del repositorio (como VS Code), la carpeta del proyecto o
+     *         una subcarpeta suya ({@code src/}, {@code out/}). Se reconoce la carpeta del proyecto
+     *         porque tiene {@value #IMAGE_FOLDER}, con la misma regla que las imágenes.
+     */
+    public static File projectFile(String relativePath) {
+<span class="nc" id="L66">        String base = &quot;&quot;;</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">        if (new File(PROJECT_FOLDER + IMAGE_FOLDER).isDirectory()) {</span>
+<span class="nc" id="L68">            base = PROJECT_FOLDER;</span>
+<span class="nc bnc" id="L69" title="All 4 branches missed.">        } else if (!new File(IMAGE_FOLDER).isDirectory() &amp;&amp; new File(&quot;../&quot; + IMAGE_FOLDER).isDirectory()) {</span>
+<span class="nc" id="L70">            base = &quot;../&quot;;</span>
+        }
+<span class="nc" id="L72">        return new File(base + relativePath).getAbsoluteFile().toPath().normalize().toFile();</span>
+    }
+
+    /**
+     * Busca un fondo por nombre base (sin extensión).
+     *
+     * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
+     */
+    public static BufferedImage load(String baseName) {
+<span class="nc" id="L81">        return find(baseName, MAX_WIDTH,</span>
+                new String[] { &quot;/&quot; + IMAGE_FOLDER, &quot;/&quot;, &quot;/images/&quot;, &quot;/presentation/images/&quot; },
+<span class="nc" id="L83">                fileFolders(IMAGE_FOLDER, &quot;&quot;, &quot;images/&quot;));</span>
+    }
+
+    /**
+     * Busca una imagen de personaje en {@value #CHARACTER_FOLDER}{@code folder/}, reducida a
+     * unos {@value #CHARACTER_MAX_WIDTH} px de ancho.
+     *
+     * @param folder   carpeta del personaje (su id en el dominio)
+     * @param baseName nombre del archivo sin extensión (idle, run_1, ...)
+     * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
+     */
+    public static BufferedImage loadCharacter(String folder, String baseName) {
+<span class="nc" id="L95">        String relative = CHARACTER_FOLDER + folder + &quot;/&quot;;</span>
+<span class="nc" id="L96">        return find(baseName, CHARACTER_MAX_WIDTH, new String[] { &quot;/&quot; + relative }, fileFolders(relative));</span>
+    }
+
+    /**
+     * Busca un ícono de poder en {@value #ICON_FOLDER}, reducido a unos {@value #ICON_MAX_WIDTH} px.
+     *
+     * @param baseName nombre del archivo sin extensión (rayo, tornado, ...)
+     * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
+     */
+    public static BufferedImage loadIcon(String baseName) {
+<span class="fc" id="L106">        return loadIcon(baseName, ICON_MAX_WIDTH);</span>
+    }
+
+    /**
+     * Igual que {@link #loadIcon(String)}, pero reducida a unos {@code maxWidth} px: para imágenes de
+     * {@value #ICON_FOLDER} que se ven más grandes que un ícono (por ejemplo, el sello &quot;ADQUIRIDO&quot;).
+     */
+    public static BufferedImage loadIcon(String baseName, int maxWidth) {
+<span class="fc" id="L114">        return find(baseName, maxWidth, new String[] { &quot;/&quot; + ICON_FOLDER }, fileFolders(ICON_FOLDER));</span>
+    }
+
+    /**
+     * Busca la bandera de un país en {@value #FLAG_FOLDER}, reducida a unos {@value #FLAG_MAX_WIDTH} px.
+     *
+     * @param baseName nombre del archivo sin extensión (banderaCamerun, ...)
+     * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
+     */
+    public static BufferedImage loadFlag(String baseName) {
+<span class="fc" id="L124">        return find(baseName, FLAG_MAX_WIDTH, new String[] { &quot;/&quot; + FLAG_FOLDER }, fileFolders(FLAG_FOLDER));</span>
+    }
+
+    /**
+     * Rutas relativas al directorio de trabajo, en orden: desde {@code HeadSoccer(VisualStudioCode)/}
+     * (como se ejecuta normalmente), desde la raíz del repositorio (el botón Ejecutar de VS Code con
+     * la raíz abierta), desde una subcarpeta del proyecto ({@code src/}, {@code out/}) y, por
+     * último, las carpetas extra.
+     */
+    private static String[] fileFolders(String folder, String... extra) {
+<span class="fc" id="L134">        String[] folders = new String[3 + extra.length];</span>
+<span class="fc" id="L135">        folders[0] = folder;</span>
+<span class="fc" id="L136">        folders[1] = PROJECT_FOLDER + folder;</span>
+<span class="fc" id="L137">        folders[2] = &quot;../&quot; + folder;</span>
+<span class="fc" id="L138">        System.arraycopy(extra, 0, folders, 3, extra.length);</span>
+<span class="fc" id="L139">        return folders;</span>
+    }
+
+    private static BufferedImage find(String baseName, int maxWidth, String[] classpathFolders,
+            String[] fileFolders) {
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">        for (String extension : EXTENSIONS) {</span>
+<span class="fc" id="L145">            String fileName = baseName + extension;</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">            for (String folder : classpathFolders) {</span>
+<span class="fc" id="L147">                URL url = ImageLoader.class.getResource(folder + fileName);</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">                if (url != null) {</span>
+<span class="nc" id="L149">                    BufferedImage image = readFromUrl(url, maxWidth);</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">                    if (image != null) {</span>
+<span class="nc" id="L151">                        return image;</span>
+                    }
+                }
+            }
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">            for (String folder : fileFolders) {</span>
+<span class="fc" id="L156">                File file = new File(folder + fileName);</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">                if (file.isFile()) {</span>
+<span class="fc" id="L158">                    BufferedImage image = read(file, file.getPath(), maxWidth);</span>
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">                    if (image != null) {</span>
+<span class="fc" id="L160">                        return image;</span>
+                    }
+                }
+            }
+        }
+<span class="nc" id="L165">        return null;</span>
+    }
+
+    private static BufferedImage readFromUrl(URL url, int maxWidth) {
+<span class="nc" id="L169">        try (InputStream in = url.openStream()) {</span>
+<span class="nc" id="L170">            return read(in, url.toString(), maxWidth);</span>
+<span class="nc" id="L171">        } catch (IOException e) {</span>
+<span class="nc" id="L172">            warnUnreadable(url.toString(), e);</span>
+<span class="nc" id="L173">            return null;</span>
+        }
+    }
+
+    private static BufferedImage read(Object source, String name, int maxWidth) {
+<span class="fc" id="L178">        try (ImageInputStream in = ImageIO.createImageInputStream(source)) {</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">            if (in == null) {</span>
+<span class="nc" id="L180">                warnUnreadable(name, null);</span>
+<span class="nc" id="L181">                return null;</span>
+            }
+<span class="fc" id="L183">            Iterator&lt;ImageReader&gt; readers = ImageIO.getImageReaders(in);</span>
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">            if (!readers.hasNext()) {</span>
+<span class="nc" id="L185">                warnUnreadable(name, null);</span>
+<span class="nc" id="L186">                return null;</span>
+            }
+<span class="fc" id="L188">            ImageReader reader = readers.next();</span>
+            try {
+<span class="fc" id="L190">                reader.setInput(in, true, true);</span>
+<span class="fc" id="L191">                int step = Math.max(1, (int) Math.ceil(reader.getWidth(0) / (double) maxWidth));</span>
+<span class="fc" id="L192">                ImageReadParam param = reader.getDefaultReadParam();</span>
+<span class="fc" id="L193">                param.setSourceSubsampling(step, step, 0, 0);</span>
+<span class="fc" id="L194">                return reader.read(0, param);</span>
+            } finally {
+<span class="fc" id="L196">                reader.dispose();</span>
+            }
+<span class="nc bnc" id="L198" title="All 4 branches missed.">        } catch (IOException e) {</span>
+<span class="nc" id="L199">            warnUnreadable(name, e);</span>
+<span class="nc" id="L200">            return null;</span>
+        }
+    }
+
+    /**
+     * Deja en el registro de errores una imagen que existe pero no se pudo leer (dañada o con un
+     * formato desconocido), una sola vez por archivo. Es un aviso, no un error del programa: el
+     * juego usa su respaldo. Que una imagen no exista no se registra (muchas son opcionales).
+     */
+    private static void warnUnreadable(String name, IOException cause) {
+<span class="nc bnc" id="L210" title="All 2 branches missed.">        if (WARNED_IMAGES.add(name)) {</span>
+<span class="nc" id="L211">            Log.warning(&quot;ImageLoader.read&quot;, &quot;No se pudo leer la imagen &quot; + name</span>
+<span class="nc bnc" id="L212" title="All 2 branches missed.">                    + (cause == null ? &quot; (formato desconocido o archivo dañado)&quot; : &quot;: &quot; + cause));</span>
+        }
+<span class="nc" id="L214">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

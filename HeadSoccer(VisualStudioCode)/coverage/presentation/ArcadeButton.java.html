@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ArcadeButton.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">ArcadeButton.java</span></div><h1>ArcadeButton.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.GradientPaint;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import javax.swing.JButton;
+
+/**
+ * Botón con estilo arcade/cartoon: gradiente enérgico, bisel 3D,
+ * contornos gruesos y feedback al interactuar.
+ */
+public class ArcadeButton extends JButton {
+
+<span class="nc" id="L22">    private boolean isHovered = false;</span>
+<span class="nc" id="L23">    private boolean isPressed = false;</span>
+    /** Factor del texto respecto a la fuente del botón (crece con la ventana maximizada). */
+<span class="nc" id="L25">    private float textScale = 1f;</span>
+
+    // Paleta al estilo del logo de Head Soccer
+<span class="nc" id="L28">    private static final Color COLOR_TOP_NORMAL = new Color(255, 220, 40);   // Amarillo brillante</span>
+<span class="nc" id="L29">    private static final Color COLOR_BOTTOM_NORMAL = new Color(255, 110, 0);  // Naranja fuego</span>
+<span class="nc" id="L30">    private static final Color COLOR_TOP_HOVER = new Color(255, 240, 90);</span>
+<span class="nc" id="L31">    private static final Color COLOR_BOTTOM_HOVER = new Color(255, 140, 20);</span>
+<span class="nc" id="L32">    private static final Color COLOR_SHADOW = new Color(170, 50, 0);          // Bisel 3D inferior</span>
+<span class="nc" id="L33">    private static final Color COLOR_BORDER = new Color(40, 20, 5);           // Contorno oscuro</span>
+<span class="nc" id="L34">    private static final Color COLOR_TOP_DISABLED = new Color(0xCBD5E1);      // Gris (deshabilitado)</span>
+<span class="nc" id="L35">    private static final Color COLOR_BOTTOM_DISABLED = new Color(0x94A3B8);</span>
+<span class="nc" id="L36">    private static final Color COLOR_SHADOW_DISABLED = new Color(0x64748B);</span>
+
+    /**
+     * Tamaño estándar (en el tamaño base de la ventana) de los botones de navegación inferiores
+     * de las pantallas: RETURN, NEXT, PLAY, SHOP, ITEMS. Cabe con holgura una palabra de hasta 6
+     * letras. Los ubica {@link BackgroundPanel#layoutNavButtons}.
+     */
+    public static final int NAV_BUTTON_WIDTH = 184;
+    public static final int NAV_BUTTON_HEIGHT = 50;
+    /** Fuente de todos los botones arcade, incluidos los de navegación. */
+<span class="nc" id="L46">    private static final Font ARCADE_FONT = new Font(&quot;Impact&quot;, Font.ITALIC, 24);</span>
+
+    /**
+     * @param text texto corto en mayúsculas (RETURN, NEXT, PLAY, SHOP, ITEMS)
+     * @return botón de navegación inferior con el tamaño y la fuente estándar
+     */
+    public static ArcadeButton navigation(String text) {
+<span class="nc" id="L53">        return new ArcadeButton(text);</span>
+    }
+
+    public ArcadeButton(String text) {
+<span class="nc" id="L57">        super(text);</span>
+<span class="nc" id="L58">        setContentAreaFilled(false);</span>
+<span class="nc" id="L59">        setFocusPainted(false);</span>
+<span class="nc" id="L60">        setBorderPainted(false);</span>
+<span class="nc" id="L61">        setOpaque(false);</span>
+<span class="nc" id="L62">        setCursor(new Cursor(Cursor.HAND_CURSOR));</span>
+        
+        // Tipografía gruesa y deportiva
+<span class="nc" id="L65">        setFont(ARCADE_FONT);</span>
+<span class="nc" id="L66">        setForeground(Color.WHITE);</span>
+
+<span class="nc" id="L68">        addMouseListener(new MouseAdapter() {</span>
+            @Override
+            public void mouseEntered(MouseEvent e) {
+<span class="nc" id="L71">                isHovered = true;</span>
+<span class="nc" id="L72">                repaint();</span>
+<span class="nc" id="L73">            }</span>
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+<span class="nc" id="L77">                isHovered = false;</span>
+<span class="nc" id="L78">                isPressed = false;</span>
+<span class="nc" id="L79">                repaint();</span>
+<span class="nc" id="L80">            }</span>
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+<span class="nc" id="L84">                isPressed = true;</span>
+<span class="nc" id="L85">                repaint();</span>
+<span class="nc" id="L86">            }</span>
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+<span class="nc" id="L90">                isPressed = false;</span>
+<span class="nc" id="L91">                repaint();</span>
+<span class="nc" id="L92">            }</span>
+        });
+<span class="nc" id="L94">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L98">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L99">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L100">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+
+<span class="nc" id="L102">        int w = getWidth() - 8;</span>
+<span class="nc" id="L103">        int h = getHeight() - 10;</span>
+<span class="nc" id="L104">        int x = 4;</span>
+        // Si se presiona, el botón baja 3px simulando el clic físico
+<span class="nc bnc" id="L106" title="All 2 branches missed.">        int y = isPressed ? 7 : 3;</span>
+<span class="nc" id="L107">        int arc = 28;</span>
+
+        // 1. Sombra / Bisel 3D inferior (le da profundidad)
+<span class="nc bnc" id="L110" title="All 2 branches missed.">        if (!isPressed) {</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">            g2.setColor(isEnabled() ? COLOR_SHADOW : COLOR_SHADOW_DISABLED);</span>
+<span class="nc" id="L112">            g2.fillRoundRect(x, y + 5, w, h, arc, arc);</span>
+        }
+
+        // 2. Fondo con gradiente dinámico (gris si está deshabilitado)
+<span class="nc" id="L116">        boolean enabled = isEnabled();</span>
+<span class="nc bnc" id="L117" title="All 4 branches missed.">        Color cTop = !enabled ? COLOR_TOP_DISABLED : isHovered ? COLOR_TOP_HOVER : COLOR_TOP_NORMAL;</span>
+<span class="nc bnc" id="L118" title="All 4 branches missed.">        Color cBottom = !enabled ? COLOR_BOTTOM_DISABLED : isHovered ? COLOR_BOTTOM_HOVER : COLOR_BOTTOM_NORMAL;</span>
+<span class="nc" id="L119">        g2.setPaint(new GradientPaint(0, y, cTop, 0, y + h, cBottom));</span>
+<span class="nc" id="L120">        g2.fillRoundRect(x, y, w, h, arc, arc);</span>
+
+        // 3. Brillo superior (specular gloss arcade)
+<span class="nc" id="L123">        g2.setPaint(new GradientPaint(0, y, new Color(255, 255, 255, 140), 0, y + (h / 2), new Color(255, 255, 255, 0)));</span>
+<span class="nc" id="L124">        g2.fillRoundRect(x + 3, y + 2, w - 6, h / 2, arc - 4, arc - 4);</span>
+
+        // 4. Borde oscuro exterior grueso
+<span class="nc" id="L127">        g2.setColor(COLOR_BORDER);</span>
+<span class="nc" id="L128">        g2.setStroke(new BasicStroke(3.5f));</span>
+<span class="nc" id="L129">        g2.drawRoundRect(x, y, w, h, arc, arc);</span>
+
+        // 5. Dibujar texto con sombra oscura
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        if (textScale != 1f) {</span>
+<span class="nc" id="L133">            g2.setFont(getFont().deriveFont(getFont().getSize2D() * textScale));</span>
+        }
+<span class="nc" id="L135">        FontMetrics fm = g2.getFontMetrics();</span>
+<span class="nc" id="L136">        int textX = (getWidth() - fm.stringWidth(getText())) / 2;</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        int textY = ((getHeight() - fm.getHeight()) / 2) + fm.getAscent() + (isPressed ? 3 : 0);</span>
+
+        // Sombra del texto
+<span class="nc" id="L140">        g2.setColor(new Color(40, 10, 0, 220));</span>
+<span class="nc" id="L141">        g2.drawString(getText(), textX + 2, textY + 2);</span>
+
+        // Texto principal
+<span class="nc" id="L144">        g2.setColor(Color.WHITE);</span>
+<span class="nc" id="L145">        g2.drawString(getText(), textX, textY);</span>
+
+<span class="nc" id="L147">        g2.dispose();</span>
+<span class="nc" id="L148">    }</span>
+
+    /** Agranda (o reduce) el texto respecto a la fuente del botón; 1 lo deja igual. */
+    public void setTextScale(float textScale) {
+<span class="nc bnc" id="L152" title="All 2 branches missed.">        if (this.textScale != textScale) {</span>
+<span class="nc" id="L153">            this.textScale = textScale;</span>
+<span class="nc" id="L154">            repaint();</span>
+        }
+<span class="nc" id="L156">    }</span>
+
+    /** Deshabilitado se ve gris y sin cursor de mano. */
+    @Override
+    public void setEnabled(boolean enabled) {
+<span class="nc" id="L161">        super.setEnabled(enabled);</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        setCursor(Cursor.getPredefinedCursor(enabled ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));</span>
+<span class="nc" id="L163">        repaint();</span>
+<span class="nc" id="L164">    }</span>
+
+    /** El texto arcade va siempre en mayúsculas, también si cambia después (p. ej. Pausa → Reanudar). */
+    @Override
+    public void setText(String text) {
+<span class="nc bnc" id="L169" title="All 2 branches missed.">        super.setText(text == null ? null : text.toUpperCase());</span>
+<span class="nc" id="L170">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

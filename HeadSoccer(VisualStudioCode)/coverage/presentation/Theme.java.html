@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Theme.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">Theme.java</span></div><h1>Theme.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Color;
+import java.awt.Font;
+
+/**
+ * Paleta, tipografía y espaciado de menús, HUD y diálogos.
+ */
+public final class Theme {
+
+<span class="nc" id="L11">    public static final Color PRIMARY = new Color(0x1E293B);</span>
+<span class="nc" id="L12">    public static final Color PRIMARY_HOVER = new Color(0x334155);</span>
+<span class="nc" id="L13">    public static final Color PRIMARY_PRESSED = new Color(0x0F172A);</span>
+<span class="nc" id="L14">    public static final Color SURFACE = new Color(0xF8FAFC);</span>
+<span class="nc" id="L15">    public static final Color SURFACE_ALT = new Color(0xE2E8F0);</span>
+<span class="nc" id="L16">    public static final Color TEXT_ON_LIGHT = new Color(0x0F172A);</span>
+<span class="nc" id="L17">    public static final Color TEXT_ON_DARK = new Color(0xF8FAFC);</span>
+<span class="nc" id="L18">    public static final Color ACCENT = new Color(0x38BDF8);</span>
+<span class="nc" id="L19">    public static final Color ACCENT_HOVER = new Color(0x7DD3FC);</span>
+<span class="nc" id="L20">    public static final Color ACCENT_PRESSED = new Color(0x0EA5E9);</span>
+<span class="nc" id="L21">    public static final Color DISABLED = new Color(0x94A3B8);</span>
+<span class="nc" id="L22">    public static final Color BORDER = new Color(0x475569);</span>
+<span class="nc" id="L23">    public static final Color FALLBACK_BACKGROUND = new Color(20, 60, 30);</span>
+
+    /** Sombra suave bajo los títulos de sección para que se lean sobre el fondo. */
+<span class="nc" id="L26">    public static final Color TEXT_SHADOW = new Color(15, 23, 42, 160);</span>
+
+    /** HUD del partido: tarjetas oscuras translúcidas sobre la escena. */
+<span class="nc" id="L29">    public static final Color HUD_CARD = new Color(15, 23, 42, 190);</span>
+<span class="nc" id="L30">    public static final Color HUD_CARD_BORDER = new Color(148, 163, 184, 120);</span>
+<span class="nc" id="L31">    public static final Color HUD_PILL = new Color(56, 189, 248, 60);</span>
+<span class="nc" id="L32">    public static final Color PLAYER_ONE = new Color(0xFF9800);</span>
+<span class="nc" id="L33">    public static final Color PLAYER_TWO = new Color(255, 90, 60);</span>
+<span class="nc" id="L34">    public static final Color ENERGY_TRACK = new Color(255, 255, 255, 40);</span>
+
+    /** Barra de poder: mismo tono para ambos jugadores, distinto de la energía. */
+<span class="nc" id="L37">    public static final Color POWER = new Color(0xFBBF24);</span>
+    /** Texto del efecto que sufre un jugador en el HUD (alerta). */
+<span class="nc" id="L39">    public static final Color EFFECT_ALERT = new Color(0xF87171);</span>
+    /** Verde de lo adquirido en la tienda y el inventario (sello, &quot;Ya es tuyo&quot;, puntos). */
+<span class="nc" id="L41">    public static final Color OWNED = new Color(0x22C55E);</span>
+    /** Punto indicador neutro de los carruseles. */
+<span class="nc" id="L43">    public static final Color DOT_NEUTRAL = new Color(203, 213, 225, 150);</span>
+<span class="nc" id="L44">    public static final Color TEXT_MUTED = new Color(0xCBD5E1);</span>
+    /** Velo oscuro sobre la cancha mientras el partido está en pausa. */
+<span class="nc" id="L46">    public static final Color PAUSE_VEIL = new Color(15, 23, 42, 150);</span>
+    /** Texto secundario (leyendas, pistas) sobre superficies claras. */
+<span class="nc" id="L48">    public static final Color TEXT_SUBTLE = new Color(0x475569);</span>
+    /** Texto negro sobre el césped claro de la selección de jugadores. */
+<span class="nc" id="L50">    public static final Color TEXT_BLACK = new Color(0x000000);</span>
+
+    public static final String FONT_FAMILY = &quot;SansSerif&quot;;
+
+    /** Goles del marcador. */
+<span class="nc" id="L55">    public static final Font SCORE = new Font(FONT_FAMILY, Font.BOLD, 48);</span>
+<span class="nc" id="L56">    public static final Font TITLE = new Font(FONT_FAMILY, Font.BOLD, 32);</span>
+<span class="nc" id="L57">    public static final Font SUBTITLE = new Font(FONT_FAMILY, Font.BOLD, 20);</span>
+
+    /** Títulos de sección y datos del perfil: misma escala para todos. */
+<span class="nc" id="L60">    public static final Font SECTION = new Font(FONT_FAMILY, Font.BOLD, 16);</span>
+<span class="nc" id="L61">    public static final Font BODY = new Font(FONT_FAMILY, Font.PLAIN, 14);</span>
+<span class="nc" id="L62">    public static final Font BODY_BOLD = new Font(FONT_FAMILY, Font.BOLD, 14);</span>
+<span class="nc" id="L63">    public static final Font LABEL = new Font(FONT_FAMILY, Font.BOLD, 12);</span>
+    
+    /** Botones arcade compactos del HUD. */
+<span class="nc" id="L66">    public static final Font HUD_BUTTON = new Font(&quot;Impact&quot;, Font.ITALIC, 16);</span>
+
+    public static final int SPACE_8 = 8;
+    public static final int SPACE_16 = 16;
+    public static final int SPACE_24 = 24;
+    public static final int SPACE_32 = 32;
+    public static final int SPACE_48 = 48;
+
+    public static final int RADIUS = 16;
+
+    private Theme() {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

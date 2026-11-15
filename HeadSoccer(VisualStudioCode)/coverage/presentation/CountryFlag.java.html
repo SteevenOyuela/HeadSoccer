@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CountryFlag.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CountryFlag.java</span></div><h1>CountryFlag.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.swing.JComponent;
+
+/**
+ * Bandera de un país de {@link domain.HeadSoccer#COUNTRIES}, leída de
+ * {@value ImageLoader#FLAG_FOLDER} (el archivo lo da {@link PowerVisual#getFlagFile()}):
+ * esquinas redondeadas y un borde fino oscuro para que se lea sobre las tarjetas oscuras del HUD.
+ * &lt;p&gt;Las imágenes se cargan de forma perezosa y quedan en caché, igual que las copias escaladas a
+ * cada tamaño (no se crean imágenes en cada cuadro). La imagen se estira al recuadro pedido, sin
+ * recortarla (a estos tamaños la deformación no se nota). Un país desconocido o sin archivo se
+ * muestra como una bandera gris.
+ */
+public class CountryFlag extends JComponent {
+
+    public static final int DEFAULT_WIDTH = 36;
+    public static final int DEFAULT_HEIGHT = 24;
+    private static final float CORNER = 6f;
+<span class="fc" id="L31">    private static final Color EDGE = new Color(15, 23, 42, 150);</span>
+<span class="fc" id="L32">    private static final Color UNKNOWN = new Color(0x94A3B8);</span>
+<span class="fc" id="L33">    private static final BasicStroke EDGE_STROKE = new BasicStroke(1f);</span>
+
+    /** Imagen de la bandera de cada país, ya leída (o {@link #MISSING} si no hay). */
+<span class="fc" id="L36">    private static final Map&lt;String, BufferedImage&gt; FLAGS = new ConcurrentHashMap&lt;&gt;();</span>
+    /** Copias escaladas, con clave &quot;país@anchoxalto&quot; en píxeles de pantalla. */
+<span class="fc" id="L38">    private static final Map&lt;String, BufferedImage&gt; SCALED = new ConcurrentHashMap&lt;&gt;();</span>
+    /** Marca en caché de un país sin bandera (ConcurrentHashMap no acepta null). */
+<span class="fc" id="L40">    private static final BufferedImage MISSING = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);</span>
+
+    private String country;
+
+<span class="nc" id="L44">    public CountryFlag() {</span>
+<span class="nc" id="L45">        setOpaque(false);</span>
+<span class="nc" id="L46">        Dimension size = new Dimension(DEFAULT_WIDTH, DEFAULT_HEIGHT);</span>
+<span class="nc" id="L47">        setPreferredSize(size);</span>
+<span class="nc" id="L48">        setMinimumSize(size);</span>
+<span class="nc" id="L49">        setMaximumSize(size);</span>
+<span class="nc" id="L50">    }</span>
+
+    /** Cambia el país de la bandera (sin repintar si no cambió). */
+    public void setCountry(String country) {
+<span class="nc bnc" id="L54" title="All 6 branches missed.">        if (country == null ? this.country != null : !country.equals(this.country)) {</span>
+<span class="nc" id="L55">            this.country = country;</span>
+<span class="nc" id="L56">            setToolTipText(country);</span>
+<span class="nc" id="L57">            repaint();</span>
+        }
+<span class="nc" id="L59">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc bnc" id="L63" title="All 4 branches missed.">        if (country == null || country.isEmpty()) {</span>
+<span class="nc" id="L64">            return;</span>
+        }
+<span class="nc" id="L66">        int w = Math.min(getWidth(), DEFAULT_WIDTH);</span>
+<span class="nc" id="L67">        int h = Math.min(getHeight(), DEFAULT_HEIGHT);</span>
+<span class="nc" id="L68">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L69">        paintFlag(g2, country, (getWidth() - w) / 2f, (getHeight() - h) / 2f, w, h);</span>
+<span class="nc" id="L70">        g2.dispose();</span>
+<span class="nc" id="L71">    }</span>
+
+    /** Dibuja la bandera del país en el rectángulo dado. */
+    public static void paintFlag(Graphics2D g, String country, float x, float y, float w, float h) {
+<span class="nc bnc" id="L75" title="All 4 branches missed.">        if (w &lt;= 0 || h &lt;= 0) {</span>
+<span class="nc" id="L76">            return;</span>
+        }
+<span class="nc" id="L78">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L79">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L80">        g2.clip(new RoundRectangle2D.Float(x, y, w, h, CORNER, CORNER));</span>
+<span class="nc" id="L81">        BufferedImage image = scaledFlag(country, g2.getTransform(), w, h);</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        if (image == null) {</span>
+<span class="nc" id="L83">            g2.setColor(UNKNOWN);</span>
+<span class="nc" id="L84">            g2.fill(new Rectangle2D.Float(x, y, w, h));</span>
+        } else {
+<span class="nc" id="L86">            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);</span>
+<span class="nc" id="L87">            AffineTransform place = new AffineTransform(w / image.getWidth(), 0, 0, h / image.getHeight(), x, y);</span>
+<span class="nc" id="L88">            g2.drawImage(image, place, null);</span>
+        }
+<span class="nc" id="L90">        g2.dispose();</span>
+
+<span class="nc" id="L92">        Graphics2D border = (Graphics2D) g.create();</span>
+<span class="nc" id="L93">        border.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L94">        border.setColor(EDGE);</span>
+<span class="nc" id="L95">        border.setStroke(EDGE_STROKE);</span>
+<span class="nc" id="L96">        border.draw(new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, w - 1, h - 1, CORNER, CORNER));</span>
+<span class="nc" id="L97">        border.dispose();</span>
+<span class="nc" id="L98">    }</span>
+
+    /** @return true si el país tiene su bandera en {@value ImageLoader#FLAG_FOLDER} */
+    public static boolean hasFlagFile(String country) {
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        return flag(country) != null;</span>
+    }
+
+    /** Carga las banderas de todos los países (para llamarlo en segundo plano). */
+    static void preload() {
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        for (PowerVisual visual : PowerVisual.values()) {</span>
+<span class="nc" id="L108">            flag(visual.getCountry());</span>
+        }
+<span class="nc" id="L110">    }</span>
+
+    /** @return la bandera original del país (en caché), o null si no existe el país o el archivo */
+    private static BufferedImage flag(String country) {
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (country == null) {</span>
+<span class="fc" id="L115">            return null;</span>
+        }
+<span class="fc" id="L117">        BufferedImage image = FLAGS.computeIfAbsent(country, key -&gt; {</span>
+<span class="fc" id="L118">            PowerVisual visual = PowerVisual.byCountry(key);</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">            BufferedImage loaded = visual == null ? null : ImageLoader.loadFlag(visual.getFlagFile());</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">            return loaded == null ? MISSING : loaded;</span>
+        });
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        return image == MISSING ? null : image;</span>
+    }
+
+    /**
+     * @return la bandera escalada con buena calidad al tamaño en píxeles de pantalla que ocupará el
+     *         recuadro (tiene en cuenta la escala de {@code transform}), en caché por tamaño
+     */
+    private static BufferedImage scaledFlag(String country, AffineTransform transform, float w, float h) {
+<span class="nc" id="L130">        BufferedImage source = flag(country);</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">        if (source == null) {</span>
+<span class="nc" id="L132">            return null;</span>
+        }
+<span class="nc" id="L134">        double sx = Math.hypot(transform.getScaleX(), transform.getShearY());</span>
+<span class="nc" id="L135">        double sy = Math.hypot(transform.getShearX(), transform.getScaleY());</span>
+<span class="nc" id="L136">        int pw = Math.max(1, (int) Math.round(w * sx));</span>
+<span class="nc" id="L137">        int ph = Math.max(1, (int) Math.round(h * sy));</span>
+<span class="nc" id="L138">        return SCALED.computeIfAbsent(country + &quot;@&quot; + pw + &quot;x&quot; + ph,</span>
+<span class="nc" id="L139">                key -&gt; CharacterImages.scale(source, pw, ph));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

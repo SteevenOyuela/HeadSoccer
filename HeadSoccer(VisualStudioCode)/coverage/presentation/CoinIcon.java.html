@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CoinIcon.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CoinIcon.java</span></div><h1>CoinIcon.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.swing.Icon;
+
+/**
+ * Moneda del juego: la imagen {@value #COIN_FILE}.jpg de {@value ImageLoader#ICON_FOLDER}. Se usa
+ * como ícono de un JLabel (monedas del perfil, píldoras de la Tienda y las Mejoras) o se pinta
+ * directo en una tarjeta con {@link #paint}.
+ * &lt;p&gt;El fondo magenta se quita con {@link MagentaKey#removeAll} (no desde los bordes): la moneda
+ * tiene un hueco cuadrado en el centro cuyo magenta no toca el borde y también debe quedar
+ * transparente. Luego se recorta y se centra en un cuadrado ({@link CharacterImages#cropToSquare}).
+ * La imagen se carga una vez y cada tamaño escalado queda en caché (no se crean imágenes por
+ * cuadro). Si falta el archivo, no se dibuja nada.
+ */
+public class CoinIcon implements Icon {
+
+    static final String COIN_FILE = &quot;coin&quot;;
+
+    private static volatile BufferedImage source;
+    private static volatile boolean loaded;
+<span class="fc" id="L28">    private static final Map&lt;Integer, BufferedImage&gt; SCALED = new ConcurrentHashMap&lt;&gt;();</span>
+
+    private final int size;
+
+<span class="nc" id="L32">    public CoinIcon(int size) {</span>
+<span class="nc" id="L33">        this.size = size;</span>
+<span class="nc" id="L34">    }</span>
+
+    @Override
+    public void paintIcon(Component c, Graphics g, int x, int y) {
+<span class="nc" id="L38">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L39">        paint(g2, x, y, size);</span>
+<span class="nc" id="L40">        g2.dispose();</span>
+<span class="nc" id="L41">    }</span>
+
+    /** Pinta una moneda de {@code size} px con su esquina superior izquierda en (x, y). */
+    public static void paint(Graphics2D g2, int x, int y, int size) {
+        // Se escala a los píxeles reales del dispositivo para que no se vea borrosa al maximizar.
+<span class="fc" id="L46">        double deviceScale = Math.max(1, g2.getTransform().getScaleX());</span>
+<span class="fc" id="L47">        BufferedImage image = scaled((int) Math.round(size * deviceScale));</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        if (image == null) {</span>
+<span class="nc" id="L49">            return;</span>
+        }
+<span class="fc" id="L51">        Object old = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);</span>
+<span class="fc" id="L52">        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);</span>
+<span class="fc" id="L53">        g2.drawImage(image, x, y, size, size, null);</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">        if (old != null) {</span>
+<span class="nc" id="L55">            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, old);</span>
+        }
+<span class="fc" id="L57">    }</span>
+
+    /** Carga la imagen en segundo plano (para que el primer dibujo no lea el disco). */
+    static void preload() {
+<span class="nc" id="L61">        Thread thread = new Thread(CoinIcon::source, &quot;carga-moneda&quot;);</span>
+<span class="nc" id="L62">        thread.setDaemon(true);</span>
+<span class="nc" id="L63">        thread.start();</span>
+<span class="nc" id="L64">    }</span>
+
+    /** @return la moneda escalada a {@code px} (en caché por tamaño), o null si falta el archivo */
+    private static BufferedImage scaled(int px) {
+<span class="fc" id="L68">        BufferedImage coin = source();</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        if (coin == null) {</span>
+<span class="nc" id="L70">            return null;</span>
+        }
+<span class="fc" id="L72">        int clamped = Math.max(1, px);</span>
+<span class="fc" id="L73">        return SCALED.computeIfAbsent(clamped, key -&gt; CharacterImages.scale(coin, clamped, clamped));</span>
+    }
+
+    private static BufferedImage source() {
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (!loaded) {</span>
+<span class="fc" id="L78">            synchronized (CoinIcon.class) {</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                if (!loaded) {</span>
+<span class="fc" id="L80">                    BufferedImage raw = ImageLoader.loadIcon(COIN_FILE);</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                    source = raw != null ? CharacterImages.cropToSquare(MagentaKey.removeAll(raw)) : null;</span>
+<span class="fc" id="L82">                    loaded = true;</span>
+                }
+<span class="fc" id="L84">            }</span>
+        }
+<span class="fc" id="L86">        return source;</span>
+    }
+
+    @Override
+    public int getIconWidth() {
+<span class="nc" id="L91">        return size;</span>
+    }
+
+    @Override
+    public int getIconHeight() {
+<span class="nc" id="L96">        return size;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

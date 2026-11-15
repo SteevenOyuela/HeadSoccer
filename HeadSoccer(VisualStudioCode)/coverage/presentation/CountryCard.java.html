@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CountryCard.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CountryCard.java</span></div><h1>CountryCard.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import domain.Log;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import javax.swing.JComponent;
+
+/**
+ * Tarjeta seleccionable de un país en {@link CountrySelectPanel}. Arriba, el ícono de su tiro de
+ * poder (≈40 % del alto) con el nombre del país y &quot;Tiro · Daño N&quot; a su lado, y la bandera en la
+ * esquina superior derecha; abajo, el efecto en rojo (nombre y duración) y, tras un espacio, qué
+ * hace, en letra más grande y con una barrita del color del país.
+ * Los textos salen del dominio; los que no caben se recortan con &quot;…&quot; (la descripción completa
+ * queda en el tooltip). Las fuentes se ajustan al alto de la tarjeta, así que se ve bien con 2 o
+ * con 3 filas (por ejemplo, con un 7.º país).
+ * &lt;p&gt;Estados: normal, hover (borde claro), seleccionada (borde del color del país) y marcada con
+ * una etiqueta (por ejemplo &quot;J1&quot; en el turno del Jugador 2), que NO la bloquea.
+ */
+public class CountryCard extends JComponent {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Fracción del alto que ocupa la franja superior (ícono, nombre y tiro). */
+    private static final double TOP_BAND = 0.38;
+    private static final double PADDING = 0.06;
+    /** Fuentes en caché por tamaño: se crean una vez, no en cada repintado. */
+<span class="nc" id="L44">    private static final Map&lt;Integer, Font&gt; BOLD_FONTS = new HashMap&lt;&gt;();</span>
+    private static final int MIN_FONT = 9;
+    /** Espacio entre la línea del efecto y su descripción, en renglones. */
+    private static final float DESCRIPTION_GAP = 0.4f;
+    /** La descripción se escribe más grande que la línea del efecto. */
+    private static final float DESCRIPTION_SCALE = 1.2f;
+    private static final int DESCRIPTION_LINES = 3;
+
+    private final String country;
+    private final PowerVisual visual;
+    private final String title;
+    private final String effectLine;
+    private final String effectDescription;
+    private boolean selected;
+    private boolean hovered;
+    /** Etiqueta en la esquina (por ejemplo &quot;J1&quot;); null si no hay. No bloquea la tarjeta. */
+    private String badge;
+
+<span class="nc" id="L62">    public CountryCard(String country, Consumer&lt;String&gt; onSelect) {</span>
+<span class="nc" id="L63">        this.country = country;</span>
+<span class="nc" id="L64">        this.visual = PowerVisual.byCountry(country);</span>
+        String shot;
+        String effect;
+        String description;
+        try {
+<span class="nc" id="L69">            shot = HeadSoccer.getCountrySkillName(country) + &quot; · Daño &quot; + HeadSoccer.getCountryShotDamage(country);</span>
+<span class="nc" id="L70">            effect = HeadSoccer.getCountryEffectName(country) + &quot; &quot;</span>
+<span class="nc" id="L71">                    + formatSeconds(HeadSoccer.getCountryEffectDuration(country)) + &quot; s&quot;;</span>
+<span class="nc" id="L72">            description = HeadSoccer.getCountryEffectDescription(country);</span>
+<span class="nc" id="L73">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L74">            Log.record(&quot;CountryCard (&quot; + country + &quot;)&quot;, e);</span>
+<span class="nc" id="L75">            shot = &quot;&quot;;</span>
+<span class="nc" id="L76">            effect = &quot;&quot;;</span>
+<span class="nc" id="L77">            description = &quot;&quot;;</span>
+<span class="nc" id="L78">        }</span>
+<span class="nc" id="L79">        this.title = shot;</span>
+<span class="nc" id="L80">        this.effectLine = &quot;Efecto: &quot; + effect;</span>
+<span class="nc" id="L81">        this.effectDescription = description;</span>
+<span class="nc" id="L82">        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));</span>
+<span class="nc" id="L83">        setToolTipText(&quot;&lt;html&gt;&lt;b&gt;&quot; + country + &quot;&lt;/b&gt; — &quot; + shot + &quot;&lt;br&gt;&quot; + effectLine + &quot;: &quot; + description</span>
+                + &quot;&lt;/html&gt;&quot;);
+<span class="nc" id="L85">        addMouseListener(new MouseAdapter() {</span>
+            @Override
+            public void mouseEntered(MouseEvent e) {
+<span class="nc" id="L88">                hovered = true;</span>
+<span class="nc" id="L89">                repaint();</span>
+<span class="nc" id="L90">            }</span>
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+<span class="nc" id="L94">                hovered = false;</span>
+<span class="nc" id="L95">                repaint();</span>
+<span class="nc" id="L96">            }</span>
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+<span class="nc" id="L100">                onSelect.accept(CountryCard.this.country);</span>
+<span class="nc" id="L101">            }</span>
+        });
+<span class="nc" id="L103">    }</span>
+
+    /** @return &quot;3&quot; para 3.0 y &quot;1.5&quot; para 1.5 */
+    static String formatSeconds(float seconds) {
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        return seconds == Math.rint(seconds) ? String.valueOf(Math.round(seconds))</span>
+<span class="nc" id="L108">                : String.format(Locale.ROOT, &quot;%.1f&quot;, seconds);</span>
+    }
+
+    public String getCountry() {
+<span class="nc" id="L112">        return country;</span>
+    }
+
+    public void setSelected(boolean selected) {
+<span class="nc" id="L116">        this.selected = selected;</span>
+<span class="nc" id="L117">        repaint();</span>
+<span class="nc" id="L118">    }</span>
+
+    /** Muestra {@code label} en la esquina inferior derecha (por ejemplo &quot;J1&quot;); null la quita. */
+    public void setBadge(String label) {
+<span class="nc" id="L122">        this.badge = label;</span>
+<span class="nc" id="L123">        repaint();</span>
+<span class="nc" id="L124">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L128">        int w = getWidth();</span>
+<span class="nc" id="L129">        int h = getHeight();</span>
+<span class="nc bnc" id="L130" title="All 4 branches missed.">        if (w &lt;= 0 || h &lt;= 0) {</span>
+<span class="nc" id="L131">            return;</span>
+        }
+<span class="nc" id="L133">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L134">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L135">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc" id="L136">        Shape card = new RoundRectangle2D.Float(1, 1, w - 2, h - 2, Theme.RADIUS, Theme.RADIUS);</span>
+<span class="nc" id="L137">        g2.setColor(Theme.HUD_CARD);</span>
+<span class="nc" id="L138">        g2.fill(card);</span>
+
+<span class="nc" id="L140">        int pad = Math.max(4, (int) Math.round(h * PADDING));</span>
+<span class="nc" id="L141">        int band = (int) Math.round(h * TOP_BAND);</span>
+<span class="nc" id="L142">        int iconSize = Math.max(8, band - pad);</span>
+<span class="nc bnc" id="L143" title="All 2 branches missed.">        if (visual != null) {</span>
+<span class="nc" id="L144">            BufferedImage icon = PowerIcons.icon(visual, iconSize);</span>
+<span class="nc" id="L145">            g2.drawImage(icon, pad, pad, null);</span>
+        }
+
+        // Bandera en la esquina superior derecha.
+<span class="nc" id="L149">        int flagH = Math.max(10, (int) Math.round(band * 0.42));</span>
+<span class="nc" id="L150">        int flagW = Math.round(flagH * 1.5f);</span>
+<span class="nc" id="L151">        CountryFlag.paintFlag(g2, country, w - pad - flagW, pad, flagW, flagH);</span>
+
+        // Nombre del país y &quot;Tiro · Daño N&quot; junto al ícono (dejando lugar a la etiqueta &quot;J1&quot;).
+<span class="nc" id="L154">        int textX = pad + iconSize + pad;</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">        int topWidth = w - pad - flagW - pad - textX - (badge != null ? flagW : 0);</span>
+<span class="nc" id="L156">        Font nameFont = font(BOLD_FONTS, Font.BOLD, band * 0.36f);</span>
+<span class="nc" id="L157">        Font shotFont = font(BOLD_FONTS, Font.BOLD, band * 0.27f);</span>
+<span class="nc" id="L158">        g2.setFont(nameFont);</span>
+<span class="nc" id="L159">        FontMetrics nameMetrics = g2.getFontMetrics();</span>
+<span class="nc" id="L160">        int nameBaseline = pad + nameMetrics.getAscent();</span>
+<span class="nc bnc" id="L161" title="All 2 branches missed.">        g2.setColor(selected ? accent() : Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L162">        g2.drawString(fitText(country, nameMetrics, topWidth), textX, nameBaseline);</span>
+<span class="nc" id="L163">        g2.setFont(shotFont);</span>
+<span class="nc" id="L164">        FontMetrics shotMetrics = g2.getFontMetrics();</span>
+<span class="nc" id="L165">        g2.setColor(Theme.POWER);</span>
+<span class="nc" id="L166">        g2.drawString(fitText(title, shotMetrics, w - pad - textX), textX,</span>
+<span class="nc" id="L167">                nameBaseline + nameMetrics.getDescent() + shotMetrics.getAscent());</span>
+
+        // Debajo: el efecto en rojo, un espacio y qué hace (más grande, hasta 3 renglones).
+<span class="nc" id="L170">        int lineAreaTop = pad + band;</span>
+<span class="nc" id="L171">        int lineAreaHeight = h - pad - lineAreaTop;</span>
+<span class="nc" id="L172">        float lineSize = lineAreaHeight</span>
+                / ((1 + DESCRIPTION_GAP + DESCRIPTION_LINES * DESCRIPTION_SCALE) * 1.3f);
+<span class="nc" id="L174">        Font effectFont = font(BOLD_FONTS, Font.BOLD, lineSize);</span>
+<span class="nc" id="L175">        Font descriptionFont = font(BOLD_FONTS, Font.BOLD, lineSize * DESCRIPTION_SCALE);</span>
+<span class="nc" id="L176">        int textWidth = w - 2 * pad;</span>
+<span class="nc" id="L177">        g2.setFont(effectFont);</span>
+<span class="nc" id="L178">        FontMetrics effectMetrics = g2.getFontMetrics();</span>
+<span class="nc" id="L179">        int baseline = lineAreaTop + effectMetrics.getAscent();</span>
+<span class="nc" id="L180">        g2.setColor(Theme.EFFECT_ALERT);</span>
+<span class="nc" id="L181">        g2.drawString(fitText(effectLine, effectMetrics, textWidth), pad, baseline);</span>
+
+<span class="nc" id="L183">        g2.setFont(descriptionFont);</span>
+<span class="nc" id="L184">        FontMetrics descriptionMetrics = g2.getFontMetrics();</span>
+<span class="nc" id="L185">        int descriptionTop = baseline + effectMetrics.getDescent()</span>
+<span class="nc" id="L186">                + Math.round(effectMetrics.getHeight() * DESCRIPTION_GAP);</span>
+<span class="nc" id="L187">        int barWidth = Math.max(3, pad / 2);</span>
+<span class="nc" id="L188">        int descriptionX = pad + barWidth + pad / 2;</span>
+<span class="nc" id="L189">        int lineHeight = descriptionMetrics.getHeight();</span>
+<span class="nc" id="L190">        g2.setColor(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L191">        int descriptionEnd = drawWrapped(g2, effectDescription, descriptionMetrics, w - pad - descriptionX,</span>
+<span class="nc" id="L192">                descriptionX, descriptionTop + descriptionMetrics.getAscent(), lineHeight, DESCRIPTION_LINES);</span>
+        // Barrita del color del país a la izquierda de la descripción.
+<span class="nc" id="L194">        g2.setColor(accent());</span>
+<span class="nc" id="L195">        g2.fillRoundRect(pad, descriptionTop, barWidth,</span>
+<span class="nc" id="L196">                descriptionEnd - lineHeight + descriptionMetrics.getDescent() - descriptionTop, barWidth, barWidth);</span>
+
+<span class="nc bnc" id="L198" title="All 2 branches missed.">        if (badge != null) {</span>
+<span class="nc" id="L199">            drawBadge(g2, badge, w - pad - flagW - pad, pad, shotFont);</span>
+        }
+<span class="nc" id="L201">        drawBorder(g2, card);</span>
+<span class="nc" id="L202">        g2.dispose();</span>
+<span class="nc" id="L203">    }</span>
+
+    /** Color del país para el nombre y el borde de la tarjeta elegida. */
+    private Color accent() {
+<span class="nc bnc" id="L207" title="All 2 branches missed.">        return visual != null ? visual.getPrimary() : Theme.POWER;</span>
+    }
+
+    /**
+     * Escribe {@code text} en hasta {@code maxLines} renglones partiendo por palabras; si no cabe, el
+     * último renglón termina en &quot;…&quot;.
+     * @return la línea base del renglón siguiente
+     */
+    private static int drawWrapped(Graphics2D g2, String text, FontMetrics metrics, int width, int x, int baseline,
+            int lineHeight, int maxLines) {
+<span class="nc" id="L217">        String rest = text;</span>
+<span class="nc bnc" id="L218" title="All 4 branches missed.">        for (int line = 0; line &lt; maxLines &amp;&amp; !rest.isEmpty(); line++) {</span>
+<span class="nc" id="L219">            String piece = rest;</span>
+<span class="nc bnc" id="L220" title="All 4 branches missed.">            if (metrics.stringWidth(rest) &gt; width &amp;&amp; line &lt; maxLines - 1) {</span>
+<span class="nc" id="L221">                int cut = rest.length();</span>
+<span class="nc bnc" id="L222" title="All 6 branches missed.">                while (cut &gt; 0 &amp;&amp; (rest.charAt(cut - 1) != ' ' || metrics.stringWidth(rest.substring(0, cut - 1)) &gt; width)) {</span>
+<span class="nc" id="L223">                    cut--;</span>
+                }
+<span class="nc bnc" id="L225" title="All 2 branches missed.">                piece = cut &gt; 0 ? rest.substring(0, cut - 1) : fitText(rest, metrics, width);</span>
+<span class="nc bnc" id="L226" title="All 2 branches missed.">                rest = cut &gt; 0 ? rest.substring(cut) : &quot;&quot;;</span>
+<span class="nc" id="L227">            } else {</span>
+<span class="nc" id="L228">                piece = fitText(rest, metrics, width);</span>
+<span class="nc" id="L229">                rest = &quot;&quot;;</span>
+            }
+<span class="nc" id="L231">            g2.drawString(piece, x, baseline);</span>
+<span class="nc" id="L232">            baseline += lineHeight;</span>
+        }
+<span class="nc" id="L234">        return baseline;</span>
+    }
+
+    /** Píldora con la etiqueta en la franja superior, a la izquierda de la bandera (su borde derecho en {@code right}). */
+    private static void drawBadge(Graphics2D g2, String label, int right, int top, Font font) {
+<span class="nc" id="L239">        g2.setFont(font);</span>
+<span class="nc" id="L240">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L241">        int badgeW = metrics.stringWidth(label) + 2 * Theme.SPACE_8;</span>
+<span class="nc" id="L242">        int badgeH = metrics.getHeight() + 2;</span>
+<span class="nc" id="L243">        int bx = right - badgeW;</span>
+<span class="nc" id="L244">        int by = top;</span>
+<span class="nc" id="L245">        g2.setColor(Theme.PLAYER_ONE);</span>
+<span class="nc" id="L246">        g2.fillRoundRect(bx, by, badgeW, badgeH, badgeH, badgeH);</span>
+<span class="nc" id="L247">        g2.setColor(Theme.TEXT_ON_LIGHT);</span>
+<span class="nc" id="L248">        g2.drawString(label, bx + Theme.SPACE_8, by + 1 + metrics.getAscent());</span>
+<span class="nc" id="L249">    }</span>
+
+    private void drawBorder(Graphics2D g2, Shape card) {
+<span class="nc bnc" id="L252" title="All 2 branches missed.">        if (selected) {</span>
+<span class="nc" id="L253">            g2.setColor(accent());</span>
+<span class="nc" id="L254">            g2.setStroke(new BasicStroke(4));</span>
+<span class="nc bnc" id="L255" title="All 2 branches missed.">        } else if (hovered) {</span>
+<span class="nc" id="L256">            g2.setColor(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L257">            g2.setStroke(new BasicStroke(2));</span>
+        } else {
+<span class="nc" id="L259">            g2.setColor(Theme.HUD_CARD_BORDER);</span>
+<span class="nc" id="L260">            g2.setStroke(new BasicStroke(1));</span>
+        }
+<span class="nc" id="L262">        g2.draw(card);</span>
+<span class="nc" id="L263">    }</span>
+
+    /** @return la fuente de la familia del tema en ese tamaño (creada una sola vez por tamaño) */
+    private static Font font(Map&lt;Integer, Font&gt; cache, int style, float size) {
+<span class="nc" id="L267">        int px = Math.max(MIN_FONT, Math.round(size));</span>
+<span class="nc" id="L268">        return cache.computeIfAbsent(px, s -&gt; new Font(Theme.FONT_FAMILY, style, s));</span>
+    }
+
+    /** Recorta el texto con &quot;…&quot; si no cabe en {@code width}. */
+    static String fitText(String text, FontMetrics metrics, int width) {
+<span class="nc bnc" id="L273" title="All 2 branches missed.">        if (metrics.stringWidth(text) &lt;= width) {</span>
+<span class="nc" id="L274">            return text;</span>
+        }
+<span class="nc" id="L276">        String ellipsis = &quot;…&quot;;</span>
+<span class="nc" id="L277">        int end = text.length();</span>
+<span class="nc bnc" id="L278" title="All 4 branches missed.">        while (end &gt; 0 &amp;&amp; metrics.stringWidth(text.substring(0, end) + ellipsis) &gt; width) {</span>
+<span class="nc" id="L279">            end--;</span>
+        }
+<span class="nc" id="L281">        return text.substring(0, end) + ellipsis;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

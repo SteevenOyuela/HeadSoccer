@@ -83,6 +83,16 @@ public class DOPOSoccerException extends Exception {
     public static final String CLASS_REFLECTION_ERROR =
             "No se pudo instanciar dinámicamente la clase de dominio especificada.";
 
+    // ---------- Salvar y abrir partido ----------
+    public static final String NO_MATCH_TO_SAVE =
+            "No hay un partido en curso para guardar (no se ha empezado o ya terminó).";
+    public static final String MATCH_NOT_PAUSED =
+            "Solo se puede guardar el partido mientras está en pausa: pausa el juego e inténtalo de nuevo.";
+    public static final String INVALID_SAVE_FILE =
+            "No se pudo abrir el partido: el archivo no existe, está dañado o es de otra versión del juego.";
+    public static final String SAVE_FILE_OTHER_PROFILE =
+            "Ese partido fue guardado por otro usuario: solo su dueño puede abrirlo.";
+
     // ---------- Errores inesperados ----------
     /** Texto genérico para el usuario; el detalle técnico queda en el registro de errores ({@link Log}). */
     public static final String UNEXPECTED_ERROR =

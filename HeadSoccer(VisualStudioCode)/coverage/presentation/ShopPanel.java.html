@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ShopPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">ShopPanel.java</span></div><h1>ShopPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import domain.Log;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JOptionPane;
+
+/**
+ * Tienda: las monedas del Jugador 1 arriba y, debajo, el carrusel compartido
+ * ({@link CharacterCarousel}) con los personajes que se venden
+ * ({@link HeadSoccer#getShopCharacterIds()}), cada uno en un {@link ShopCharacterCard}. Comprar
+ * pide confirmación; si el dominio rechaza la compra, se muestra su mensaje. &quot;Volver&quot; regresa a
+ * la pantalla desde la que se abrió (el menú, el inventario, o la selección de personaje
+ * conservando lo elegido); &quot;Inventario&quot; lleva al inventario.
+ */
+public class ShopPanel extends CharacterGalleryPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_6&quot;;
+    private static final int COIN_ICON_SIZE = 18;
+
+<span class="nc" id="L23">    private final List&lt;ShopCharacterCard&gt; cards = new ArrayList&lt;&gt;();</span>
+    private final CharacterCarousel carousel;
+    /** Pantalla a la que vuelve &quot;Volver&quot;: MENU, INVENTORY, CHARACTER_SELECT o UPGRADE. */
+<span class="nc" id="L26">    private String returnScreen = HeadSoccerGUI.MENU;</span>
+
+    public ShopPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L29">        super(gui, BACKGROUND_IMAGE, &quot;RETURN&quot;, &quot;ITEMS&quot;);</span>
+<span class="nc" id="L30">        carousel = new CharacterCarousel();</span>
+<span class="nc" id="L31">        setContent(carousel);</span>
+<span class="nc" id="L32">    }</span>
+
+    /**
+     * Prepara la tienda con las monedas y los personajes actuales del perfil; el carrusel arranca
+     * en el primer personaje que aún no se ha comprado (o en el primero si ya se tienen todos).
+     * @param returnScreen pantalla a la que vuelve &quot;Volver&quot;
+     */
+    public void prepareShop(String returnScreen) {
+<span class="nc" id="L40">        this.returnScreen = returnScreen;</span>
+<span class="nc bnc" id="L41" title="All 2 branches missed.">        if (cards.isEmpty()) {</span>
+<span class="nc" id="L42">            createCards();</span>
+        }
+<span class="nc" id="L44">        refreshState();</span>
+<span class="nc" id="L45">        boolean[] owned = new boolean[cards.size()];</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">        for (int i = 0; i &lt; owned.length; i++) {</span>
+<span class="nc" id="L47">            owned[i] = cards.get(i).isOwned();</span>
+        }
+<span class="nc" id="L49">        carousel.setCards(cards, CarouselModel.initialIndex(owned));</span>
+<span class="nc" id="L50">    }</span>
+
+    private void createCards() {
+<span class="nc bnc" id="L53" title="All 2 branches missed.">        for (String id : HeadSoccer.getShopCharacterIds()) {</span>
+<span class="nc" id="L54">            CharacterSkin skin = CharacterSkin.byId(id);</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">            if (skin == null) {</span>
+<span class="nc" id="L56">                continue;</span>
+            }
+            try {
+<span class="nc" id="L59">                cards.add(new ShopCharacterCard(skin, HeadSoccer.getCharacterPrice(id), this::confirmPurchase));</span>
+<span class="nc" id="L60">            } catch (DOPOSoccerException e) {</span>
+                // El id viene del catálogo del dominio: siempre tiene precio.
+<span class="nc" id="L62">                Log.record(&quot;ShopPanel (&quot; + id + &quot;)&quot;, e);</span>
+<span class="nc" id="L63">            }</span>
+        }
+<span class="nc" id="L65">    }</span>
+
+    /** Actualiza las monedas, el estado de cada tarjeta (comprada, alcanza o no) y los puntos. */
+    private void refreshState() {
+<span class="nc" id="L69">        HeadSoccer domain = gui.getDomain();</span>
+<span class="nc" id="L70">        int coins = domain.getCoins();</span>
+<span class="nc" id="L71">        setHeader(&quot;Monedas: &quot; + coins, new CoinIcon(scaled(COIN_ICON_SIZE)));</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">        for (ShopCharacterCard card : cards) {</span>
+<span class="nc" id="L73">            card.update(domain.isCharacterOwned(card.getSkin().getCharacterId()), coins);</span>
+<span class="nc" id="L74">        }</span>
+<span class="nc" id="L75">        carousel.repaint();</span>
+<span class="nc" id="L76">    }</span>
+
+    /**
+     * Pide confirmación y compra el personaje; si el dominio lo rechaza, muestra el motivo. Si sale
+     * bien, el carrusel se queda en ese personaje y su sello aparece con un rebote.
+     */
+    private void confirmPurchase(CharacterSkin skin) {
+        int price;
+        try {
+<span class="nc" id="L85">            price = HeadSoccer.getCharacterPrice(skin.getCharacterId());</span>
+<span class="nc" id="L86">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L87">            showError(e);</span>
+<span class="nc" id="L88">            return;</span>
+<span class="nc" id="L89">        }</span>
+<span class="nc" id="L90">        int option = JOptionPane.showConfirmDialog(this,</span>
+<span class="nc" id="L91">                &quot;¿Comprar &quot; + skin.getDisplayName() + &quot; por &quot; + price + &quot; monedas?&quot;, &quot;Confirmar compra&quot;,</span>
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        if (option != JOptionPane.YES_OPTION) {</span>
+<span class="nc" id="L94">            return;</span>
+        }
+<span class="nc" id="L96">        boolean bought = false;</span>
+        try {
+<span class="nc" id="L98">            gui.getDomain().buyCharacter(skin.getCharacterId());</span>
+<span class="nc" id="L99">            bought = true;</span>
+<span class="nc" id="L100">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L101">            showError(e);</span>
+<span class="nc" id="L102">        }</span>
+<span class="nc" id="L103">        refreshState();</span>
+<span class="nc" id="L104">        gui.refresh();</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">        if (bought) {</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">            for (ShopCharacterCard card : cards) {</span>
+<span class="nc bnc" id="L107" title="All 2 branches missed.">                if (card.getSkin() == skin) {</span>
+<span class="nc" id="L108">                    card.popStamp();</span>
+                }
+<span class="nc" id="L110">            }</span>
+        }
+<span class="nc" id="L112">    }</span>
+
+    private void showError(DOPOSoccerException e) {
+<span class="nc" id="L115">        JOptionPane.showMessageDialog(this, e.getMessage(), &quot;No se pudo comprar&quot;, JOptionPane.ERROR_MESSAGE);</span>
+<span class="nc" id="L116">    }</span>
+
+    @Override
+    protected void onLeftButton() {
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        if (HeadSoccerGUI.CHARACTER_SELECT.equals(returnScreen)) {</span>
+<span class="nc" id="L121">            gui.resumeCharacterSelect();</span>
+<span class="nc bnc" id="L122" title="All 2 branches missed.">        } else if (HeadSoccerGUI.UPGRADE.equals(returnScreen)) {</span>
+<span class="nc" id="L123">            gui.resumeUpgrade();</span>
+<span class="nc bnc" id="L124" title="All 2 branches missed.">        } else if (HeadSoccerGUI.INVENTORY.equals(returnScreen)) {</span>
+<span class="nc" id="L125">            gui.showInventory();</span>
+        } else {
+<span class="nc" id="L127">            gui.showScreen(HeadSoccerGUI.MENU);</span>
+        }
+<span class="nc" id="L129">    }</span>
+
+    @Override
+    protected void onRightButton() {
+<span class="nc" id="L133">        gui.showInventory();</span>
+<span class="nc" id="L134">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

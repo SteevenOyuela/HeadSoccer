@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ShadowLabel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">ShadowLabel.java</span></div><h1>ShadowLabel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import javax.swing.JLabel;
+import javax.swing.SwingConstants;
+
+/**
+ * Etiqueta con una sombra suave de 1 px para que el texto se lea sobre imágenes de fondo.
+ * Respeta la alineación horizontal de {@link JLabel} (izquierda, centro o derecha).
+ */
+public class ShadowLabel extends JLabel {
+
+    public ShadowLabel(String text, Font font, Color color, int horizontalAlignment) {
+<span class="nc" id="L19">        super(text, horizontalAlignment);</span>
+<span class="nc" id="L20">        setFont(font);</span>
+<span class="nc" id="L21">        setForeground(color);</span>
+<span class="nc" id="L22">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L26">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L27">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc" id="L28">        g2.setFont(getFont());</span>
+<span class="nc" id="L29">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L30">        int textWidth = metrics.stringWidth(getText());</span>
+        int x;
+<span class="nc bnc" id="L32" title="All 3 branches missed.">        switch (getHorizontalAlignment()) {</span>
+            case SwingConstants.CENTER:
+<span class="nc" id="L34">                x = (getWidth() - textWidth) / 2;</span>
+<span class="nc" id="L35">                break;</span>
+            case SwingConstants.RIGHT:
+            case SwingConstants.TRAILING:
+<span class="nc" id="L38">                x = getWidth() - textWidth - 1;</span>
+<span class="nc" id="L39">                break;</span>
+            default:
+<span class="nc" id="L41">                x = 0;</span>
+        }
+<span class="nc" id="L43">        int baseline = (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc" id="L44">        g2.setColor(Theme.TEXT_SHADOW);</span>
+<span class="nc" id="L45">        g2.drawString(getText(), x + 1, baseline + 1);</span>
+<span class="nc" id="L46">        g2.setColor(getForeground());</span>
+<span class="nc" id="L47">        g2.drawString(getText(), x, baseline);</span>
+<span class="nc" id="L48">        g2.dispose();</span>
+<span class="nc" id="L49">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -7,6 +7,8 @@ import java.awt.Rectangle;
  */
 public class Soccer extends Ball {
 
+    private static final long serialVersionUID = 1L;
+
     public static final String TYPE = "Clásico";
     public static final float RADIUS = 16.0f;
 

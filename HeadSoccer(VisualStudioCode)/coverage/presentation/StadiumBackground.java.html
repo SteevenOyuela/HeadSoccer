@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StadiumBackground.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">StadiumBackground.java</span></div><h1>StadiumBackground.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.HeadSoccer;
+import java.awt.image.BufferedImage;
+
+/**
+ * Ambientación visual de cada estadio del catálogo del dominio ({@link HeadSoccer#STADIUM_NAMES},
+ * en el mismo orden): imagen de fondo y fila de la línea del suelo.
+ * {@code groundLine} es esa fila como fracción del alto de la imagen, medida sobre cada archivo:
+ * ahí se apoya el suelo de la cancha del dominio. Si cambias una imagen, vuelve a medirla.
+ */
+<span class="nc" id="L12">public enum StadiumBackground {</span>
+<span class="nc" id="L13">    STADIUM_1(0, &quot;Imagen_Capa_3(Estadio1)&quot;, 0.947),</span>
+<span class="nc" id="L14">    STADIUM_2(1, &quot;Imagen_Capa_3(Estadio2)&quot;, 0.947),</span>
+<span class="nc" id="L15">    STADIUM_3(2, &quot;Imagen_Capa_3(Estadio3)&quot;, 0.932),</span>
+<span class="nc" id="L16">    STADIUM_4(3, &quot;Imagen_Capa_3(Estadio4)&quot;, 0.920), </span>
+<span class="nc" id="L17">    STADIUM_5(4, &quot;Imagen_Capa_3(Estadio5)&quot;, 0.874),</span>
+<span class="nc" id="L18">    STADIUM_6(5, &quot;Imagen_Capa_3(Estadio6)&quot;, 0.874),</span>
+<span class="nc" id="L19">    STADIUM_7(6, &quot;Imagen_Capa_3(Estadio7)&quot;, 0.874),</span>
+<span class="nc" id="L20">    STADIUM_8(7, &quot;Imagen_Capa_3(Estadio8)&quot;, 0.931);</span>
+
+    private final String stadiumName;
+    private final String imageName;
+    private final double groundLine;
+    /** Imagen cargada la primera vez que se pide; compartida por la partida y la selección. */
+    private BufferedImage image;
+
+<span class="nc" id="L28">    StadiumBackground(int catalogIndex, String imageName, double groundLine) {</span>
+<span class="nc" id="L29">        this.stadiumName = HeadSoccer.STADIUM_NAMES[catalogIndex];</span>
+<span class="nc" id="L30">        this.imageName = imageName;</span>
+<span class="nc" id="L31">        this.groundLine = groundLine;</span>
+<span class="nc" id="L32">    }</span>
+
+    /** @return nombre del estadio en el dominio (el que recibe {@code createNewMatch}) */
+    public String getStadiumName() {
+<span class="nc" id="L36">        return stadiumName;</span>
+    }
+
+    public double getGroundLine() {
+<span class="nc" id="L40">        return groundLine;</span>
+    }
+
+    /** @return la imagen de fondo, cargada una sola vez; null si no se encuentra el archivo */
+    public BufferedImage getImage() {
+<span class="nc bnc" id="L45" title="All 2 branches missed.">        if (image == null) {</span>
+<span class="nc" id="L46">            image = ImageLoader.load(imageName);</span>
+        }
+<span class="nc" id="L48">        return image;</span>
+    }
+
+    /** @return el fondo del estadio con ese nombre del dominio, o el primero si no existe */
+    public static StadiumBackground byStadiumName(String stadiumName) {
+<span class="nc bnc" id="L53" title="All 2 branches missed.">        for (StadiumBackground stadium : values()) {</span>
+<span class="nc bnc" id="L54" title="All 2 branches missed.">            if (stadium.stadiumName.equals(stadiumName)) {</span>
+<span class="nc" id="L55">                return stadium;</span>
+            }
+        }
+<span class="nc" id="L58">        return STADIUM_1;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

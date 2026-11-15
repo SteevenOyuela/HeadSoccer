@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FormFields.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">FormFields.java</span></div><h1>FormFields.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.GridLayout;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
+
+/**
+ * Campos de formulario con el estilo común de las pantallas de configuración (registro y
+ * selección de jugadores): etiqueta negra sobre su campo, cajas de texto y combos claros.
+ */
+final class FormFields {
+
+    static final int FIELD_HEIGHT = 28;
+    /** Largo máximo de un nombre, para que quepa en las tarjetas del HUD y del perfil. */
+    static final int MAX_NAME_LENGTH = 14;
+
+    private FormFields() {
+    }
+
+    /** Etiqueta en negro encima de su campo, en una columna de dos filas. */
+    static JPanel labeledField(String text, JComponent field) {
+<span class="nc" id="L37">        JLabel label = new JLabel(text, SwingConstants.CENTER);</span>
+<span class="nc" id="L38">        label.setFont(Theme.SECTION);</span>
+<span class="nc" id="L39">        label.setForeground(Theme.TEXT_BLACK);</span>
+
+<span class="nc" id="L41">        JPanel group = new JPanel(new GridLayout(2, 1, 0, 4));</span>
+<span class="nc" id="L42">        group.setOpaque(false);</span>
+<span class="nc" id="L43">        group.add(label);</span>
+<span class="nc" id="L44">        group.add(field);</span>
+<span class="nc" id="L45">        return group;</span>
+    }
+
+    /** Caja de texto centrada que no acepta más de {@code maxLength} caracteres. */
+    static JTextField textField(String text, int maxLength, String tooltip) {
+<span class="nc" id="L50">        JTextField field = new JTextField();</span>
+<span class="nc" id="L51">        field.setFont(Theme.BODY);</span>
+<span class="nc" id="L52">        field.setForeground(Theme.TEXT_ON_LIGHT);</span>
+<span class="nc" id="L53">        field.setBackground(Theme.SURFACE);</span>
+<span class="nc" id="L54">        field.setDisabledTextColor(Theme.TEXT_ON_LIGHT);</span>
+<span class="nc" id="L55">        field.setCaretColor(Theme.TEXT_ON_LIGHT);</span>
+<span class="nc" id="L56">        field.setHorizontalAlignment(SwingConstants.CENTER);</span>
+<span class="nc" id="L57">        field.setPreferredSize(new Dimension(0, FIELD_HEIGHT));</span>
+<span class="nc" id="L58">        field.setBorder(BorderFactory.createCompoundBorder(</span>
+<span class="nc" id="L59">                BorderFactory.createLineBorder(Theme.BORDER, 1),</span>
+<span class="nc" id="L60">                BorderFactory.createEmptyBorder(2, Theme.SPACE_8, 2, Theme.SPACE_8)));</span>
+<span class="nc" id="L61">        field.setToolTipText(tooltip);</span>
+<span class="nc" id="L62">        ((AbstractDocument) field.getDocument()).setDocumentFilter(new MaxLengthFilter(maxLength));</span>
+<span class="nc" id="L63">        field.setText(text);</span>
+<span class="nc" id="L64">        return field;</span>
+    }
+
+    /** Muestra un dato fijo en una caja de texto que no se puede editar (fondo atenuado). */
+    static void makeReadOnly(JTextField field, String tooltip) {
+<span class="nc" id="L69">        field.setEditable(false);</span>
+<span class="nc" id="L70">        field.setFocusable(false);</span>
+<span class="nc" id="L71">        field.setBackground(Theme.SURFACE_ALT);</span>
+<span class="nc" id="L72">        field.setToolTipText(tooltip);</span>
+<span class="nc" id="L73">    }</span>
+
+    /**
+     * Combo de países (país favorito del registro): cada opción se ve con el ícono del tiro a la
+     * izquierda y &quot;País — Poder (DañoTiro)&quot;, por ejemplo &quot;Camerún — Rayo (60)&quot;, pero el valor
+     * elegido sigue siendo solo el país.
+     */
+    static JComboBox&lt;String&gt; countryCombo(String selected) {
+<span class="nc" id="L81">        JComboBox&lt;String&gt; combo = styledCombo(new JComboBox&lt;&gt;(HeadSoccer.COUNTRIES));</span>
+<span class="nc" id="L82">        combo.setRenderer(new CountryRenderer());</span>
+<span class="nc" id="L83">        combo.setSelectedItem(selected);</span>
+<span class="nc" id="L84">        return combo;</span>
+    }
+
+    /** @return &quot;País — Poder (DañoTiro)&quot;; solo el país si no está en el catálogo */
+    static String countryWithSkill(String country) {
+        try {
+<span class="nc" id="L90">            return country + &quot; — &quot; + HeadSoccer.getCountrySkillName(country)</span>
+<span class="nc" id="L91">                    + &quot; (&quot; + HeadSoccer.getCountryShotDamage(country) + &quot;)&quot;;</span>
+<span class="nc" id="L92">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L93">            return country;</span>
+        }
+    }
+
+    /** Muestra cada país con el ícono de su tiro, el nombre del tiro y su daño. */
+    private static final class CountryRenderer extends DefaultListCellRenderer {
+        private static final long serialVersionUID = 1L;
+        private static final int ICON_SIZE = 20;
+        /** Íconos ya escalados (se crean una vez por país). */
+<span class="nc" id="L102">        private static final java.util.Map&lt;PowerVisual, javax.swing.ImageIcon&gt; ICONS = new java.util.HashMap&lt;&gt;();</span>
+
+        @Override
+        public Component getListCellRendererComponent(JList&lt;?&gt; list, Object value, int index, boolean isSelected,
+                boolean cellHasFocus) {
+<span class="nc bnc" id="L107" title="All 2 branches missed.">            String text = value == null ? &quot;&quot; : countryWithSkill(value.toString());</span>
+<span class="nc" id="L108">            super.getListCellRendererComponent(list, text, index, isSelected, cellHasFocus);</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            PowerVisual visual = value == null ? null : PowerVisual.byCountry(value.toString());</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">            setIcon(visual == null ? null : ICONS.computeIfAbsent(visual,</span>
+<span class="nc" id="L111">                    v -&gt; new javax.swing.ImageIcon(PowerIcons.icon(v, ICON_SIZE))));</span>
+<span class="nc" id="L112">            setIconTextGap(Theme.SPACE_8);</span>
+<span class="nc" id="L113">            return this;</span>
+        }
+    }
+
+    static &lt;T&gt; JComboBox&lt;T&gt; styledCombo(JComboBox&lt;T&gt; combo) {
+<span class="nc" id="L118">        combo.setFont(Theme.BODY);</span>
+<span class="nc" id="L119">        combo.setBackground(Theme.SURFACE);</span>
+<span class="nc" id="L120">        combo.setForeground(Theme.TEXT_ON_LIGHT);</span>
+<span class="nc" id="L121">        combo.setMaximumRowCount(8);</span>
+<span class="nc" id="L122">        combo.setPreferredSize(new Dimension(0, FIELD_HEIGHT));</span>
+<span class="nc" id="L123">        return combo;</span>
+    }
+
+    /** Limita la longitud del texto escrito o pegado en una caja de texto. */
+    private static final class MaxLengthFilter extends DocumentFilter {
+        private final int maxLength;
+
+<span class="nc" id="L130">        MaxLengthFilter(int maxLength) {</span>
+<span class="nc" id="L131">            this.maxLength = maxLength;</span>
+<span class="nc" id="L132">        }</span>
+
+        @Override
+        public void insertString(FilterBypass fb, int offset, String text, AttributeSet attrs)
+                throws BadLocationException {
+<span class="nc" id="L137">            replace(fb, offset, 0, text, attrs);</span>
+<span class="nc" id="L138">        }</span>
+
+        @Override
+        public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                throws BadLocationException {
+<span class="nc bnc" id="L143" title="All 2 branches missed.">            if (text == null) {</span>
+<span class="nc" id="L144">                super.replace(fb, offset, length, null, attrs);</span>
+<span class="nc" id="L145">                return;</span>
+            }
+<span class="nc" id="L147">            int room = maxLength - (fb.getDocument().getLength() - length);</span>
+<span class="nc bnc" id="L148" title="All 2 branches missed.">            if (room &gt; 0) {</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">                super.replace(fb, offset, length, text.length() &gt; room ? text.substring(0, room) : text, attrs);</span>
+            }
+<span class="nc" id="L151">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

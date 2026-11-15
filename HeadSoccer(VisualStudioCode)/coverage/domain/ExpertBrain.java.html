@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ExpertBrain.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">ExpertBrain.java</span></div><h1>ExpertBrain.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.util.Random;
+
+/**
+ * Perfil &quot;Experta&quot;: decide la acción según el estado del partido. En cada decisión elige entre el
+ * modo ofensivo y el defensivo y usa la lógica de {@link OffensiveBrain} y {@link DefensiveBrain}
+ * (por composición, con su propio tiempo de reacción y puntería, los mejores de todos):
+ * &lt;ul&gt;
+ * &lt;li&gt;va perdiendo, o es muerte súbita: ofensiva;&lt;/li&gt;
+ * &lt;li&gt;por tiempo, va ganando y queda poco tiempo: defensiva;&lt;/li&gt;
+ * &lt;li&gt;por goles, no va perdiendo y al rival le falta un gol para ganar: defensiva (ir ganando y que
+ * al rival le falte uno es imposible, pues la máquina ya habría llegado a la meta);&lt;/li&gt;
+ * &lt;li&gt;en otro caso: ofensiva si el balón está en el campo rival, defensiva si está en el suyo.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Además, sobre lo que diga el modo: con la bomba a punto de explotar se aleja de ella; con poca
+ * vida evita el contacto con el rival; si le viene un tiro de poder del rival lo esquiva saltando;
+ * y usa su poder cuando tiene el balón cerca y en dirección al arco rival.
+ */
+public class ExpertBrain extends MachineBrain {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final String PROFILE = &quot;Experta&quot;;
+
+    /** Modos entre los que alterna. */
+    public static final String MODE_OFFENSIVE = OffensiveBrain.PROFILE;
+    public static final String MODE_DEFENSIVE = DefensiveBrain.PROFILE;
+
+    /** Segundos entre decisiones y error de puntería (px): los menores de todos los perfiles. */
+    public static final float REACTION_TIME = 0.08f;
+    public static final float AIM_ERROR = 5.0f;
+    /** Segundos de juego por debajo de los cuales, ganando, se encierra a defender. */
+    public static final int LOW_TIME_SECONDS = 20;
+    /** Fracción de vida por debajo de la cual evita el contacto con el rival. */
+    public static final float LOW_HEALTH_FRACTION = 0.3f;
+    /** Distancia (px) entre centros a la que, con poca vida, se aparta del rival. */
+    public static final float CONTACT_AVOID_DISTANCE = 90.0f;
+    /** Cuánto (px) se aparta del rival al evitarlo. */
+    public static final float AVOID_STEP = 120.0f;
+    /** Mecha (s) por debajo de la cual se aleja de la bomba. */
+    public static final float SHORT_FUSE = 2.0f;
+    /** Distancia (px) a la bomba a la que se aleja: un poco más que el radio de la explosión. */
+    public static final float BOMB_SAFE_DISTANCE = Bomb.IMPACT_RADIUS + 40.0f;
+    /** Distancia horizontal (px) a la que salta para esquivar un tiro de poder del rival. */
+    public static final float DODGE_DISTANCE = 220.0f;
+    /** Distancia (px) al balón a la que activa su poder si el balón está hacia el arco rival. */
+    public static final float POWER_BALL_DISTANCE = 90.0f;
+
+    private final OffensiveBrain offense;
+    private final DefensiveBrain defense;
+<span class="fc" id="L52">    private String mode = MODE_OFFENSIVE;</span>
+
+    public ExpertBrain(Random random) {
+<span class="fc" id="L55">        super(PROFILE, REACTION_TIME, AIM_ERROR, random);</span>
+<span class="fc" id="L56">        offense = new OffensiveBrain(MODE_OFFENSIVE, REACTION_TIME, AIM_ERROR, random);</span>
+<span class="fc" id="L57">        defense = new DefensiveBrain(MODE_DEFENSIVE, REACTION_TIME, AIM_ERROR, random);</span>
+<span class="fc" id="L58">    }</span>
+
+    @Override
+    protected void decide(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc" id="L62">        mode = chooseMode(self, ball, match);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        MachineBrain tactic = MODE_OFFENSIVE.equals(mode) ? offense : defense;</span>
+<span class="fc" id="L64">        tactic.decide(self, rival, ball, match, dt);</span>
+<span class="fc" id="L65">        followOrdersOf(tactic);</span>
+<span class="pc bpc" id="L66" title="3 of 4 branches missed.">        if (isBombAboutToExplode(ball) &amp;&amp; Math.abs(centerX(self) - ball.getPosX()) &lt; BOMB_SAFE_DISTANCE) {</span>
+<span class="nc" id="L67">            fleeFrom(self, ball.getPosX(), BOMB_SAFE_DISTANCE, match);</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">        } else if (healthFraction(self) &lt; LOW_HEALTH_FRACTION</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">                &amp;&amp; Math.abs(centerX(rival) - centerX(self)) &lt; CONTACT_AVOID_DISTANCE</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">                &amp;&amp; !isBallInKickReach(self, ball, attackDirection(self))) {</span>
+<span class="nc" id="L71">            fleeFrom(self, centerX(rival), AVOID_STEP, match);</span>
+        }
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (isRivalShotComing(self, ball)) {</span>
+<span class="nc" id="L74">            jump(self);</span>
+        }
+<span class="pc bpc" id="L76" title="2 of 4 branches missed.">        if (isBallAhead(self, ball) &amp;&amp; distanceToBall(self, ball) &lt; POWER_BALL_DISTANCE) {</span>
+<span class="nc" id="L77">            activatePower(self);</span>
+        }
+<span class="fc" id="L79">    }</span>
+
+    /** Reflejo de patada del modo vigente (sin la activación inmediata del poder de la Ofensiva). */
+    @Override
+    protected void everyFrame(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (MODE_OFFENSIVE.equals(mode)) {</span>
+<span class="fc" id="L85">            offense.reflexes(self, ball, match);</span>
+        } else {
+<span class="fc" id="L87">            defense.reflexes(self, ball, match);</span>
+        }
+<span class="fc" id="L89">    }</span>
+
+    /** @return {@link #MODE_OFFENSIVE} o {@link #MODE_DEFENSIVE} según el marcador, el reloj y el balón */
+    protected String chooseMode(Player self, Ball ball, Match match) {
+<span class="fc" id="L93">        ScoreBoard score = match.getScoreBoard();</span>
+<span class="fc" id="L94">        int own = score.getScore(self.getPlayerId());</span>
+<span class="fc" id="L95">        int other = score.getScore(rivalId(self));</span>
+<span class="pc bpc" id="L96" title="1 of 4 branches missed.">        if (match.isSuddenDeath() || own &lt; other) {</span>
+<span class="fc" id="L97">            return MODE_OFFENSIVE;</span>
+        }
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (isClosingTime(own, other, match)) {</span>
+<span class="fc" id="L100">            return MODE_DEFENSIVE;</span>
+        }
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        return isBallInRivalHalf(self, ball, match) ? MODE_OFFENSIVE : MODE_DEFENSIVE;</span>
+    }
+
+    /**
+     * @return true si toca cerrar el partido: por tiempo, va ganando y quedan
+     *         {@value #LOW_TIME_SECONDS} s o menos; por goles, va empatado (no perdiendo) y al rival
+     *         le falta un gol para ganar
+     */
+    private static boolean isClosingTime(int ownGoals, int rivalGoals, Match match) {
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        if (match.isTimeMatch()) {</span>
+<span class="pc bpc" id="L112" title="1 of 4 branches missed.">            return ownGoals &gt; rivalGoals &amp;&amp; match.getTimer().getRemainingSeconds() &lt;= LOW_TIME_SECONDS;</span>
+        }
+<span class="pc bpc" id="L114" title="2 of 4 branches missed.">        return ownGoals &gt;= rivalGoals &amp;&amp; rivalGoals &gt;= match.getTargetGoals() - 1;</span>
+    }
+
+    private static boolean isBombAboutToExplode(Ball ball) {
+<span class="fc" id="L118">        float fuse = ball.getFuseTimeRemaining();</span>
+<span class="pc bpc" id="L119" title="3 of 4 branches missed.">        return fuse &gt;= 0 &amp;&amp; fuse &lt; SHORT_FUSE;</span>
+    }
+
+    /** @return true si un tiro de poder del rival viene hacia la máquina y está cerca */
+    private static boolean isRivalShotComing(Player self, Ball ball) {
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">        if (!isRivalPowerShotIncoming(self, ball)) {</span>
+<span class="fc" id="L125">            return false;</span>
+        }
+<span class="nc" id="L127">        float dx = centerX(self) - ball.getPosX();</span>
+<span class="nc bnc" id="L128" title="All 4 branches missed.">        return Math.abs(dx) &lt; DODGE_DISTANCE &amp;&amp; Math.signum(ball.getVelocityX()) == Math.signum(dx);</span>
+    }
+
+    /**
+     * Se aleja de {@code dangerX} hasta {@code distance} px por su lado. Si contra el borde no
+     * cabe, se queda pegada al borde: nunca cruza al otro lado (tendría que pasar por el rival o
+     * por la bomba).
+     */
+    private void fleeFrom(Player self, float dangerX, float distance, Match match) {
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        float side = centerX(self) &gt;= dangerX ? 1 : -1;</span>
+<span class="nc" id="L138">        float target = dangerX + side * distance;</span>
+<span class="nc" id="L139">        float minX = field(match).x + self.getWidth() / 2;</span>
+<span class="nc" id="L140">        float maxX = field(match).x + field(match).width - self.getWidth() / 2;</span>
+<span class="nc" id="L141">        moveToward(Math.max(minX, Math.min(maxX, target)), DEFAULT_TOLERANCE);</span>
+<span class="nc" id="L142">    }</span>
+
+    /** @return el modo de la última decisión ({@link #MODE_OFFENSIVE} o {@link #MODE_DEFENSIVE}) */
+    public String getMode() {
+<span class="fc" id="L146">        return mode;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

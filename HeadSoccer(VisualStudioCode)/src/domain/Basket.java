@@ -4,6 +4,8 @@ import java.awt.Rectangle;
 
 public class Basket extends Ball {
 
+    private static final long serialVersionUID = 1L;
+
     public static final String TYPE = "Baloncesto";
     public static final float RADIUS = 18.0f;
     /** Rebote contra las paredes laterales, igual que el vertical. */

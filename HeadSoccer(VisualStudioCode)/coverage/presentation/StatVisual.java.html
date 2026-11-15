@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StatVisual.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">StatVisual.java</span></div><h1>StatVisual.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Color;
+
+/**
+ * Apariencia de cada estadística mejorable, en el MISMO orden que {@code HeadSoccer.STAT_IDS}
+ * (una prueba lo exige): archivo del ícono en {@value ImageLoader#ICON_FOLDER}, la palabra del
+ * valor que se ve en juego (&quot;Vida 120 → 130&quot;) y el color de la tarjeta.
+ */
+<span class="fc" id="L10">public enum StatVisual {</span>
+
+<span class="fc" id="L12">    SPEED(&quot;stat_speed&quot;, &quot;Velocidad&quot;, new Color(0x38BDF8)),</span>
+<span class="fc" id="L13">    JUMP(&quot;stat_jump&quot;, &quot;Impulso&quot;, new Color(0x22C55E)),</span>
+<span class="fc" id="L14">    KICK(&quot;stat_kick&quot;, &quot;Daño&quot;, new Color(0xF97316)),</span>
+<span class="fc" id="L15">    SURVIVAL(&quot;stat_survival&quot;, &quot;Vida&quot;, new Color(0xEF4444));</span>
+
+    private final String iconFile;
+    private final String valueLabel;
+    private final Color color;
+
+<span class="fc" id="L21">    StatVisual(String iconFile, String valueLabel, Color color) {</span>
+<span class="fc" id="L22">        this.iconFile = iconFile;</span>
+<span class="fc" id="L23">        this.valueLabel = valueLabel;</span>
+<span class="fc" id="L24">        this.color = color;</span>
+<span class="fc" id="L25">    }</span>
+
+    /** @return id de la estadística en el dominio (coincide con el nombre de la constante) */
+    public String getStatId() {
+<span class="fc" id="L29">        return name();</span>
+    }
+
+    public String getIconFile() {
+<span class="nc" id="L33">        return iconFile;</span>
+    }
+
+    /** @return palabra del valor en juego: &quot;Velocidad&quot;, &quot;Impulso&quot;, &quot;Daño&quot; o &quot;Vida&quot; */
+    public String getValueLabel() {
+<span class="nc" id="L38">        return valueLabel;</span>
+    }
+
+    public Color getColor() {
+<span class="nc" id="L42">        return color;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -217,14 +217,14 @@ public class HeadSoccerVisualTest {
         assertEquals(0, game.getLastHitSequence());
         assertNull(game.getLastHitKind());
 
-        // Patada del J2 pegado al J1 (sin balón al alcance).
-        Player kicker = match.getPlayer(2);
-        Player rival = match.getPlayer(1);
+        // Patada del J1 pegado al J2 (sin balón al alcance).
+        Player kicker = match.getPlayer(1);
+        Player rival = match.getPlayer(2);
         kicker.resetPosition(rival.getPosX() - kicker.getWidth() - 4, rival.getPosY());
         match.getBall().resetPosition(100, 200);
-        game.playerKick(2);
+        game.playerKick(1);
         assertEquals(1, game.getLastHitSequence());
-        assertEquals(1, game.getLastHitTargetId());
+        assertEquals(2, game.getLastHitTargetId());
         assertEquals(10, game.getLastHitDamage());
         assertEquals(HeadSoccer.HIT_KICK, game.getLastHitKind());
 

@@ -32,8 +32,11 @@ public class HeadSoccerMachineTest {
 
     private static final float DT = 1f / 60f;
     private static final long SEED = 42L;
-    /** x donde se deja el balón dentro del campo del J1 (entre el J1 y su arco). */
-    private static final float BALL_IN_PLAYER1_FIELD_X = 880f;
+    /**
+     * Distancia desde el borde izquierdo de la cancha a la que se deja el balón dentro del campo
+     * del J1 (entre el J1 y su arco, el izquierdo). Es x = 144, el espejo del x = 880 que se usaba con los lados al revés.
+     */
+    private static final float BALL_IN_PLAYER1_FIELD_OFFSET = 104f;
     private static final float BALL_DROP_Y = 400f;
 
     private static HeadSoccer machineGame(String profile, long seed) throws DOPOSoccerException {
@@ -62,10 +65,20 @@ public class HeadSoccerMachineTest {
         return Math.abs(game.getCurrentMatch().getBall().getPosX() - centerX(machine(game)));
     }
 
-    /** x de la línea del arco izquierdo (el que defiende la máquina). */
+    /** x de la línea del arco derecho (el que defiende la máquina). */
     private static float machineGoalX(HeadSoccer game) {
         Rectangle field = game.getCurrentMatch().getStadium().getLimitesCancha();
-        return field.x + Stadium.GOAL_WIDTH;
+        return field.x + field.width - Stadium.GOAL_WIDTH;
+    }
+
+    /** @return distancia en x desde el arco de la máquina hasta su centro (positiva hacia el campo) */
+    private static float machineDepth(HeadSoccer game) {
+        return machineGoalX(game) - centerX(machine(game));
+    }
+
+    /** x del balón dentro del campo del J1 (ver {@link #BALL_IN_PLAYER1_FIELD_OFFSET}). */
+    private static float ballInPlayer1FieldX(HeadSoccer game) {
+        return game.getCurrentMatch().getStadium().getLimitesCancha().x + BALL_IN_PLAYER1_FIELD_OFFSET;
     }
 
     // ---------- Fábrica y modalidades ----------
@@ -195,15 +208,15 @@ public class HeadSoccerMachineTest {
         HeadSoccer game = machineGame(OffensiveBrain.PROFILE, SEED);
         Player machine = machine(game);
         Ball ball = game.getCurrentMatch().getBall();
-        boolean kickedRight = false;
-        for (float t = 0; t < 5f && !kickedRight; t += DT) {
+        boolean kickedLeft = false;
+        for (float t = 0; t < 5f && !kickedLeft; t += DT) {
             boolean wasKicking = machine.isKicking();
             game.updateMatchLogic(DT);
             if (!wasKicking && machine.isKicking() && ball.getLastTouchPlayerId() == Match.MACHINE_PLAYER_ID) {
-                kickedRight = ball.getVelocityX() > 0;
+                kickedLeft = ball.getVelocityX() < 0;
             }
         }
-        assertTrue("La Ofensiva patea el balón hacia la derecha (arco del J1)", kickedRight);
+        assertTrue("La Ofensiva patea el balón hacia la izquierda (arco del J1)", kickedLeft);
     }
 
     @Test
@@ -228,12 +241,12 @@ public class HeadSoccerMachineTest {
     @Test
     public void shouldKeepTheDefensiveInsideItsZoneWhenTheBallIsInTheRivalField() throws DOPOSoccerException {
         HeadSoccer game = machineGame(DefensiveBrain.PROFILE, SEED);
-        game.getCurrentMatch().getBall().resetPosition(BALL_IN_PLAYER1_FIELD_X, BALL_DROP_Y);
-        float limit = machineGoalX(game) + DefensiveBrain.zoneDepth(game.getCurrentMatch());
+        game.getCurrentMatch().getBall().resetPosition(ballInPlayer1FieldX(game), BALL_DROP_Y);
+        float limit = DefensiveBrain.zoneDepth(game.getCurrentMatch());
 
         for (float t = 0; t < 4f; t += DT) {
             game.updateMatchLogic(DT);
-            assertTrue("La Defensiva no sale de su zona", centerX(machine(game)) <= limit);
+            assertTrue("La Defensiva no sale de su zona", machineDepth(game) <= limit);
         }
     }
 
@@ -241,7 +254,7 @@ public class HeadSoccerMachineTest {
     public void shouldMakeTheDefensiveSaveItsPowerWhileTheBallIsFar() throws DOPOSoccerException {
         HeadSoccer game = machineGame(DefensiveBrain.PROFILE, SEED);
         advance(game, 9.5f);
-        game.getCurrentMatch().getBall().resetPosition(BALL_IN_PLAYER1_FIELD_X, BALL_DROP_Y);
+        game.getCurrentMatch().getBall().resetPosition(ballInPlayer1FieldX(game), BALL_DROP_Y);
 
         advance(game, 1f);
 
@@ -256,14 +269,14 @@ public class HeadSoccerMachineTest {
         HeadSoccer game = machineGame(ExpertBrain.PROFILE, SEED);
         Match match = game.getCurrentMatch();
         match.getScoreBoard().addGoal(1);
-        match.getBall().resetPosition(BALL_IN_PLAYER1_FIELD_X, BALL_DROP_Y);
-        float limit = machineGoalX(game) + DefensiveBrain.zoneDepth(match);
+        match.getBall().resetPosition(ballInPlayer1FieldX(game), BALL_DROP_Y);
+        float limit = DefensiveBrain.zoneDepth(match);
 
         advance(game, 1.5f);
 
         ExpertBrain brain = (ExpertBrain) match.getMachineBrain();
         assertEquals(ExpertBrain.MODE_OFFENSIVE, brain.getMode());
-        assertTrue("Perdiendo, sube a buscar el balón", centerX(machine(game)) > limit);
+        assertTrue("Perdiendo, sube a buscar el balón", machineDepth(game) > limit);
     }
 
     @Test
@@ -272,12 +285,12 @@ public class HeadSoccerMachineTest {
         Match match = game.getCurrentMatch();
         match.getScoreBoard().addGoal(2);
         match.getTimer().tick(match.getTimer().getDuration() - ExpertBrain.LOW_TIME_SECONDS / 2f);
-        match.getBall().resetPosition(BALL_IN_PLAYER1_FIELD_X, BALL_DROP_Y);
-        float limit = machineGoalX(game) + DefensiveBrain.zoneDepth(match);
+        match.getBall().resetPosition(ballInPlayer1FieldX(game), BALL_DROP_Y);
+        float limit = DefensiveBrain.zoneDepth(match);
 
         for (float t = 0; t < 3f; t += DT) {
             game.updateMatchLogic(DT);
-            assertTrue("Ganando al final, se queda en su zona", centerX(machine(game)) <= limit);
+            assertTrue("Ganando al final, se queda en su zona", machineDepth(game) <= limit);
         }
         assertEquals(ExpertBrain.MODE_DEFENSIVE, ((ExpertBrain) match.getMachineBrain()).getMode());
     }
@@ -294,7 +307,7 @@ public class HeadSoccerMachineTest {
         match.getScoreBoard().addGoal(2);
         match.getScoreBoard().addGoal(1);
         match.getScoreBoard().addGoal(1);
-        match.getBall().resetPosition(BALL_IN_PLAYER1_FIELD_X, BALL_DROP_Y);
+        match.getBall().resetPosition(ballInPlayer1FieldX(game), BALL_DROP_Y);
 
         advance(game, 0.5f);
 
@@ -305,7 +318,7 @@ public class HeadSoccerMachineTest {
     public void shouldMakeTheExpertAttackWhenTiedAndTheBallIsInTheRivalHalf() throws DOPOSoccerException {
         HeadSoccer game = machineGame(ExpertBrain.PROFILE, SEED);
         Match match = game.getCurrentMatch();
-        match.getBall().resetPosition(BALL_IN_PLAYER1_FIELD_X, BALL_DROP_Y);
+        match.getBall().resetPosition(ballInPlayer1FieldX(game), BALL_DROP_Y);
 
         advance(game, 0.3f);
 
@@ -357,8 +370,8 @@ public class HeadSoccerMachineTest {
         Match match = game.getCurrentMatch();
         Player kicker = match.getPlayer(1);
         Player rival = match.getPlayer(2);
-        // El rival pegado delante del J1 (que mira a la izquierda): la patada le hace daño.
-        rival.resetPosition(kicker.getPosX() - rival.getWidth() - 4, kicker.getPosY());
+        // El rival pegado delante del J1 (que mira a la derecha): la patada le hace daño.
+        rival.resetPosition(kicker.getPosX() + kicker.getWidth() + 4, kicker.getPosY());
         int health = rival.getCharacter().getCurrentHealth();
         int sequence = match.getLastHitSequence();
 

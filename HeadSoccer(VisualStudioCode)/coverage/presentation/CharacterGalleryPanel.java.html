@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CharacterGalleryPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CharacterGalleryPanel.java</span></div><h1>CharacterGalleryPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.FlowLayout;
+import java.awt.Font;
+import javax.swing.BorderFactory;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.SwingConstants;
+
+/**
+ * Base de la Tienda y el Inventario: sobre el recuadro translúcido del fondo, una píldora con un
+ * dato del perfil (monedas o cantidad de personajes) y, debajo, el contenido que pone cada
+ * subclase con {@link #setContent} (la cuadrícula del Inventario o el carrusel de la Tienda); dos
+ * botones en las esquinas inferiores. Las subclases eligen el fondo y los textos de los botones.
+ */
+public abstract class CharacterGalleryPanel extends BackgroundPanel {
+
+    /*
+     * Recuadro translúcido medido sobre Imagen_Capa_6 e Imagen_Capa_7 (es el mismo en ambas),
+     * como fracción del ancho/alto de la imagen, debajo de los rótulos &quot;BUY ITEMS&quot; y &quot;CLOSET&quot;.
+     */
+    private static final double BOX_LEFT = 0.156;
+    private static final double BOX_TOP = 0.307;
+    private static final double BOX_RIGHT = 0.844;
+    private static final double BOX_BOTTOM = 0.893;
+
+    private static final int BOX_PADDING = 12;
+    private static final int HEADER_HEIGHT = 34;
+    private static final int HEADER_FONT_SIZE = 16;
+
+    protected final HeadSoccerGUI gui;
+    private final String leftButtonText;
+    private final String rightButtonText;
+
+    private RoundedPanel pnlHeader;
+    private JLabel lblHeader;
+    /** Lo que va debajo de la píldora; lo pone la subclase. */
+    private JComponent content;
+    protected JButton btnLeft;
+    protected JButton btnRight;
+
+    protected CharacterGalleryPanel(HeadSoccerGUI gui, String backgroundImage, String leftButtonText,
+            String rightButtonText) {
+<span class="nc" id="L46">        super(backgroundImage);</span>
+<span class="nc" id="L47">        this.gui = gui;</span>
+<span class="nc" id="L48">        this.leftButtonText = leftButtonText;</span>
+<span class="nc" id="L49">        this.rightButtonText = rightButtonText;</span>
+<span class="nc" id="L50">        prepareElements();</span>
+<span class="nc" id="L51">        prepareActions();</span>
+<span class="nc" id="L52">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L55">        setLayout(null);</span>
+<span class="nc" id="L56">        pnlHeader = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0), Theme.HUD_CARD,</span>
+                Theme.HUD_CARD_BORDER, Theme.RADIUS);
+<span class="nc" id="L58">        lblHeader = new JLabel(&quot;&quot;, SwingConstants.CENTER);</span>
+<span class="nc" id="L59">        lblHeader.setForeground(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L60">        lblHeader.setIconTextGap(Theme.SPACE_8);</span>
+<span class="nc" id="L61">        pnlHeader.add(lblHeader);</span>
+
+<span class="nc" id="L63">        btnLeft = ArcadeButton.navigation(leftButtonText);</span>
+<span class="nc" id="L64">        btnRight = ArcadeButton.navigation(rightButtonText);</span>
+<span class="nc" id="L65">        add(pnlHeader);</span>
+<span class="nc" id="L66">        add(btnLeft);</span>
+<span class="nc" id="L67">        add(btnRight);</span>
+
+        // Las imágenes idle se cargan en segundo plano; las tarjetas se repintan al terminar.
+<span class="nc" id="L70">        CharacterImages.preloadPortraits(this::repaint);</span>
+<span class="nc" id="L71">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L74">        btnLeft.addActionListener(e -&gt; onLeftButton());</span>
+<span class="nc" id="L75">        btnRight.addActionListener(e -&gt; onRightButton());</span>
+<span class="nc" id="L76">    }</span>
+
+    protected abstract void onLeftButton();
+
+    protected abstract void onRightButton();
+
+    /** Cambia el texto de la píldora superior y su ícono (null: sin ícono). */
+    protected void setHeader(String text, Icon icon) {
+<span class="nc" id="L84">        lblHeader.setText(text);</span>
+<span class="nc" id="L85">        lblHeader.setIcon(icon);</span>
+<span class="nc" id="L86">        revalidate();</span>
+<span class="nc" id="L87">        repaint();</span>
+<span class="nc" id="L88">    }</span>
+
+    /** Pone el contenido debajo de la píldora (se llama una vez, desde el constructor de la subclase). */
+    protected void setContent(JComponent content) {
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        if (this.content != null) {</span>
+<span class="nc" id="L93">            remove(this.content);</span>
+        }
+<span class="nc" id="L95">        this.content = content;</span>
+<span class="nc" id="L96">        add(content);</span>
+<span class="nc" id="L97">        revalidate();</span>
+<span class="nc" id="L98">    }</span>
+
+    /** Píldora y contenido dentro del recuadro translúcido; botones en las esquinas inferiores. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L103">        int w = getWidth();</span>
+<span class="nc" id="L104">        int h = getHeight();</span>
+<span class="nc" id="L105">        int boxX = (int) Math.round(w * BOX_LEFT);</span>
+<span class="nc" id="L106">        int boxY = (int) Math.round(h * BOX_TOP);</span>
+<span class="nc" id="L107">        int boxW = (int) Math.round(w * BOX_RIGHT) - boxX;</span>
+<span class="nc" id="L108">        int boxH = (int) Math.round(h * BOX_BOTTOM) - boxY;</span>
+<span class="nc" id="L109">        int padding = scaled(BOX_PADDING);</span>
+
+<span class="nc" id="L111">        int fontSize = scaled(HEADER_FONT_SIZE);</span>
+<span class="nc bnc" id="L112" title="All 4 branches missed.">        if (lblHeader.getFont() == null || lblHeader.getFont().getSize() != fontSize) {</span>
+<span class="nc" id="L113">            lblHeader.setFont(new Font(Theme.FONT_FAMILY, Font.BOLD, fontSize));</span>
+<span class="nc" id="L114">            pnlHeader.setBorder(BorderFactory.createEmptyBorder(0, scaled(Theme.SPACE_16), 0, scaled(Theme.SPACE_16)));</span>
+        }
+<span class="nc" id="L116">        int headerH = scaled(HEADER_HEIGHT);</span>
+<span class="nc" id="L117">        int headerW = Math.min(boxW - 2 * padding, pnlHeader.getPreferredSize().width);</span>
+<span class="nc" id="L118">        pnlHeader.setBounds(boxX + (boxW - headerW) / 2, boxY + padding, headerW, headerH);</span>
+        // Centra verticalmente la etiqueta en la píldora.
+<span class="nc" id="L120">        ((FlowLayout) pnlHeader.getLayout()).setVgap(Math.max(0, (headerH - lblHeader.getPreferredSize().height) / 2));</span>
+
+<span class="nc" id="L122">        int contentY = boxY + padding + headerH + padding;</span>
+<span class="nc bnc" id="L123" title="All 2 branches missed.">        if (content != null) {</span>
+<span class="nc" id="L124">            content.setBounds(boxX + padding, contentY, boxW - 2 * padding, boxY + boxH - padding - contentY);</span>
+        }
+
+<span class="nc" id="L127">        layoutNavButtons(btnLeft, btnRight);</span>
+<span class="nc" id="L128">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

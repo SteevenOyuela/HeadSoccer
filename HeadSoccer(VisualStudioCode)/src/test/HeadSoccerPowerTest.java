@@ -244,14 +244,14 @@ public class HeadSoccerPowerTest {
 
     @Test
     public void shouldConsumeTheAuraAndMarkTheBallWhenKickingIt() throws DOPOSoccerException {
-        Player kicker = playerWithAura(2, 400);
+        Player kicker = playerWithAura(1, 400);
         Soccer ball = ballAtFootOf(400, groundY);
 
         kicker.kick(ball, null);
 
         assertFalse(kicker.hasAura());
         assertTrue(ball.hasPowerShot());
-        assertEquals(2, ball.getPowerShotOwnerId());
+        assertEquals(1, ball.getPowerShotOwnerId());
         assertTrue("El balón sale impulsado como siempre", ball.getVelocityX() > 0);
     }
 
@@ -392,7 +392,7 @@ public class HeadSoccerPowerTest {
 
     @Test
     public void shouldIncludeThePowerKeyInTheControls() {
-        assertEquals("Ctrl derecho", player(1).getControls()[4]);
-        assertEquals("Q", player(2).getControls()[4]);
+        assertEquals("Q", player(1).getControls()[4]);
+        assertEquals("Ctrl derecho", player(2).getControls()[4]);
     }
 }

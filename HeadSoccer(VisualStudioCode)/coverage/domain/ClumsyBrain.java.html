@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClumsyBrain.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">ClumsyBrain.java</span></div><h1>ClumsyBrain.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.util.Random;
+
+/**
+ * Perfil &quot;Torpe&quot;: escoge al azar sus movimientos. Cada {@value #MIN_REACTION_TIME}–
+ * {@value #MAX_REACTION_TIME} s elige entre ir a la izquierda, a la derecha, quedarse quieta,
+ * saltar o patear. Patea solo si el balón está cerca, y aun así con probabilidad; activa el poder
+ * al azar cuando lo tiene listo.
+ */
+public class ClumsyBrain extends MachineBrain {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final String PROFILE = &quot;Torpe&quot;;
+
+    /** Tiempo entre decisiones: se sortea en este rango. */
+    public static final float MIN_REACTION_TIME = 0.4f;
+    public static final float MAX_REACTION_TIME = 0.8f;
+    /** No apunta a ninguna x: su error no se usa, pero se deja explícito. */
+    public static final float AIM_ERROR = 0.0f;
+    /** Distancia (px) al balón desde la que intenta patear. */
+    public static final float KICK_DISTANCE = 70.0f;
+    /** Probabilidad de patear de verdad cuando le toca &quot;patear&quot; y el balón está cerca. */
+    public static final float KICK_PROBABILITY = 0.5f;
+    /** Probabilidad, en cada decisión con la barra llena, de activar el poder. */
+    public static final float POWER_PROBABILITY = 0.25f;
+
+    /** Acciones entre las que sortea. */
+    private static final int ACTION_LEFT = 0;
+    private static final int ACTION_RIGHT = 1;
+    private static final int ACTION_STILL = 2;
+    private static final int ACTION_JUMP = 3;
+    private static final int ACTION_KICK = 4;
+    private static final int ACTION_COUNT = 5;
+
+    public ClumsyBrain(Random random) {
+<span class="fc" id="L38">        super(PROFILE, MIN_REACTION_TIME, AIM_ERROR, random);</span>
+<span class="fc" id="L39">    }</span>
+
+    @Override
+    protected float nextReactionTime() {
+<span class="fc" id="L43">        return MIN_REACTION_TIME + random.nextFloat() * (MAX_REACTION_TIME - MIN_REACTION_TIME);</span>
+    }
+
+    @Override
+    protected void decide(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc bfc" id="L48" title="All 5 branches covered.">        switch (random.nextInt(ACTION_COUNT)) {</span>
+            case ACTION_LEFT:
+<span class="fc" id="L50">                moveInDirection(-1);</span>
+<span class="fc" id="L51">                break;</span>
+            case ACTION_RIGHT:
+<span class="fc" id="L53">                moveInDirection(1);</span>
+<span class="fc" id="L54">                break;</span>
+            case ACTION_STILL:
+<span class="fc" id="L56">                standStill();</span>
+<span class="fc" id="L57">                break;</span>
+            case ACTION_JUMP:
+<span class="fc" id="L59">                jump(self);</span>
+<span class="fc" id="L60">                break;</span>
+            case ACTION_KICK:
+            default:
+<span class="pc bpc" id="L63" title="3 of 4 branches missed.">                if (distanceToBall(self, ball) &lt; KICK_DISTANCE &amp;&amp; random.nextFloat() &lt; KICK_PROBABILITY) {</span>
+<span class="nc" id="L64">                    kick(self, match);</span>
+                }
+                break;
+        }
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">        if (self.isPowerReady() &amp;&amp; random.nextFloat() &lt; POWER_PROBABILITY) {</span>
+<span class="nc" id="L69">            activatePower(self);</span>
+        }
+<span class="fc" id="L71">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

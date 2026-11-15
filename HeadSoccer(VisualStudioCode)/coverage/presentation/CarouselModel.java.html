@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CarouselModel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CarouselModel.java</span></div><h1>CarouselModel.java</h1><pre class="source lang-java linenums">package presentation;
+
+/**
+ * Índice de un carrusel circular, sin Swing (se prueba aparte): el elemento actual, el anterior
+ * y el siguiente, ir a uno en particular y dar la vuelta después del último y antes del primero.
+ */
+public class CarouselModel {
+
+    private int size;
+    private int current;
+
+    /** @param size cantidad de elementos (0 o más) */
+<span class="fc" id="L13">    public CarouselModel(int size) {</span>
+<span class="fc" id="L14">        setSize(size);</span>
+<span class="fc" id="L15">    }</span>
+
+    /** Cambia la cantidad de elementos; el actual se conserva si sigue existiendo. */
+    public void setSize(int size) {
+<span class="pc bpc" id="L19" title="1 of 2 branches missed.">        if (size &lt; 0) {</span>
+<span class="nc" id="L20">            throw new IllegalArgumentException(&quot;El carrusel no puede tener tamaño negativo: &quot; + size);</span>
+        }
+<span class="fc" id="L22">        this.size = size;</span>
+<span class="pc bpc" id="L23" title="1 of 2 branches missed.">        if (current &gt;= size) {</span>
+<span class="nc" id="L24">            current = 0;</span>
+        }
+<span class="fc" id="L26">    }</span>
+
+    public int size() {
+<span class="nc" id="L29">        return size;</span>
+    }
+
+    /** @return índice del elemento actual (0 si está vacío) */
+    public int current() {
+<span class="fc" id="L34">        return current;</span>
+    }
+
+    /** Avanza al siguiente; después del último va el primero. */
+    public void next() {
+<span class="fc" id="L39">        current = indexAt(1);</span>
+<span class="fc" id="L40">    }</span>
+
+    /** Retrocede al anterior; antes del primero va el último. */
+    public void previous() {
+<span class="fc" id="L44">        current = indexAt(-1);</span>
+<span class="fc" id="L45">    }</span>
+
+    /**
+     * Va al elemento {@code index}.
+     * @throws IllegalArgumentException si el índice no existe
+     */
+    public void goTo(int index) {
+<span class="pc bpc" id="L52" title="1 of 4 branches missed.">        if (index &lt; 0 || index &gt;= size) {</span>
+<span class="fc" id="L53">            throw new IllegalArgumentException(&quot;Índice fuera del carrusel: &quot; + index);</span>
+        }
+<span class="fc" id="L55">        current = index;</span>
+<span class="fc" id="L56">    }</span>
+
+    /** @return índice del elemento a {@code offset} posiciones del actual, dando la vuelta (0 si está vacío) */
+    public int indexAt(int offset) {
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        return size == 0 ? 0 : Math.floorMod(current + offset, size);</span>
+    }
+
+    /**
+     * @return a cuántas posiciones del actual está {@code index} por el camino más corto: negativo
+     *         a la izquierda y positivo a la derecha. Con un número par de elementos, el opuesto
+     *         queda a la derecha (con 2 elementos, el otro es el siguiente)
+     */
+    public int offsetOf(int index) {
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        if (size == 0) {</span>
+<span class="nc" id="L70">            return 0;</span>
+        }
+<span class="fc" id="L72">        int forward = Math.floorMod(index - current, size);</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        return forward &gt; size / 2 ? forward - size : forward;</span>
+    }
+
+    /**
+     * @param owned si cada elemento ya está comprado, en orden
+     * @return el primer elemento no comprado; si se tienen todos (o no hay ninguno), 0
+     */
+    public static int initialIndex(boolean[] owned) {
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for (int i = 0; i &lt; owned.length; i++) {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (!owned[i]) {</span>
+<span class="fc" id="L83">                return i;</span>
+            }
+        }
+<span class="fc" id="L86">        return 0;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

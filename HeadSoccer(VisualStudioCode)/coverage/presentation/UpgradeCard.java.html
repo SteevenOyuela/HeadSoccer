@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UpgradeCard.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">UpgradeCard.java</span></div><h1>UpgradeCard.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.function.Consumer;
+import javax.swing.JPanel;
+import javax.swing.Timer;
+
+/**
+ * Tarjeta de una estadística en la pantalla de mejoras, dibujada en código: ícono, nombre, barra
+ * de 10 segmentos con &quot;Nivel N/10&quot;, el valor en juego antes → después (&quot;Vida 120 → 130&quot;), el
+ * precio con {@link CoinIcon} y el botón &quot;Mejorar&quot;. Si no alcanzan las monedas, el botón queda
+ * gris y se ve &quot;Te faltan N monedas&quot;; en el nivel máximo dice &quot;MÁXIMO&quot; y no hay botón. Al mejorar,
+ * {@link #popNewSegment()} hace aparecer el segmento nuevo con un rebote.
+ */
+public class UpgradeCard extends JPanel {
+
+    private static final int SEGMENTS = 10;
+    /** Rebote del segmento nuevo: de esta escala a 1 en {@value #POP_MILLIS} ms. */
+    private static final double POP_START_SCALE = 1.7;
+    private static final int POP_MILLIS = 260;
+    private static final int POP_TICK_MILLIS = 15;
+    private static final int ARC = 18;
+    /** Alto de diseño del botón de navegación: el texto del botón se escala a partir de él. */
+    private static final float BUTTON_TEXT_BASE_HEIGHT = ArcadeButton.NAV_BUTTON_HEIGHT;
+<span class="nc" id="L32">    private static final Color POP_FLASH = new Color(255, 255, 255, 170);</span>
+
+    private final StatVisual visual;
+    private final String statName;
+    private final Color borderColor;
+    private final ArcadeButton btnUpgrade;
+    private final Timer popTimer;
+
+<span class="nc" id="L40">    private int level = 1;</span>
+<span class="nc" id="L41">    private int maxLevel = SEGMENTS;</span>
+    private int price;
+    private int coins;
+    private int currentValue;
+    private int nextValue;
+<span class="nc" id="L46">    private double popScale = 1;</span>
+    private long popStart;
+
+    /**
+     * @param visual    apariencia de la estadística
+     * @param statName  nombre visible (del catálogo del dominio)
+     * @param onUpgrade acción del botón &quot;Mejorar&quot;
+     */
+<span class="nc" id="L54">    public UpgradeCard(StatVisual visual, String statName, Consumer&lt;StatVisual&gt; onUpgrade) {</span>
+<span class="nc" id="L55">        this.visual = visual;</span>
+<span class="nc" id="L56">        this.statName = statName;</span>
+<span class="nc" id="L57">        Color c = visual.getColor();</span>
+<span class="nc" id="L58">        this.borderColor = new Color(c.getRed(), c.getGreen(), c.getBlue(), 200);</span>
+<span class="nc" id="L59">        setOpaque(false);</span>
+<span class="nc" id="L60">        setLayout(null);</span>
+<span class="nc" id="L61">        btnUpgrade = new ArcadeButton(&quot;Mejorar&quot;);</span>
+<span class="nc" id="L62">        btnUpgrade.addActionListener(e -&gt; onUpgrade.accept(visual));</span>
+<span class="nc" id="L63">        add(btnUpgrade);</span>
+<span class="nc" id="L64">        popTimer = new Timer(POP_TICK_MILLIS, e -&gt; stepPop());</span>
+<span class="nc" id="L65">        setToolTipText(statName + &quot;: cada punto suma +10 %&quot;);</span>
+<span class="nc" id="L66">    }</span>
+
+    /**
+     * Actualiza la tarjeta con el estado del perfil.
+     * @param level        nivel actual
+     * @param maxLevel     nivel máximo
+     * @param price        precio del siguiente punto (cualquier valor si está en el máximo)
+     * @param coins        monedas del usuario
+     * @param currentValue valor en juego con el nivel actual
+     * @param nextValue    valor en juego con el siguiente nivel
+     */
+    public void update(int level, int maxLevel, int price, int coins, int currentValue, int nextValue) {
+<span class="nc" id="L78">        this.level = level;</span>
+<span class="nc" id="L79">        this.maxLevel = maxLevel;</span>
+<span class="nc" id="L80">        this.price = price;</span>
+<span class="nc" id="L81">        this.coins = coins;</span>
+<span class="nc" id="L82">        this.currentValue = currentValue;</span>
+<span class="nc" id="L83">        this.nextValue = nextValue;</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">        btnUpgrade.setVisible(!isMaxed());</span>
+<span class="nc" id="L85">        btnUpgrade.setEnabled(isAffordable());</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">        btnUpgrade.setToolTipText(isAffordable() ? &quot;Subir al nivel &quot; + (level + 1) + &quot; por &quot; + price + &quot; monedas&quot;</span>
+<span class="nc" id="L87">                : missingText());</span>
+<span class="nc" id="L88">        repaint();</span>
+<span class="nc" id="L89">    }</span>
+
+    /** Hace aparecer el segmento recién ganado con un rebote. */
+    public void popNewSegment() {
+<span class="nc" id="L93">        popStart = System.nanoTime();</span>
+<span class="nc" id="L94">        popScale = POP_START_SCALE;</span>
+<span class="nc" id="L95">        popTimer.restart();</span>
+<span class="nc" id="L96">    }</span>
+
+    public StatVisual getVisual() {
+<span class="nc" id="L99">        return visual;</span>
+    }
+
+    private boolean isMaxed() {
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        return level &gt;= maxLevel;</span>
+    }
+
+    private boolean isAffordable() {
+<span class="nc bnc" id="L107" title="All 4 branches missed.">        return !isMaxed() &amp;&amp; coins &gt;= price;</span>
+    }
+
+    private String missingText() {
+<span class="nc" id="L111">        int missing = price - coins;</span>
+<span class="nc bnc" id="L112" title="All 2 branches missed.">        return &quot;Te faltan &quot; + missing + (missing == 1 ? &quot; moneda&quot; : &quot; monedas&quot;);</span>
+    }
+
+    private void stepPop() {
+<span class="nc" id="L116">        double t = Math.min(1, (System.nanoTime() - popStart) / (POP_MILLIS * 1_000_000.0));</span>
+<span class="nc" id="L117">        double eased = 1 - (1 - t) * (1 - t);</span>
+<span class="nc" id="L118">        popScale = POP_START_SCALE + (1 - POP_START_SCALE) * eased;</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">        if (t &gt;= 1) {</span>
+<span class="nc" id="L120">            popScale = 1;</span>
+<span class="nc" id="L121">            popTimer.stop();</span>
+        }
+<span class="nc" id="L123">        repaint();</span>
+<span class="nc" id="L124">    }</span>
+
+    private int padding() {
+<span class="nc" id="L127">        return CharacterCard.clamp(Math.round(getHeight() * 0.04f), 6, 16);</span>
+    }
+
+    private int buttonHeight() {
+<span class="nc" id="L131">        return CharacterCard.clamp(Math.round(getHeight() * 0.13f), 26, 54);</span>
+    }
+
+    /** El botón ocupa el ancho de la tarjeta, abajo. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L137">        int p = padding();</span>
+<span class="nc" id="L138">        int buttonH = buttonHeight();</span>
+<span class="nc" id="L139">        btnUpgrade.setBounds(p, getHeight() - p - buttonH, getWidth() - 2 * p, buttonH);</span>
+<span class="nc" id="L140">        btnUpgrade.setTextScale(buttonH / BUTTON_TEXT_BASE_HEIGHT);</span>
+<span class="nc" id="L141">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L145">        super.paintComponent(g);</span>
+<span class="nc" id="L146">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L147">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L148">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc" id="L149">        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);</span>
+<span class="nc" id="L150">        int w = getWidth();</span>
+<span class="nc" id="L151">        int h = getHeight();</span>
+<span class="nc" id="L152">        int p = padding();</span>
+
+<span class="nc" id="L154">        g2.setColor(Theme.HUD_CARD);</span>
+<span class="nc" id="L155">        g2.fillRoundRect(0, 0, w - 1, h - 1, ARC, ARC);</span>
+<span class="nc" id="L156">        g2.setColor(borderColor);</span>
+<span class="nc" id="L157">        g2.setStroke(new BasicStroke(2f));</span>
+<span class="nc" id="L158">        g2.drawRoundRect(1, 1, w - 3, h - 3, ARC, ARC);</span>
+
+<span class="nc" id="L160">        int y = p;</span>
+<span class="nc" id="L161">        int iconSize = Math.min(Math.round(h * 0.25f), w - 2 * p);</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        if (StatIcons.isLoaded(visual)) {</span>
+<span class="nc" id="L163">            BufferedImage icon = StatIcons.icon(visual, iconSize);</span>
+<span class="nc" id="L164">            g2.drawImage(icon, (w - iconSize) / 2, y, null);</span>
+        }
+<span class="nc" id="L166">        y += iconSize + p / 2;</span>
+
+<span class="nc" id="L168">        Font nameFont = CharacterCard.font(Font.BOLD, CharacterCard.clamp(Math.round(h * 0.07f), 12, 28));</span>
+<span class="nc" id="L169">        y = drawCentered(g2, statName, nameFont, Theme.TEXT_ON_DARK, p, y, w - 2 * p);</span>
+
+<span class="nc" id="L171">        int barH = CharacterCard.clamp(Math.round(h * 0.045f), 8, 18);</span>
+<span class="nc" id="L172">        drawSegments(g2, p, y + p / 3, w - 2 * p, barH);</span>
+<span class="nc" id="L173">        y += barH + p / 3 + p / 3;</span>
+
+<span class="nc" id="L175">        Font smallFont = CharacterCard.font(Font.PLAIN, CharacterCard.clamp(Math.round(h * 0.05f), 10, 20));</span>
+<span class="nc" id="L176">        y = drawCentered(g2, &quot;Nivel &quot; + level + &quot;/&quot; + maxLevel, smallFont, Theme.TEXT_MUTED, p, y, w - 2 * p);</span>
+
+<span class="nc" id="L178">        int valueSize = CharacterCard.clamp(Math.round(h * 0.06f), 11, 24);</span>
+<span class="nc" id="L179">        y = drawPreview(g2, valueSize, p, y + p / 3, w - 2 * p);</span>
+
+<span class="nc" id="L181">        Font priceFont = CharacterCard.font(Font.BOLD, valueSize);</span>
+<span class="nc bnc" id="L182" title="All 2 branches missed.">        if (isMaxed()) {</span>
+<span class="nc" id="L183">            drawCentered(g2, &quot;MÁXIMO&quot;, CharacterCard.font(Font.BOLD, Math.round(valueSize * 1.3f)), Theme.OWNED,</span>
+                    p, y + p / 2, w - 2 * p);
+        } else {
+<span class="nc" id="L186">            y = drawPrice(g2, priceFont, p, y + p / 3, w - 2 * p);</span>
+<span class="nc bnc" id="L187" title="All 2 branches missed.">            if (!isAffordable()) {</span>
+<span class="nc" id="L188">                drawCentered(g2, missingText(), smallFont, Theme.EFFECT_ALERT, p, y, w - 2 * p);</span>
+            }
+        }
+<span class="nc" id="L191">        g2.dispose();</span>
+<span class="nc" id="L192">    }</span>
+
+    /** Barra de 10 segmentos: llenos hasta el nivel; el último ganado rebota tras mejorar. */
+    private void drawSegments(Graphics2D g2, int x, int y, int width, int height) {
+<span class="nc" id="L196">        int gap = Math.max(2, width / 80);</span>
+<span class="nc" id="L197">        float segment = (width - gap * (SEGMENTS - 1)) / (float) SEGMENTS;</span>
+<span class="nc bnc" id="L198" title="All 2 branches missed.">        for (int i = 0; i &lt; SEGMENTS; i++) {</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">            boolean filled = i &lt; level;</span>
+<span class="nc" id="L200">            float sx = x + i * (segment + gap);</span>
+<span class="nc bnc" id="L201" title="All 2 branches missed.">            double scale = (i == level - 1) ? popScale : 1;</span>
+<span class="nc" id="L202">            float sw = (float) (segment * scale);</span>
+<span class="nc" id="L203">            float sh = (float) (height * scale);</span>
+<span class="nc" id="L204">            int rx = Math.round(sx + (segment - sw) / 2);</span>
+<span class="nc" id="L205">            int ry = Math.round(y + (height - sh) / 2);</span>
+<span class="nc bnc" id="L206" title="All 2 branches missed.">            g2.setColor(filled ? visual.getColor() : Theme.ENERGY_TRACK);</span>
+<span class="nc" id="L207">            g2.fillRoundRect(rx, ry, Math.round(sw), Math.round(sh), 4, 4);</span>
+<span class="nc bnc" id="L208" title="All 2 branches missed.">            if (scale &gt; 1) {</span>
+<span class="nc" id="L209">                g2.setColor(POP_FLASH);</span>
+<span class="nc" id="L210">                g2.fillRoundRect(rx, ry, Math.round(sw), Math.round(sh), 4, 4);</span>
+            }
+        }
+<span class="nc" id="L213">    }</span>
+
+    /** &quot;Vida 120 → 130&quot; con el valor nuevo en verde; en el máximo, solo &quot;Vida 190&quot;. */
+    private int drawPreview(Graphics2D g2, int size, int x, int top, int width) {
+<span class="nc bnc" id="L217" title="All 2 branches missed.">        String before = visual.getValueLabel() + &quot; &quot; + currentValue + (isMaxed() ? &quot;&quot; : &quot; → &quot;);</span>
+<span class="nc bnc" id="L218" title="All 2 branches missed.">        String after = isMaxed() ? &quot;&quot; : String.valueOf(nextValue);</span>
+<span class="nc" id="L219">        Font font = fitFont(g2, Font.BOLD, size, before + after, width);</span>
+<span class="nc" id="L220">        g2.setFont(font);</span>
+<span class="nc" id="L221">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L222">        int start = x + (width - metrics.stringWidth(before + after)) / 2;</span>
+<span class="nc" id="L223">        int baseline = top + metrics.getAscent();</span>
+<span class="nc" id="L224">        g2.setColor(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L225">        g2.drawString(before, start, baseline);</span>
+<span class="nc" id="L226">        g2.setColor(Theme.OWNED);</span>
+<span class="nc" id="L227">        g2.drawString(after, start + metrics.stringWidth(before), baseline);</span>
+<span class="nc" id="L228">        return top + metrics.getHeight();</span>
+    }
+
+    /** Moneda y precio centrados. */
+    private int drawPrice(Graphics2D g2, Font font, int x, int top, int width) {
+<span class="nc" id="L233">        g2.setFont(font);</span>
+<span class="nc" id="L234">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L235">        String text = String.valueOf(price);</span>
+<span class="nc" id="L236">        int coin = metrics.getAscent();</span>
+<span class="nc" id="L237">        int gap = Math.max(4, coin / 3);</span>
+<span class="nc" id="L238">        int total = coin + gap + metrics.stringWidth(text);</span>
+<span class="nc" id="L239">        int start = x + (width - total) / 2;</span>
+<span class="nc" id="L240">        CoinIcon.paint(g2, start, top + (metrics.getHeight() - coin) / 2, coin);</span>
+<span class="nc" id="L241">        g2.setColor(Theme.POWER);</span>
+<span class="nc" id="L242">        g2.drawString(text, start + coin + gap, top + metrics.getAscent());</span>
+<span class="nc" id="L243">        return top + metrics.getHeight();</span>
+    }
+
+    /** Texto centrado (achicando la fuente si no cabe); devuelve la y debajo de la línea. */
+    private static int drawCentered(Graphics2D g2, String text, Font font, Color color, int x, int top, int width) {
+<span class="nc" id="L248">        Font fitted = fitFont(g2, font.getStyle(), font.getSize(), text, width);</span>
+<span class="nc" id="L249">        g2.setFont(fitted);</span>
+<span class="nc" id="L250">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L251">        g2.setColor(color);</span>
+<span class="nc" id="L252">        g2.drawString(text, x + (width - metrics.stringWidth(text)) / 2, top + metrics.getAscent());</span>
+<span class="nc" id="L253">        return top + metrics.getHeight();</span>
+    }
+
+    /** @return la fuente en caché más grande (hasta {@code size}) con la que el texto cabe */
+    private static Font fitFont(Graphics2D g2, int style, int size, String text, int width) {
+<span class="nc" id="L258">        int current = size;</span>
+<span class="nc" id="L259">        Font font = CharacterCard.font(style, current);</span>
+<span class="nc bnc" id="L260" title="All 4 branches missed.">        while (current &gt; 8 &amp;&amp; g2.getFontMetrics(font).stringWidth(text) &gt; width) {</span>
+<span class="nc" id="L261">            current--;</span>
+<span class="nc" id="L262">            font = CharacterCard.font(style, current);</span>
+        }
+<span class="nc" id="L264">        return font;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

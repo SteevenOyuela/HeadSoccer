@@ -1,6 +1,7 @@
 package domain;
 
 import java.awt.Rectangle;
+import java.io.Serializable;
 
 /**
  * Balón del partido. La posición ({@code posX}, {@code posY}) es su centro. Cada subclase decide
@@ -8,7 +9,9 @@ import java.awt.Rectangle;
  * la gravedad, el rozamiento con el suelo y los rebotes contra la cancha y los travesaños son
  * comunes y viven aquí.
  */
-public abstract class Ball {
+public abstract class Ball implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** Por debajo de esta rapidez (px/s) un rebote se apaga y el balón queda rodando. */
     protected static final float REST_SPEED = 60.0f;

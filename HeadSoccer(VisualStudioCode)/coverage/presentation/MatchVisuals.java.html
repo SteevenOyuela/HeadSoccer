@@ -1,0 +1,602 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MatchVisuals.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">MatchVisuals.java</span></div><h1>MatchVisuals.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.HeadSoccer;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.Stroke;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.Locale;
+
+/**
+ * Efectos visuales del partido que dependen de lo que pasó entre cuadros (el dominio solo da el
+ * estado; esta clase detecta los cambios). Todo se dibuja en coordenadas del dominio, dentro de
+ * {@code fieldTransform()}:
+ * &lt;ul&gt;
+ * &lt;li&gt;Al ACTIVAR el poder (sin aura → con aura): anillo expansivo del color del país (0.4 s) y un
+ * letrero de 0.8 s con el ícono y &quot;¡TIRO!&quot; sobre el jugador.&lt;/li&gt;
+ * &lt;li&gt;Estela del balón según el tiro, con las últimas {@value #TRAIL_LENGTH} posiciones; Ilusión
+ * no lleva estela (los 8 balones se ven iguales).&lt;/li&gt;
+ * &lt;li&gt;Partículas de los efectos: polvo del Empuje, humo y llamas del Quemado, chispas del
+ * Electrocutado y &quot;puf&quot; de humo al encogerse y al volver a su tamaño.&lt;/li&gt;
+ * &lt;li&gt;Golpes ({@link HeadSoccer#getLastHitSequence}): número flotante &quot;-84&quot; (más grande y del color
+ * del país si fue un tiro de poder), destello sobre el golpeado y, con un tiro de poder, una
+ * sacudida de ±{@value #SHAKE_PIXELS} px de la cancha (el HUD no se mueve).&lt;/li&gt;
+ * &lt;/ul&gt;
+ * En pausa no avanza nada. {@link #reset} lo vacía al empezar o terminar un partido.
+ */
+final class MatchVisuals {
+
+    private static final int TRAIL_LENGTH = 12;
+    private static final float RING_TIME = 0.4f;
+    private static final float BANNER_TIME = 0.8f;
+    private static final float BANNER_POP_TIME = 0.12f;
+    private static final float NUMBER_TIME = 0.9f;
+    private static final float NUMBER_RISE = 42f;
+    private static final float FLASH_TIME = 0.25f;
+    private static final float SHAKE_TIME = 0.2f;
+    private static final float SHAKE_PIXELS = 3f;
+    private static final int MAX_NUMBERS = 8;
+    /** Promedio de duración del cuadro a partir del cual se reducen las partículas. */
+    private static final float SLOW_FRAME = 1f / 40f;
+    private static final float FAST_FRAME = 1f / 55f;
+    private static final int REDUCED_BUDGET = ParticleSystem.MAX_PARTICLES / 2;
+
+<span class="nc" id="L52">    private static final Font BANNER_FONT = new Font(Theme.FONT_FAMILY, Font.BOLD | Font.ITALIC, 18);</span>
+<span class="nc" id="L53">    private static final Font NUMBER_FONT = new Font(Theme.FONT_FAMILY, Font.BOLD, 18);</span>
+<span class="nc" id="L54">    private static final Font NUMBER_FONT_BIG = new Font(Theme.FONT_FAMILY, Font.BOLD, 30);</span>
+<span class="nc" id="L55">    private static final Stroke RING_STROKE = new BasicStroke(5f);</span>
+<span class="nc" id="L56">    private static final Stroke TRAIL_STROKE = new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);</span>
+<span class="nc" id="L57">    private static final Stroke BOLT_GLOW = new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);</span>
+<span class="nc" id="L58">    private static final Stroke BOLT_CORE = new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);</span>
+<span class="nc" id="L59">    private static final Color BANNER_BACK = new Color(15, 23, 42, 210);</span>
+<span class="nc" id="L60">    private static final Color TEXT_SHADOW = new Color(15, 23, 42);</span>
+<span class="nc" id="L61">    private static final Color KICK_COLOR = Color.WHITE;</span>
+<span class="nc" id="L62">    private static final Color BURN_COLOR = new Color(0xF97316);</span>
+<span class="nc" id="L63">    private static final Color SMOKE = new Color(0xE2E8F0);</span>
+<span class="nc" id="L64">    private static final Color DARK_SMOKE = new Color(0x475569);</span>
+<span class="nc" id="L65">    private static final Color DUST = new Color(0xD6B98C);</span>
+<span class="nc" id="L66">    private static final Color SPARK_BLUE = new Color(0xBFDBFE);</span>
+<span class="nc" id="L67">    private static final Color FIRE_YELLOW = new Color(0xFDE047);</span>
+
+<span class="nc" id="L69">    private final ParticleSystem particles = new ParticleSystem();</span>
+
+<span class="nc" id="L71">    private final float[] trailX = new float[TRAIL_LENGTH];</span>
+<span class="nc" id="L72">    private final float[] trailY = new float[TRAIL_LENGTH];</span>
+    private int trailCount;
+    private int trailHead;
+    private PowerVisual trailVisual;
+    /** Última consulta del tiro del balón (para no buscar el país en cada cuadro). */
+    private String trailSkillName;
+
+    /** Estado por jugador (índices 1 y 2). */
+<span class="nc" id="L80">    private final boolean[] hadAura = new boolean[3];</span>
+<span class="nc" id="L81">    private final String[] lastEffect = new String[3];</span>
+<span class="nc" id="L82">    private final float[] ringAge = { -1, -1, -1 };</span>
+<span class="nc" id="L83">    private final float[] bannerAge = { -1, -1, -1 };</span>
+<span class="nc" id="L84">    private final PowerVisual[] activation = new PowerVisual[3];</span>
+<span class="nc" id="L85">    private final String[] bannerText = new String[3];</span>
+<span class="nc" id="L86">    private final float[] flashAge = { -1, -1, -1 };</span>
+<span class="nc" id="L87">    private final Color[] flashColor = new Color[3];</span>
+
+<span class="nc" id="L89">    private final float[] numberX = new float[MAX_NUMBERS];</span>
+<span class="nc" id="L90">    private final float[] numberY = new float[MAX_NUMBERS];</span>
+<span class="nc" id="L91">    private final float[] numberAge = new float[MAX_NUMBERS];</span>
+<span class="nc" id="L92">    private final String[] numberText = new String[MAX_NUMBERS];</span>
+<span class="nc" id="L93">    private final Color[] numberColor = new Color[MAX_NUMBERS];</span>
+<span class="nc" id="L94">    private final boolean[] numberBig = new boolean[MAX_NUMBERS];</span>
+    private int nextNumber;
+
+    private int lastHitSequence;
+<span class="nc" id="L98">    private float shakeAge = -1;</span>
+<span class="nc" id="L99">    private float averageFrame = 1f / 60f;</span>
+    private int frame;
+
+<span class="nc" id="L102">    private final Ellipse2D.Float ellipse = new Ellipse2D.Float();</span>
+<span class="nc" id="L103">    private final Line2D.Float line = new Line2D.Float();</span>
+<span class="nc" id="L104">    private final Path2D.Float path = new Path2D.Float();</span>
+<span class="nc" id="L105">    private final RoundRectangle2D.Float roundRect = new RoundRectangle2D.Float();</span>
+
+<span class="nc" id="L107">    MatchVisuals() {</span>
+<span class="nc" id="L108">        reset();</span>
+<span class="nc" id="L109">    }</span>
+
+    /** Vacía todo (partículas, estela, letreros, números) al empezar o terminar un partido. */
+    void reset() {
+<span class="nc" id="L113">        particles.clear();</span>
+<span class="nc" id="L114">        particles.setBudget(ParticleSystem.MAX_PARTICLES);</span>
+<span class="nc" id="L115">        trailCount = 0;</span>
+<span class="nc" id="L116">        trailVisual = null;</span>
+<span class="nc" id="L117">        trailSkillName = null;</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        for (int id = 0; id &lt; 3; id++) {</span>
+<span class="nc" id="L119">            hadAura[id] = false;</span>
+<span class="nc" id="L120">            lastEffect[id] = null;</span>
+<span class="nc" id="L121">            ringAge[id] = -1;</span>
+<span class="nc" id="L122">            bannerAge[id] = -1;</span>
+<span class="nc" id="L123">            flashAge[id] = -1;</span>
+        }
+<span class="nc bnc" id="L125" title="All 2 branches missed.">        for (int i = 0; i &lt; MAX_NUMBERS; i++) {</span>
+<span class="nc" id="L126">            numberAge[i] = -1;</span>
+        }
+<span class="nc" id="L128">        lastHitSequence = 0;</span>
+<span class="nc" id="L129">        shakeAge = -1;</span>
+<span class="nc" id="L130">    }</span>
+
+    /**
+     * Toma el estado actual del partido como punto de partida, sin animarlo: el aura, el efecto y
+     * el último golpe que ya estaban (por ejemplo, en un partido abierto de un archivo) no lanzan
+     * el anillo, el &quot;puf&quot; ni el número flotante. Se llama después de {@link #reset}.
+     */
+    void syncWith(HeadSoccer domain) {
+<span class="nc bnc" id="L138" title="All 2 branches missed.">        if (domain.getCurrentMatch() == null) {</span>
+<span class="nc" id="L139">            return;</span>
+        }
+<span class="nc" id="L141">        lastHitSequence = domain.getLastHitSequence();</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        for (int id = 1; id &lt;= 2; id++) {</span>
+<span class="nc" id="L143">            hadAura[id] = domain.playerHasAura(id);</span>
+<span class="nc" id="L144">            lastEffect[id] = domain.getPlayerEffectName(id);</span>
+        }
+<span class="nc" id="L146">    }</span>
+
+    /** Detecta los cambios del cuadro, suelta partículas y avanza las animaciones (no en pausa). */
+    void update(HeadSoccer domain, float dt) {
+<span class="nc bnc" id="L150" title="All 4 branches missed.">        if (domain.getCurrentMatch() == null || domain.isMatchPaused()) {</span>
+<span class="nc" id="L151">            return;</span>
+        }
+<span class="nc" id="L153">        frame++;</span>
+<span class="nc" id="L154">        adaptBudget(dt);</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">        for (int id = 1; id &lt;= 2; id++) {</span>
+<span class="nc" id="L156">            detectActivation(domain, id);</span>
+<span class="nc" id="L157">            detectEffectChange(domain, id);</span>
+<span class="nc" id="L158">            spawnEffectParticles(domain, id);</span>
+        }
+<span class="nc" id="L160">        updateTrail(domain);</span>
+<span class="nc" id="L161">        detectHit(domain);</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        for (int id = 1; id &lt;= 2; id++) {</span>
+<span class="nc" id="L163">            ringAge[id] = advance(ringAge[id], dt, RING_TIME);</span>
+<span class="nc" id="L164">            bannerAge[id] = advance(bannerAge[id], dt, BANNER_TIME);</span>
+<span class="nc" id="L165">            flashAge[id] = advance(flashAge[id], dt, FLASH_TIME);</span>
+        }
+<span class="nc bnc" id="L167" title="All 2 branches missed.">        for (int i = 0; i &lt; MAX_NUMBERS; i++) {</span>
+<span class="nc" id="L168">            numberAge[i] = advance(numberAge[i], dt, NUMBER_TIME);</span>
+        }
+<span class="nc" id="L170">        shakeAge = advance(shakeAge, dt, SHAKE_TIME);</span>
+<span class="nc" id="L171">        particles.update(dt);</span>
+<span class="nc" id="L172">    }</span>
+
+    /** @return la edad + dt, o -1 si la animación no está activa o ya terminó */
+    private static float advance(float age, float dt, float duration) {
+<span class="nc bnc" id="L176" title="All 2 branches missed.">        if (age &lt; 0) {</span>
+<span class="nc" id="L177">            return -1;</span>
+        }
+<span class="nc" id="L179">        float next = age + dt;</span>
+<span class="nc bnc" id="L180" title="All 2 branches missed.">        return next &gt; duration ? -1 : next;</span>
+    }
+
+    /** Si el juego va lento (promedio de cuadro alto), reduce las partículas; si se recupera, las devuelve. */
+    private void adaptBudget(float dt) {
+<span class="nc" id="L185">        averageFrame = averageFrame * 0.95f + dt * 0.05f;</span>
+<span class="nc bnc" id="L186" title="All 2 branches missed.">        if (averageFrame &gt; SLOW_FRAME) {</span>
+<span class="nc" id="L187">            particles.setBudget(REDUCED_BUDGET);</span>
+<span class="nc bnc" id="L188" title="All 2 branches missed.">        } else if (averageFrame &lt; FAST_FRAME) {</span>
+<span class="nc" id="L189">            particles.setBudget(ParticleSystem.MAX_PARTICLES);</span>
+        }
+<span class="nc" id="L191">    }</span>
+
+    // ---------- Activación del poder ----------
+
+    private void detectActivation(HeadSoccer domain, int id) {
+<span class="nc" id="L196">        boolean hasAura = domain.playerHasAura(id);</span>
+<span class="nc bnc" id="L197" title="All 4 branches missed.">        if (hasAura &amp;&amp; !hadAura[id]) {</span>
+<span class="nc" id="L198">            PowerVisual visual = PowerVisual.byCountry(domain.getPlayerCountry(id));</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">            if (visual != null) {</span>
+<span class="nc" id="L200">                activation[id] = visual;</span>
+<span class="nc" id="L201">                bannerText[id] = &quot;¡&quot; + domain.getPlayerSkillName(id).toUpperCase(Locale.ROOT) + &quot;!&quot;;</span>
+<span class="nc" id="L202">                ringAge[id] = 0;</span>
+<span class="nc" id="L203">                bannerAge[id] = 0;</span>
+            }
+        }
+<span class="nc" id="L206">        hadAura[id] = hasAura;</span>
+<span class="nc" id="L207">    }</span>
+
+    // ---------- Efectos sobre el rival ----------
+
+    private void detectEffectChange(HeadSoccer domain, int id) {
+<span class="nc" id="L212">        String effect = domain.getPlayerEffectName(id);</span>
+<span class="nc" id="L213">        String previous = lastEffect[id];</span>
+<span class="nc bnc" id="L214" title="All 6 branches missed.">        boolean changed = effect == null ? previous != null : !effect.equals(previous);</span>
+<span class="nc bnc" id="L215" title="All 6 branches missed.">        if (changed &amp;&amp; (HeadSoccer.EFFECT_SHRUNK.equals(effect) || HeadSoccer.EFFECT_SHRUNK.equals(previous))) {</span>
+<span class="nc" id="L216">            puff(domain.getPlayerBounds(id));</span>
+        }
+<span class="nc" id="L218">        lastEffect[id] = effect;</span>
+<span class="nc" id="L219">    }</span>
+
+    /** &quot;Puf&quot; de humo alrededor del cuerpo (al encogerse y al volver a su tamaño). */
+    private void puff(Rectangle body) {
+<span class="nc" id="L223">        float cx = (float) body.getCenterX();</span>
+<span class="nc" id="L224">        float cy = (float) body.getCenterY();</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">        for (int i = 0; i &lt; 16; i++) {</span>
+<span class="nc" id="L226">            double angle = i * Math.PI / 8;</span>
+<span class="nc" id="L227">            float speed = 60 + 50 * FxPalette.hash(frame * 31 + i);</span>
+<span class="nc" id="L228">            particles.spawn(ParticleSystem.Type.SMOKE, cx, cy, (float) Math.cos(angle) * speed,</span>
+<span class="nc" id="L229">                    (float) Math.sin(angle) * speed, 0.55f, 7, SMOKE);</span>
+        }
+<span class="nc" id="L231">    }</span>
+
+    private void spawnEffectParticles(HeadSoccer domain, int id) {
+<span class="nc" id="L234">        String effect = domain.getPlayerEffectName(id);</span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">        if (effect == null) {</span>
+<span class="nc" id="L236">            return;</span>
+        }
+<span class="nc" id="L238">        Rectangle body = domain.getPlayerBounds(id);</span>
+<span class="nc" id="L239">        float r1 = FxPalette.hash(frame * 17 + id);</span>
+<span class="nc" id="L240">        float r2 = FxPalette.hash(frame * 29 + id * 3);</span>
+<span class="nc bnc" id="L241" title="All 4 branches missed.">        if (HeadSoccer.EFFECT_PUSH.equals(effect) &amp;&amp; domain.isPlayerGrounded(id)) {</span>
+<span class="nc bnc" id="L242" title="All 2 branches missed.">            float back = domain.getPlayerVelocityX(id) &gt; 0 ? -1 : 1;</span>
+<span class="nc" id="L243">            particles.spawn(ParticleSystem.Type.SMOKE, body.x + body.width * r1, body.y + body.height,</span>
+                    back * (40 + 60 * r2), -30 - 30 * r1, 0.45f, 4, DUST);
+<span class="nc bnc" id="L245" title="All 2 branches missed.">        } else if (HeadSoccer.EFFECT_BURNED.equals(effect)) {</span>
+<span class="nc bnc" id="L246" title="All 2 branches missed.">            if (frame % 3 == 0) {</span>
+<span class="nc" id="L247">                particles.spawn(ParticleSystem.Type.SMOKE, body.x + body.width * r1, body.y + body.height * 0.3f,</span>
+                        (r2 - 0.5f) * 20, -40, 0.8f, 4, DARK_SMOKE);
+            }
+<span class="nc bnc" id="L250" title="All 2 branches missed.">            if (frame % 2 == 0) {</span>
+<span class="nc" id="L251">                particles.spawn(ParticleSystem.Type.FLAME, body.x + body.width * r2, body.y + body.height * (0.4f + 0.5f * r1),</span>
+                        0, -20, 0.35f, 3, BURN_COLOR);
+            }
+<span class="nc bnc" id="L254" title="All 4 branches missed.">        } else if (HeadSoccer.EFFECT_ELECTROCUTED.equals(effect) &amp;&amp; frame % 3 == 0) {</span>
+<span class="nc" id="L255">            double angle = r1 * 2 * Math.PI;</span>
+<span class="nc" id="L256">            float x = (float) (body.getCenterX() + Math.cos(angle) * body.width * 0.5);</span>
+<span class="nc" id="L257">            float y = (float) (body.getCenterY() + Math.sin(angle) * body.height * 0.5);</span>
+<span class="nc" id="L258">            particles.spawn(ParticleSystem.Type.SPARK, x, y, (float) Math.cos(angle) * 120,</span>
+<span class="nc" id="L259">                    (float) Math.sin(angle) * 120 - 60, 0.3f, 2, SPARK_BLUE);</span>
+        }
+<span class="nc" id="L261">    }</span>
+
+    // ---------- Estela del balón ----------
+
+    private void updateTrail(HeadSoccer domain) {
+<span class="nc" id="L266">        String skill = domain.getBallPowerShotSkillName();</span>
+<span class="nc bnc" id="L267" title="All 2 branches missed.">        if (skill == null) {</span>
+<span class="nc" id="L268">            trailCount = 0;</span>
+<span class="nc" id="L269">            trailVisual = null;</span>
+<span class="nc" id="L270">            trailSkillName = null;</span>
+<span class="nc" id="L271">            return;</span>
+        }
+<span class="nc bnc" id="L273" title="All 2 branches missed.">        if (!skill.equals(trailSkillName)) {</span>
+<span class="nc" id="L274">            trailSkillName = skill;</span>
+<span class="nc" id="L275">            trailVisual = PowerVisual.bySkillName(skill);</span>
+<span class="nc" id="L276">            trailCount = 0;</span>
+        }
+<span class="nc bnc" id="L278" title="All 4 branches missed.">        if (trailVisual == null || trailVisual == PowerVisual.UNITED_STATES) {</span>
+            // Ilusión: nada que distinga al balón real de los falsos.
+<span class="nc" id="L280">            trailCount = 0;</span>
+<span class="nc" id="L281">            return;</span>
+        }
+<span class="nc" id="L283">        Rectangle ball = domain.getBallBounds();</span>
+<span class="nc" id="L284">        float x = (float) ball.getCenterX();</span>
+<span class="nc" id="L285">        float y = (float) ball.getCenterY();</span>
+<span class="nc" id="L286">        float radius = ball.width / 2f;</span>
+<span class="nc" id="L287">        trailHead = (trailHead + 1) % TRAIL_LENGTH;</span>
+<span class="nc" id="L288">        trailX[trailHead] = x;</span>
+<span class="nc" id="L289">        trailY[trailHead] = y;</span>
+<span class="nc" id="L290">        trailCount = Math.min(TRAIL_LENGTH, trailCount + 1);</span>
+<span class="nc" id="L291">        spawnTrailParticles(domain, x, y, radius);</span>
+<span class="nc" id="L292">    }</span>
+
+    private void spawnTrailParticles(HeadSoccer domain, float x, float y, float radius) {
+<span class="nc" id="L295">        float r1 = FxPalette.hash(frame * 13 + 1);</span>
+<span class="nc" id="L296">        float r2 = FxPalette.hash(frame * 13 + 2);</span>
+<span class="nc bnc" id="L297" title="All 6 branches missed.">        switch (trailVisual) {</span>
+            case SOUTH_KOREA:
+<span class="nc" id="L299">                particles.spawn(ParticleSystem.Type.FROST, x, y + (r1 - 0.5f) * radius, (r2 - 0.5f) * 30, 0, 0.35f,</span>
+<span class="nc" id="L300">                        2.2f, trailVisual.getSecondary());</span>
+<span class="nc" id="L301">                break;</span>
+            case CAMEROON:
+<span class="nc bnc" id="L303" title="All 2 branches missed.">                for (int i = 0; i &lt; 2; i++) {</span>
+<span class="nc" id="L304">                    double angle = FxPalette.hash(frame * 7 + i) * 2 * Math.PI;</span>
+<span class="nc" id="L305">                    particles.spawn(ParticleSystem.Type.SPARK, x, y, (float) Math.cos(angle) * 160,</span>
+<span class="nc bnc" id="L306" title="All 2 branches missed.">                            (float) Math.sin(angle) * 160, 0.25f, 2, i == 0 ? trailVisual.getPrimary()</span>
+<span class="nc" id="L307">                                    : trailVisual.getSecondary());</span>
+                }
+<span class="nc" id="L309">                break;</span>
+            case NIGERIA:
+<span class="nc" id="L311">                Rectangle field = domain.getStadiumBounds();</span>
+<span class="nc bnc" id="L312" title="All 2 branches missed.">                if (y + radius &gt;= field.y + field.height - 3) {</span>
+<span class="nc bnc" id="L313" title="All 2 branches missed.">                    for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L314">                        particles.spawn(ParticleSystem.Type.SMOKE, x + (FxPalette.hash(frame * 5 + i) - 0.5f) * radius * 2,</span>
+                                y + radius, (r1 - 0.5f) * 80, -40 - 40 * r2, 0.5f, 4, DUST);
+                    }
+                }
+                break;
+            case GERMANY:
+<span class="nc" id="L320">                particles.spawn(ParticleSystem.Type.FLAME, x + (r1 - 0.5f) * radius, y + (r2 - 0.5f) * radius,</span>
+<span class="nc" id="L321">                        0, -10, 0.3f, radius * 0.5f, trailVisual.getPrimary());</span>
+<span class="nc" id="L322">                particles.spawn(ParticleSystem.Type.FLAME, x, y, 0, -20, 0.22f, radius * 0.35f, FIRE_YELLOW);</span>
+<span class="nc bnc" id="L323" title="All 2 branches missed.">                if (frame % 2 == 0) {</span>
+<span class="nc" id="L324">                    particles.spawn(ParticleSystem.Type.SMOKE, x, y, (r1 - 0.5f) * 20, -30, 0.7f, radius * 0.4f,</span>
+                            DARK_SMOKE);
+                }
+                break;
+            case COLOMBIA:
+<span class="nc bnc" id="L329" title="All 2 branches missed.">                Color color = frame % 3 == 0 ? trailVisual.getPrimary()</span>
+<span class="nc bnc" id="L330" title="All 2 branches missed.">                        : frame % 3 == 1 ? trailVisual.getSecondary() : trailVisual.getAccent();</span>
+<span class="nc" id="L331">                particles.spawn(ParticleSystem.Type.STAR, x + (r1 - 0.5f) * radius * 2, y + (r2 - 0.5f) * radius * 2,</span>
+                        (r1 - 0.5f) * 40, (r2 - 0.5f) * 40, 0.5f, 4, color);
+<span class="nc" id="L333">                break;</span>
+            default:
+                // País nuevo sin estela propia todavía: chispitas de su color secundario.
+<span class="nc" id="L336">                particles.spawn(ParticleSystem.Type.FROST, x, y, (r1 - 0.5f) * 40, (r2 - 0.5f) * 40, 0.4f, 2.2f,</span>
+<span class="nc" id="L337">                        trailVisual.getSecondary());</span>
+        }
+<span class="nc" id="L339">    }</span>
+
+    /** Estela detrás del balón (se dibuja antes que el balón). */
+    void drawTrail(Graphics2D g2, HeadSoccer domain) {
+<span class="nc bnc" id="L343" title="All 4 branches missed.">        if (trailVisual == null || trailCount &lt; 2) {</span>
+<span class="nc" id="L344">            return;</span>
+        }
+<span class="nc" id="L346">        Rectangle ball = domain.getBallBounds();</span>
+<span class="nc" id="L347">        float radius = ball.width / 2f;</span>
+<span class="nc" id="L348">        double t = FxPalette.seconds(System.nanoTime());</span>
+<span class="nc" id="L349">        Stroke old = g2.getStroke();</span>
+<span class="nc bnc" id="L350" title="All 2 branches missed.">        for (int i = trailCount - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L351">            int index = (trailHead - i + TRAIL_LENGTH) % TRAIL_LENGTH;</span>
+<span class="nc" id="L352">            float k = 1 - i / (float) TRAIL_LENGTH; // 1 en la posición actual, baja hacia atrás</span>
+<span class="nc" id="L353">            float x = trailX[index];</span>
+<span class="nc" id="L354">            float y = trailY[index];</span>
+<span class="nc bnc" id="L355" title="All 6 branches missed.">            switch (trailVisual) {</span>
+                case SOUTH_KOREA:
+                    // Cometa: círculos que se achican y aclaran hacia atrás.
+<span class="nc" id="L358">                    fillCircle(g2, x, y, radius * (0.4f + 0.8f * k), FxPalette.alpha(trailVisual.getPrimary(), Math.round(150 * k)));</span>
+<span class="nc" id="L359">                    fillCircle(g2, x, y, radius * (0.25f + 0.5f * k), FxPalette.alpha(trailVisual.getSecondary(), Math.round(200 * k)));</span>
+<span class="nc" id="L360">                    break;</span>
+                case CAMEROON:
+<span class="nc" id="L362">                    fillCircle(g2, x, y, radius * 0.7f * k, FxPalette.alpha(trailVisual.getSecondary(), Math.round(120 * k)));</span>
+<span class="nc" id="L363">                    break;</span>
+                case NIGERIA:
+                    // Espiral: un punto que gira alrededor del recorrido.
+<span class="nc" id="L366">                    double angle = i * 0.9 + t * 14;</span>
+<span class="nc" id="L367">                    float px = (float) (x + Math.cos(angle) * radius * 1.1f);</span>
+<span class="nc" id="L368">                    float py = (float) (y + Math.sin(angle) * radius * 1.1f);</span>
+<span class="nc" id="L369">                    fillCircle(g2, px, py, 2 + 3.5f * k, FxPalette.alpha(trailVisual.getPrimary(), Math.round(230 * k)));</span>
+<span class="nc" id="L370">                    fillCircle(g2, x, y, radius * 0.5f * k, FxPalette.alpha(trailVisual.getSecondary(), Math.round(60 * k)));</span>
+<span class="nc" id="L371">                    break;</span>
+                case GERMANY:
+<span class="nc" id="L373">                    fillCircle(g2, x, y, radius * (0.5f + 0.6f * k), FxPalette.alpha(trailVisual.getSecondary(), Math.round(130 * k)));</span>
+<span class="nc" id="L374">                    fillCircle(g2, x, y, radius * (0.3f + 0.45f * k), FxPalette.alpha(trailVisual.getPrimary(), Math.round(170 * k)));</span>
+<span class="nc" id="L375">                    break;</span>
+                case COLOMBIA:
+<span class="nc bnc" id="L377" title="All 2 branches missed.">                    if (i &lt; trailCount - 1) {</span>
+<span class="nc" id="L378">                        int prev = (index - 1 + TRAIL_LENGTH) % TRAIL_LENGTH;</span>
+<span class="nc" id="L379">                        g2.setStroke(TRAIL_STROKE);</span>
+<span class="nc" id="L380">                        tricolorSegment(g2, trailX[prev], trailY[prev], x, y, radius * 0.55f, k);</span>
+<span class="nc" id="L381">                    }</span>
+                    break;
+                default:
+                    // País nuevo: cometa simple de sus dos colores.
+<span class="nc" id="L385">                    fillCircle(g2, x, y, radius * (0.4f + 0.7f * k), FxPalette.alpha(trailVisual.getPrimary(), Math.round(140 * k)));</span>
+<span class="nc" id="L386">                    fillCircle(g2, x, y, radius * (0.2f + 0.5f * k), FxPalette.alpha(trailVisual.getSecondary(), Math.round(190 * k)));</span>
+            }
+        }
+<span class="nc bnc" id="L389" title="All 2 branches missed.">        if (trailVisual == PowerVisual.CAMEROON) {</span>
+<span class="nc" id="L390">            drawBallBolts(g2, (float) ball.getCenterX(), (float) ball.getCenterY(), radius);</span>
+        }
+<span class="nc" id="L392">        g2.setStroke(old);</span>
+<span class="nc" id="L393">    }</span>
+
+    /** Colombia: tres franjas paralelas (amarilla, azul y roja) entre dos puntos de la estela. */
+    private void tricolorSegment(Graphics2D g2, float x1, float y1, float x2, float y2, float spacing, float k) {
+<span class="nc" id="L397">        Color[] colors = trailColors();</span>
+<span class="nc bnc" id="L398" title="All 2 branches missed.">        for (int stripe = 0; stripe &lt; 3; stripe++) {</span>
+<span class="nc" id="L399">            float offset = (stripe - 1) * spacing;</span>
+<span class="nc" id="L400">            g2.setColor(FxPalette.alpha(colors[stripe], Math.round(220 * k)));</span>
+<span class="nc" id="L401">            line.setLine(x1, y1 + offset, x2, y2 + offset);</span>
+<span class="nc" id="L402">            g2.draw(line);</span>
+        }
+<span class="nc" id="L404">    }</span>
+
+<span class="nc" id="L406">    private final Color[] colombiaColors = new Color[3];</span>
+
+    private Color[] trailColors() {
+<span class="nc" id="L409">        colombiaColors[0] = trailVisual.getPrimary();</span>
+<span class="nc" id="L410">        colombiaColors[1] = trailVisual.getSecondary();</span>
+<span class="nc" id="L411">        colombiaColors[2] = trailVisual.getAccent();</span>
+<span class="nc" id="L412">        return colombiaColors;</span>
+    }
+
+    /** Camerún: rayos quebrados que salen del balón y cambian cada ~60 ms. */
+    private void drawBallBolts(Graphics2D g2, float x, float y, float radius) {
+<span class="nc" id="L417">        int bucket = (int) (System.nanoTime() / 60_000_000L);</span>
+<span class="nc bnc" id="L418" title="All 2 branches missed.">        for (int b = 0; b &lt; 3; b++) {</span>
+<span class="nc" id="L419">            int seed = bucket * 41 + b * 5;</span>
+<span class="nc" id="L420">            double angle = FxPalette.hash(seed) * 2 * Math.PI;</span>
+<span class="nc" id="L421">            float dx = (float) Math.cos(angle);</span>
+<span class="nc" id="L422">            float dy = (float) Math.sin(angle);</span>
+<span class="nc" id="L423">            AuraPainter.jaggedLine(path, x + dx * radius * 0.8f, y + dy * radius * 0.8f, dx, dy, radius * 1.6f, 4, seed);</span>
+<span class="nc" id="L424">            g2.setStroke(BOLT_GLOW);</span>
+<span class="nc" id="L425">            g2.setColor(FxPalette.alpha(trailVisual.getSecondary(), 210));</span>
+<span class="nc" id="L426">            g2.draw(path);</span>
+<span class="nc" id="L427">            g2.setStroke(BOLT_CORE);</span>
+<span class="nc" id="L428">            g2.setColor(trailVisual.getPrimary());</span>
+<span class="nc" id="L429">            g2.draw(path);</span>
+        }
+<span class="nc" id="L431">    }</span>
+
+    // ---------- Golpes ----------
+
+    private void detectHit(HeadSoccer domain) {
+<span class="nc" id="L436">        int sequence = domain.getLastHitSequence();</span>
+<span class="nc bnc" id="L437" title="All 2 branches missed.">        if (sequence &lt; lastHitSequence) {</span>
+<span class="nc" id="L438">            lastHitSequence = sequence; // partido nuevo</span>
+        }
+<span class="nc bnc" id="L440" title="All 2 branches missed.">        if (sequence == lastHitSequence) {</span>
+<span class="nc" id="L441">            return;</span>
+        }
+<span class="nc" id="L443">        lastHitSequence = sequence;</span>
+<span class="nc" id="L444">        int target = domain.getLastHitTargetId();</span>
+<span class="nc bnc" id="L445" title="All 4 branches missed.">        if (target &lt; 1 || target &gt; 2) {</span>
+<span class="nc" id="L446">            return;</span>
+        }
+<span class="nc" id="L448">        String kind = domain.getLastHitKind();</span>
+<span class="nc" id="L449">        boolean powerShot = HeadSoccer.HIT_POWER_SHOT.equals(kind);</span>
+<span class="nc" id="L450">        Color color = KICK_COLOR;</span>
+<span class="nc bnc" id="L451" title="All 2 branches missed.">        if (powerShot) {</span>
+<span class="nc bnc" id="L452" title="All 2 branches missed.">            PowerVisual shooter = PowerVisual.byCountry(domain.getPlayerCountry(target == 1 ? 2 : 1));</span>
+<span class="nc bnc" id="L453" title="All 2 branches missed.">            color = shooter != null ? readable(shooter) : Theme.POWER;</span>
+<span class="nc bnc" id="L454" title="All 2 branches missed.">        } else if (HeadSoccer.HIT_BURN.equals(kind)) {</span>
+<span class="nc" id="L455">            color = BURN_COLOR;</span>
+        }
+<span class="nc" id="L457">        Rectangle body = domain.getPlayerBounds(target);</span>
+<span class="nc" id="L458">        int slot = nextNumber;</span>
+<span class="nc" id="L459">        nextNumber = (nextNumber + 1) % MAX_NUMBERS;</span>
+<span class="nc" id="L460">        numberX[slot] = (float) body.getCenterX();</span>
+<span class="nc" id="L461">        numberY[slot] = body.y - 6;</span>
+<span class="nc" id="L462">        numberAge[slot] = 0;</span>
+<span class="nc" id="L463">        numberText[slot] = &quot;-&quot; + domain.getLastHitDamage();</span>
+<span class="nc" id="L464">        numberColor[slot] = color;</span>
+<span class="nc" id="L465">        numberBig[slot] = powerShot;</span>
+<span class="nc" id="L466">        flashAge[target] = 0;</span>
+<span class="nc bnc" id="L467" title="All 2 branches missed.">        flashColor[target] = HeadSoccer.HIT_BURN.equals(kind) ? Color.RED : color;</span>
+<span class="nc bnc" id="L468" title="All 2 branches missed.">        if (powerShot) {</span>
+<span class="nc" id="L469">            shakeAge = 0;</span>
+<span class="nc bnc" id="L470" title="All 2 branches missed.">            for (int i = 0; i &lt; 10; i++) {</span>
+<span class="nc" id="L471">                double angle = i * Math.PI / 5;</span>
+<span class="nc" id="L472">                particles.spawn(ParticleSystem.Type.SPARK, (float) body.getCenterX(), (float) body.getCenterY(),</span>
+<span class="nc" id="L473">                        (float) Math.cos(angle) * 220, (float) Math.sin(angle) * 220 - 80, 0.4f, 2, color);</span>
+            }
+        }
+<span class="nc" id="L476">    }</span>
+
+    /**
+     * @return el color del país que mejor se lee sobre el estadio: el principal, salvo que sea muy
+     *         oscuro (azul marino de Estados Unidos, azul de Corea), en cuyo caso el secundario
+     */
+    private static Color readable(PowerVisual visual) {
+<span class="nc" id="L483">        Color primary = visual.getPrimary();</span>
+<span class="nc" id="L484">        double luminance = (0.299 * primary.getRed() + 0.587 * primary.getGreen() + 0.114 * primary.getBlue()) / 255;</span>
+<span class="nc bnc" id="L485" title="All 2 branches missed.">        return luminance &lt; 0.4 ? visual.getSecondary() : primary;</span>
+    }
+
+    /** @return desplazamiento horizontal de la sacudida (0 si no hay) */
+    double shakeX() {
+<span class="nc bnc" id="L490" title="All 2 branches missed.">        return shakeAge &lt; 0 ? 0 : SHAKE_PIXELS * (1 - shakeAge / SHAKE_TIME) * Math.sin(shakeAge * 95);</span>
+    }
+
+    /** @return desplazamiento vertical de la sacudida (0 si no hay) */
+    double shakeY() {
+<span class="nc bnc" id="L495" title="All 2 branches missed.">        return shakeAge &lt; 0 ? 0 : SHAKE_PIXELS * (1 - shakeAge / SHAKE_TIME) * Math.cos(shakeAge * 77);</span>
+    }
+
+    // ---------- Dibujo ----------
+
+    /** Lo que va debajo de los jugadores: el anillo expansivo de la activación. */
+    void drawUnderPlayers(Graphics2D g2, HeadSoccer domain) {
+<span class="nc" id="L502">        Stroke old = g2.getStroke();</span>
+<span class="nc bnc" id="L503" title="All 2 branches missed.">        for (int id = 1; id &lt;= 2; id++) {</span>
+<span class="nc bnc" id="L504" title="All 4 branches missed.">            if (ringAge[id] &lt; 0 || activation[id] == null) {</span>
+<span class="nc" id="L505">                continue;</span>
+            }
+<span class="nc" id="L507">            float k = ringAge[id] / RING_TIME;</span>
+<span class="nc" id="L508">            Rectangle body = domain.getPlayerBounds(id);</span>
+<span class="nc" id="L509">            float r = body.height * (0.5f + 1.3f * k);</span>
+<span class="nc" id="L510">            g2.setStroke(RING_STROKE);</span>
+<span class="nc" id="L511">            g2.setColor(FxPalette.alpha(activation[id].getPrimary(), Math.round(255 * (1 - k))));</span>
+<span class="nc" id="L512">            ellipse.setFrame(body.getCenterX() - r, body.getCenterY() - r, r * 2, r * 2);</span>
+<span class="nc" id="L513">            g2.draw(ellipse);</span>
+        }
+<span class="nc" id="L515">        g2.setStroke(old);</span>
+<span class="nc" id="L516">    }</span>
+
+    /** Lo que va encima de todo: partículas, destellos, letreros y números flotantes. */
+    void drawOver(Graphics2D g2, HeadSoccer domain) {
+<span class="nc" id="L520">        particles.draw(g2);</span>
+<span class="nc bnc" id="L521" title="All 2 branches missed.">        for (int id = 1; id &lt;= 2; id++) {</span>
+<span class="nc bnc" id="L522" title="All 2 branches missed.">            if (flashAge[id] &gt;= 0) {</span>
+<span class="nc" id="L523">                float k = flashAge[id] / FLASH_TIME;</span>
+<span class="nc" id="L524">                Rectangle body = domain.getPlayerBounds(id);</span>
+<span class="nc" id="L525">                float grow = body.width * 0.25f * k;</span>
+<span class="nc" id="L526">                g2.setColor(FxPalette.alpha(flashColor[id], Math.round(170 * (1 - k))));</span>
+<span class="nc" id="L527">                ellipse.setFrame(body.x - grow, body.y - grow, body.width + 2 * grow, body.height + 2 * grow);</span>
+<span class="nc" id="L528">                g2.fill(ellipse);</span>
+            }
+        }
+<span class="nc bnc" id="L531" title="All 2 branches missed.">        for (int id = 1; id &lt;= 2; id++) {</span>
+<span class="nc bnc" id="L532" title="All 4 branches missed.">            if (bannerAge[id] &gt;= 0 &amp;&amp; activation[id] != null) {</span>
+<span class="nc" id="L533">                drawBanner(g2, domain.getPlayerBounds(id), activation[id], bannerText[id], bannerAge[id]);</span>
+            }
+        }
+<span class="nc bnc" id="L536" title="All 2 branches missed.">        for (int i = 0; i &lt; MAX_NUMBERS; i++) {</span>
+<span class="nc bnc" id="L537" title="All 2 branches missed.">            if (numberAge[i] &gt;= 0) {</span>
+<span class="nc" id="L538">                drawNumber(g2, i);</span>
+            }
+        }
+<span class="nc" id="L541">    }</span>
+
+    /** Letrero con el ícono y &quot;¡TIRO!&quot; sobre el jugador: entra con un pequeño rebote y se desvanece. */
+    private void drawBanner(Graphics2D g2, Rectangle body, PowerVisual visual, String text, float age) {
+<span class="nc" id="L545">        float pop = Math.min(1, age / BANNER_POP_TIME);</span>
+<span class="nc bnc" id="L546" title="All 2 branches missed.">        float scale = 0.6f + 0.4f * pop + (pop &lt; 1 ? 0 : 0.08f * (float) Math.max(0, Math.sin((age - BANNER_POP_TIME) * 20) * (1 - age / BANNER_TIME)));</span>
+<span class="nc bnc" id="L547" title="All 2 branches missed.">        float fade = age &gt; BANNER_TIME - 0.2f ? (BANNER_TIME - age) / 0.2f : 1;</span>
+<span class="nc" id="L548">        Graphics2D g = (Graphics2D) g2.create();</span>
+<span class="nc" id="L549">        g.setFont(BANNER_FONT);</span>
+<span class="nc" id="L550">        FontMetrics metrics = g.getFontMetrics();</span>
+<span class="nc" id="L551">        int icon = 22;</span>
+<span class="nc" id="L552">        int pad = 6;</span>
+<span class="nc" id="L553">        int width = pad + icon + pad + metrics.stringWidth(text) + pad;</span>
+<span class="nc" id="L554">        int height = Math.max(icon, metrics.getHeight()) + pad;</span>
+<span class="nc" id="L555">        float cx = (float) body.getCenterX();</span>
+<span class="nc" id="L556">        float bottom = body.y - 14;</span>
+<span class="nc" id="L557">        g.translate(cx, bottom);</span>
+<span class="nc" id="L558">        g.scale(scale, scale);</span>
+<span class="nc" id="L559">        roundRect.setRoundRect(-width / 2f, -height, width, height, height, height);</span>
+<span class="nc" id="L560">        g.setColor(FxPalette.alpha(BANNER_BACK, Math.round(BANNER_BACK.getAlpha() * fade)));</span>
+<span class="nc" id="L561">        g.fill(roundRect);</span>
+<span class="nc" id="L562">        g.setColor(FxPalette.alpha(visual.getPrimary(), Math.round(255 * fade)));</span>
+<span class="nc" id="L563">        g.setStroke(BOLT_CORE);</span>
+<span class="nc" id="L564">        g.draw(roundRect);</span>
+<span class="nc" id="L565">        BufferedImage iconImage = PowerIcons.icon(visual, icon);</span>
+<span class="nc" id="L566">        g.setComposite(java.awt.AlphaComposite.SrcOver.derive(Math.max(0, Math.min(1, fade))));</span>
+<span class="nc" id="L567">        g.drawImage(iconImage, Math.round(-width / 2f + pad), Math.round(-height + pad / 2f), null);</span>
+<span class="nc" id="L568">        int textX = Math.round(-width / 2f + pad + icon + pad);</span>
+<span class="nc" id="L569">        int baseline = Math.round(-height / 2f + metrics.getAscent() / 2f - 1);</span>
+<span class="nc" id="L570">        g.setColor(TEXT_SHADOW);</span>
+<span class="nc" id="L571">        g.drawString(text, textX + 1, baseline + 1);</span>
+<span class="nc" id="L572">        g.setColor(visual.getPrimary());</span>
+<span class="nc" id="L573">        g.drawString(text, textX, baseline);</span>
+<span class="nc" id="L574">        g.dispose();</span>
+<span class="nc" id="L575">    }</span>
+
+    /** Número flotante del daño: sube y se desvanece. */
+    private void drawNumber(Graphics2D g2, int i) {
+<span class="nc" id="L579">        float k = numberAge[i] / NUMBER_TIME;</span>
+<span class="nc bnc" id="L580" title="All 2 branches missed.">        g2.setFont(numberBig[i] ? NUMBER_FONT_BIG : NUMBER_FONT);</span>
+<span class="nc" id="L581">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L582">        int x = Math.round(numberX[i] - metrics.stringWidth(numberText[i]) / 2f);</span>
+<span class="nc" id="L583">        int y = Math.round(numberY[i] - NUMBER_RISE * k);</span>
+<span class="nc" id="L584">        int alpha = Math.round(255 * (1 - k * k));</span>
+<span class="nc" id="L585">        g2.setColor(FxPalette.alpha(TEXT_SHADOW, alpha));</span>
+<span class="nc" id="L586">        g2.drawString(numberText[i], x + 2, y + 2);</span>
+<span class="nc" id="L587">        g2.setColor(FxPalette.alpha(numberColor[i], alpha));</span>
+<span class="nc" id="L588">        g2.drawString(numberText[i], x, y);</span>
+<span class="nc" id="L589">    }</span>
+
+    private void fillCircle(Graphics2D g2, float x, float y, float r, Color color) {
+<span class="nc" id="L592">        g2.setColor(color);</span>
+<span class="nc" id="L593">        ellipse.setFrame(x - r, y - r, r * 2, r * 2);</span>
+<span class="nc" id="L594">        g2.fill(ellipse);</span>
+<span class="nc" id="L595">    }</span>
+
+    /** @return cuántas partículas hay (para pruebas y diagnóstico) */
+    int particleCount() {
+<span class="nc" id="L599">        return particles.size();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

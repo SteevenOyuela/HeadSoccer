@@ -129,6 +129,22 @@ final class MatchVisuals {
         shakeAge = -1;
     }
 
+    /**
+     * Toma el estado actual del partido como punto de partida, sin animarlo: el aura, el efecto y
+     * el último golpe que ya estaban (por ejemplo, en un partido abierto de un archivo) no lanzan
+     * el anillo, el "puf" ni el número flotante. Se llama después de {@link #reset}.
+     */
+    void syncWith(HeadSoccer domain) {
+        if (domain.getCurrentMatch() == null) {
+            return;
+        }
+        lastHitSequence = domain.getLastHitSequence();
+        for (int id = 1; id <= 2; id++) {
+            hadAura[id] = domain.playerHasAura(id);
+            lastEffect[id] = domain.getPlayerEffectName(id);
+        }
+    }
+
     /** Detecta los cambios del cuadro, suelta partículas y avanza las animaciones (no en pausa). */
     void update(HeadSoccer domain, float dt) {
         if (domain.getCurrentMatch() == null || domain.isMatchPaused()) {

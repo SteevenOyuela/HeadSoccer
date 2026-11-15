@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FxPalette.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">FxPalette.java</span></div><h1>FxPalette.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Color;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Ayudas de los efectos visuales del partido, para no crear objetos en cada cuadro:
+ * colores con alfa en caché (el alfa se redondea a pasos de {@value #ALPHA_STEP}) y un
+ * pseudoaleatorio determinista (el mismo {@code seed} da siempre el mismo valor), con el que los
+ * destellos, rayos y llamas &quot;parpadean&quot; sin usar {@code Random}. Solo se usa en el hilo de Swing.
+ */
+final class FxPalette {
+
+    private static final int ALPHA_STEP = 8;
+<span class="nc" id="L16">    private static final Map&lt;Integer, Color&gt; CACHE = new HashMap&lt;&gt;();</span>
+
+    private FxPalette() {
+    }
+
+    /** @return {@code color} con el alfa indicado (0–255), reutilizando la misma instancia */
+    static Color alpha(Color color, int alpha) {
+<span class="nc" id="L23">        int a = Math.max(0, Math.min(255, Math.round(alpha / (float) ALPHA_STEP) * ALPHA_STEP));</span>
+<span class="nc" id="L24">        int key = (a &lt;&lt; 24) | (color.getRGB() &amp; 0xFFFFFF);</span>
+<span class="nc" id="L25">        return CACHE.computeIfAbsent(key, k -&gt; new Color(k, true));</span>
+    }
+
+    /** @return un valor en [0, 1) que depende solo de {@code seed} */
+    static float hash(int seed) {
+<span class="nc" id="L30">        int x = seed * 0x9E3779B1;</span>
+<span class="nc" id="L31">        x ^= x &gt;&gt;&gt; 15;</span>
+<span class="nc" id="L32">        x *= 0x85EBCA77;</span>
+<span class="nc" id="L33">        x ^= x &gt;&gt;&gt; 13;</span>
+<span class="nc" id="L34">        x *= 0xC2B2AE3D;</span>
+<span class="nc" id="L35">        x ^= x &gt;&gt;&gt; 16;</span>
+<span class="nc" id="L36">        return (x &gt;&gt;&gt; 8) / 16_777_216f;</span>
+    }
+
+    /** @return segundos de reloj (para animaciones que siguen el tiempo real) */
+    static double seconds(long nanoTime) {
+<span class="nc" id="L41">        return nanoTime / 1e9;</span>
+    }
+
+    /** @return parte fraccionaria de {@code value}, en [0, 1) */
+    static float fraction(double value) {
+<span class="nc" id="L46">        return (float) (value - Math.floor(value));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

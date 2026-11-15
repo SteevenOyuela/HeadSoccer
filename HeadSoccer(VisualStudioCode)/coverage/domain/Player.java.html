@@ -1,0 +1,507 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Player.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">Player.java</span></div><h1>Player.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.awt.Rectangle;
+import java.io.Serializable;
+
+/**
+ * Jugador en la cancha: controla un {@link Character} y mantiene su estado físico
+ * (posición, velocidad, contacto con el suelo). La posición es la esquina superior
+ * izquierda de su caja de colisión.
+ */
+public class Player implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Tamaño de la caja de colisión con escala 1.0: cabeza (ancho) más el guayo (alto extra). */
+    public static final int BASE_WIDTH = 56;
+    public static final int BASE_HEIGHT = 72;
+
+    /** Barra de poder: va de 0 a {@value #MAX_POWER} y se llena en 10 s de juego. */
+    public static final float MAX_POWER = 100.0f;
+    public static final float POWER_CHARGE_PER_SECOND = 10.0f;
+    /** Lo que sube la barra de quien recibe un gol (un cuarto). */
+    public static final float POWER_BONUS_ON_GOAL_CONCEDED = 25.0f;
+    /**
+     * Holgura numérica: al sumar muchos pasos pequeños en float, 10 s pueden dar 99,9999. Si a la
+     * barra le falta menos que esto para llenarse, se da por llena.
+     */
+    private static final float POWER_FULL_TOLERANCE = 0.001f;
+
+    /**
+     * Impulso fijo de la patada sobre el balón (px/s). Kick no cambia la fuerza con la que sale
+     * el balón (solo el daño al rival); es la misma fuerza que daba antes la estadística 3
+     * (420 × 1,5 y 260 × 1,5).
+     */
+    public static final float KICK_FORCE_X = 630.0f;
+    public static final float KICK_FORCE_Y = 390.0f;
+    /** Distancia máxima entre el pie y el borde del balón para alcanzarlo. */
+    public static final float KICK_REACH = 30.0f;
+    /** Separación máxima (px) con el rival, delante del pie, para alcanzarlo con una patada. */
+    public static final int KICK_CONTACT_RANGE = 16;
+    /** Tiempo entre patadas y duración de la animación del guayo. */
+    public static final float KICK_COOLDOWN = 0.35f;
+    public static final float KICK_ANIMATION_TIME = 0.2f;
+    /** Cabeceo: rebote contra la cabeza e impulso mínimo hacia arriba cuando el balón cae encima. */
+    public static final float HEAD_RESTITUTION = 0.8f;
+    public static final float HEADER_IMPULSE = 450.0f;
+    public static final float HEADER_SIDE_IMPULSE = 180.0f;
+
+    protected int playerId;
+    protected Character character;
+    protected float posX;
+    protected float posY;
+    protected float velocityX;
+    protected float velocityY;
+    protected boolean isGrounded;
+    protected float powerBar;
+    /** Poder activado y aún sin usar: se gasta al tocar el balón (tiro de poder). */
+    protected boolean hasAura;
+    protected String[] controls;
+    protected boolean controlsInverted;
+    /**
+     * Hacia dónde mira (y patea): cada jugador empieza mirando hacia el centro, es decir, hacia el
+     * arco rival ({@link Match#attackDirection}): el J1 a la derecha y el J2 a la izquierda.
+     */
+    protected boolean facingRight;
+    protected float kickCooldown;
+    /** Efecto de tiro de poder que sufre ahora; null si ninguno. Solo uno a la vez (regla 8). */
+    protected StatusEffect activeEffect;
+
+<span class="fc" id="L70">    public Player(int playerId, Character character, float startX, float startY) {</span>
+<span class="fc" id="L71">        this.playerId = playerId;</span>
+<span class="fc" id="L72">        this.character = character;</span>
+        // El que juega a la izquierda usa la parte izquierda del teclado (A / D / W, S, Q) y el de la
+        // derecha, las flechas, ↓ y Ctrl derecho (en Jugador vs Máquina el J1 acepta las dos).
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        this.controls = Match.isLeftSide(playerId)</span>
+<span class="fc" id="L76">                ? new String[] { &quot;A&quot;, &quot;D&quot;, &quot;W&quot;, &quot;S&quot;, &quot;Q&quot; }</span>
+<span class="fc" id="L77">                : new String[] { &quot;Izquierda&quot;, &quot;Derecha&quot;, &quot;Arriba&quot;, &quot;Abajo&quot;, &quot;Ctrl derecho&quot; };</span>
+        // Cada uno mira hacia la portería rival (hacia el centro).
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        this.facingRight = Match.attackDirection(playerId) &gt; 0;</span>
+<span class="fc" id="L80">        this.powerBar = 0.0f;</span>
+<span class="fc" id="L81">        this.hasAura = false;</span>
+<span class="fc" id="L82">        this.controlsInverted = false;</span>
+<span class="fc" id="L83">        resetPosition(startX, startY);</span>
+<span class="fc" id="L84">    }</span>
+
+    /**
+     * Aplica la velocidad horizontal del personaje en la dirección indicada.
+     * Un efecto activo puede impedirlo o cambiar la velocidad ({@link StatusEffect#speedFactor}).
+     * @param direction -1 izquierda, 1 derecha, 0 detenerse
+     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido;
+     *         ACTION_BLOCKED_BY_EFFECT si su efecto no le deja moverse
+     */
+    public void move(int direction) throws DOPOSoccerException {
+<span class="fc" id="L94">        ensureCanAct();</span>
+<span class="fc bfc" id="L95" title="All 4 branches covered.">        if (activeEffect != null &amp;&amp; !activeEffect.canMove()) {</span>
+<span class="fc" id="L96">            throw new DOPOSoccerException(DOPOSoccerException.ACTION_BLOCKED_BY_EFFECT);</span>
+        }
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        float speedFactor = activeEffect != null ? activeEffect.speedFactor() : 1.0f;</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        int effectiveDirection = Integer.signum(direction) * (controlsInverted ? -1 : 1);</span>
+<span class="fc" id="L100">        velocityX = effectiveDirection * character.getEffectiveSpeed() * speedFactor;</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (effectiveDirection != 0) {</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            facingRight = effectiveDirection &gt; 0;</span>
+        }
+<span class="fc" id="L104">    }</span>
+
+    /**
+     * Salta con el impulso del personaje, solo si está apoyado en el suelo (sin doble salto).
+     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido;
+     *         ACTION_BLOCKED_BY_EFFECT si su efecto no le deja saltar
+     */
+    public void jump() throws DOPOSoccerException {
+<span class="fc" id="L112">        ensureCanAct();</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">        if (activeEffect != null &amp;&amp; !activeEffect.canJump()) {</span>
+<span class="fc" id="L114">            throw new DOPOSoccerException(DOPOSoccerException.ACTION_BLOCKED_BY_EFFECT);</span>
+        }
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (isGrounded) {</span>
+<span class="fc" id="L117">            velocityY = -character.getEffectiveJumpForce();</span>
+<span class="fc" id="L118">            isGrounded = false;</span>
+        }
+<span class="fc" id="L120">    }</span>
+
+    /**
+     * Integra un paso de física: gravedad, desplazamiento, límites laterales y apoyo en el suelo.
+     * @param dt     segundos transcurridos desde el paso anterior
+     * @param gravity aceleración vertical en px/s²
+     * @param groundY coordenada y del suelo
+     * @param minX   borde izquierdo de la cancha
+     * @param maxX   borde derecho de la cancha
+     */
+    public void updatePhysics(float dt, float gravity, float groundY, float minX, float maxX) {
+<span class="fc" id="L131">        kickCooldown = Math.max(0, kickCooldown - dt);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (character.isStunned()) {</span>
+<span class="fc" id="L133">            velocityX = 0;</span>
+        }
+<span class="fc" id="L135">        velocityY += gravity * dt;</span>
+<span class="fc" id="L136">        posX += velocityX * dt;</span>
+<span class="fc" id="L137">        posY += velocityY * dt;</span>
+
+<span class="fc" id="L139">        float width = getWidth();</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (posX &lt; minX) {</span>
+<span class="fc" id="L141">            posX = minX;</span>
+<span class="fc" id="L142">            velocityX = 0;</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        } else if (posX + width &gt; maxX) {</span>
+<span class="fc" id="L144">            posX = maxX - width;</span>
+<span class="fc" id="L145">            velocityX = 0;</span>
+        }
+
+<span class="fc" id="L148">        float height = getHeight();</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        if (posY + height &gt;= groundY) {</span>
+<span class="fc" id="L150">            posY = groundY - height;</span>
+<span class="fc" id="L151">            velocityY = 0;</span>
+<span class="fc" id="L152">            isGrounded = true;</span>
+        } else {
+<span class="fc" id="L154">            isGrounded = false;</span>
+        }
+<span class="fc" id="L156">    }</span>
+
+    /**
+     * Frena el desplazamiento horizontal por rozamiento con el suelo; en el aire no tiene efecto.
+     * @param friction factor por paso entre 0 (frena en seco) y 1 (sin rozamiento)
+     */
+    public void applyFriction(float friction) {
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        if (isGrounded) {</span>
+<span class="fc" id="L164">            velocityX *= friction;</span>
+        }
+<span class="fc" id="L166">    }</span>
+
+    /**
+     * Cabeceo: si el balón toca la cabeza (círculo superior del avatar), lo saca de ella y lo
+     * hace rebotar teniendo en cuenta la velocidad del jugador. Si cae por encima, recibe un
+     * impulso parabólico hacia arriba y hacia el lado en que tocó la cabeza.
+     */
+    public void head(Ball ball) {
+<span class="fc" id="L174">        float headRadius = getWidth() / 2;</span>
+<span class="fc" id="L175">        float headX = posX + headRadius;</span>
+<span class="fc" id="L176">        float headY = posY + headRadius;</span>
+<span class="fc" id="L177">        float dx = ball.posX - headX;</span>
+<span class="fc" id="L178">        float dy = ball.posY - headY;</span>
+<span class="fc" id="L179">        float minDistance = headRadius + ball.radius;</span>
+<span class="fc" id="L180">        float distance = (float) Math.sqrt(dx * dx + dy * dy);</span>
+<span class="pc bpc" id="L181" title="1 of 4 branches missed.">        if (distance &gt;= minDistance || distance &lt; 0.0001f) {</span>
+<span class="fc" id="L182">            return;</span>
+        }
+<span class="fc" id="L184">        float normalX = dx / distance;</span>
+<span class="fc" id="L185">        float normalY = dy / distance;</span>
+<span class="fc" id="L186">        ball.posX = headX + normalX * minDistance;</span>
+<span class="fc" id="L187">        ball.posY = headY + normalY * minDistance;</span>
+
+<span class="fc" id="L189">        float relativeX = ball.velocityX - velocityX;</span>
+<span class="fc" id="L190">        float relativeY = ball.velocityY - velocityY;</span>
+<span class="fc" id="L191">        float normalSpeed = relativeX * normalX + relativeY * normalY;</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (normalSpeed &lt; 0) {</span>
+<span class="fc" id="L193">            ball.velocityX -= (1 + HEAD_RESTITUTION) * normalSpeed * normalX;</span>
+<span class="fc" id="L194">            ball.velocityY -= (1 + HEAD_RESTITUTION) * normalSpeed * normalY;</span>
+        }
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        if (normalY &lt; -0.5f) {</span>
+<span class="fc" id="L197">            ball.velocityY = Math.min(ball.velocityY, -HEADER_IMPULSE);</span>
+<span class="fc" id="L198">            ball.velocityX += normalX * HEADER_SIDE_IMPULSE + velocityX * 0.5f;</span>
+        }
+<span class="fc" id="L200">        touchBall(ball);</span>
+<span class="fc" id="L201">    }</span>
+
+    /**
+     * Toque real del balón (patada que lo alcanza o cabeceo). Si el jugador tiene aura, la gasta y
+     * el balón queda marcado con el tiro de poder de su país. El jugador no lanza el tiro: el
+     * {@link Match} ve la marca nueva y llama a {@link Skill#launch} después de este impulso, así
+     * la trayectoria del poder reemplaza a la de la patada o el cabeceo.
+     */
+    private void touchBall(Ball ball) {
+<span class="fc" id="L210">        ball.registerTouch(playerId);</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        if (hasAura) {</span>
+<span class="fc" id="L212">            consumeAura();</span>
+<span class="fc" id="L213">            ball.markPowerShot(playerId, character.getSkill());</span>
+        }
+<span class="fc" id="L215">    }</span>
+
+    /**
+     * Carga la barra de poder ({@value #POWER_CHARGE_PER_SECOND} por segundo, tope
+     * {@value #MAX_POWER}). Carga aunque el jugador esté aturdido o tenga aura.
+     * @param dt segundos de juego transcurridos
+     */
+    public void chargePower(float dt) {
+<span class="fc" id="L223">        addPowerBonus(POWER_CHARGE_PER_SECOND * dt);</span>
+<span class="fc" id="L224">    }</span>
+
+    /** Suma {@code amount} a la barra de poder, con tope en {@value #MAX_POWER}. */
+    public void addPowerBonus(float amount) {
+<span class="fc" id="L228">        powerBar = Math.min(MAX_POWER, powerBar + amount);</span>
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        if (MAX_POWER - powerBar &lt; POWER_FULL_TOLERANCE) {</span>
+<span class="fc" id="L230">            powerBar = MAX_POWER;</span>
+        }
+<span class="fc" id="L232">    }</span>
+
+    /** @return true si la barra de poder está llena */
+    public boolean isPowerReady() {
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        return powerBar &gt;= MAX_POWER;</span>
+    }
+
+    /** @return true si el poder está activado y aún no se ha usado */
+    public boolean hasAura() {
+<span class="fc" id="L241">        return hasAura;</span>
+    }
+
+    /**
+     * Activa el poder: la barra queda en 0 (y empieza a recargar) y el jugador queda con aura.
+     * @throws DOPOSoccerException PLAYER_STUNNED si está aturdido; POWER_ALREADY_ACTIVE si ya
+     *         tiene aura (aunque la barra esté llena otra vez); POWER_NOT_READY si la barra no
+     *         está llena
+     */
+    public void activatePower() throws DOPOSoccerException {
+<span class="fc" id="L251">        ensureCanAct();</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        if (hasAura) {</span>
+<span class="fc" id="L253">            throw new DOPOSoccerException(DOPOSoccerException.POWER_ALREADY_ACTIVE);</span>
+        }
+<span class="fc bfc" id="L255" title="All 2 branches covered.">        if (!isPowerReady()) {</span>
+<span class="fc" id="L256">            throw new DOPOSoccerException(DOPOSoccerException.POWER_NOT_READY);</span>
+        }
+<span class="fc" id="L258">        powerBar = 0;</span>
+<span class="fc" id="L259">        hasAura = true;</span>
+<span class="fc" id="L260">    }</span>
+
+    /** Quita el aura (al usar el tiro de poder o al terminar el partido). */
+    public void consumeAura() {
+<span class="fc" id="L264">        hasAura = false;</span>
+<span class="fc" id="L265">    }</span>
+
+    /**
+     * Patada hacia donde mira el jugador (Anexo 2, Tabla 4). Si el balón está al alcance del pie,
+     * ÚNICAMENTE lo impulsa, con fuerza fija ({@link #KICK_FORCE_X}, {@link #KICK_FORCE_Y}). Si no
+     * tocó el balón y el rival está pegado delante del pie, le hace el daño de patada del jugador
+     * (10 × multiplicadorKick); la patada no aturde por sí misma: solo si su vida llega a 0.
+     * Si el jugador tiene aura y alcanza el balón, la gasta y el balón queda marcado con su tiro
+     * de poder.
+     * Entre patadas hay una pausa de {@link #KICK_COOLDOWN}; durante ella la patada no hace nada.
+     * @param opponent rival que puede recibir la patada; puede ser null
+     * @return daño que la patada le hizo de verdad al rival (0 si no lo tocó o no recibió daño)
+     * @throws DOPOSoccerException PLAYER_STUNNED si el personaje está aturdido;
+     *         ACTION_BLOCKED_BY_EFFECT si su efecto no le deja patear
+     */
+    public int kick(Ball ball, Player opponent) throws DOPOSoccerException {
+<span class="fc" id="L281">        ensureCanAct();</span>
+<span class="fc bfc" id="L282" title="All 4 branches covered.">        if (activeEffect != null &amp;&amp; !activeEffect.canKick()) {</span>
+<span class="fc" id="L283">            throw new DOPOSoccerException(DOPOSoccerException.ACTION_BLOCKED_BY_EFFECT);</span>
+        }
+<span class="pc bpc" id="L285" title="1 of 2 branches missed.">        if (kickCooldown &gt; 0) {</span>
+<span class="nc" id="L286">            return 0;</span>
+        }
+<span class="fc" id="L288">        kickCooldown = KICK_COOLDOWN;</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        int direction = facingRight ? 1 : -1;</span>
+<span class="fc bfc" id="L290" title="All 4 branches covered.">        if (ball != null &amp;&amp; canReachBall(ball, direction)) {</span>
+<span class="fc" id="L291">            ball.applyForce(direction * KICK_FORCE_X, -KICK_FORCE_Y);</span>
+<span class="fc" id="L292">            touchBall(ball);</span>
+<span class="fc" id="L293">            return 0;</span>
+        }
+<span class="fc bfc" id="L295" title="All 4 branches covered.">        if (opponent != null &amp;&amp; isInKickContact(opponent, direction)) {</span>
+<span class="fc" id="L296">            return opponent.getCharacter().takeDamage(character.getStats().getKickDamage());</span>
+        }
+<span class="fc" id="L298">        return 0;</span>
+    }
+
+    /**
+     * Aplica el efecto de un tiro de poder. Si ya tenía uno, lo termina ({@link StatusEffect#onEnd})
+     * y el nuevo lo reemplaza (regla 8: no se acumulan). Aturdido (nocaut o bomba) no recibe
+     * efectos nuevos.
+     * @param match partido en curso (lo usa, por ejemplo, la Confusión); puede ser null
+     * @return true si el efecto quedó aplicado
+     */
+    public boolean applyEffect(StatusEffect effect, Match match) {
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        if (character.isStunned()) {</span>
+<span class="fc" id="L310">            return false;</span>
+        }
+<span class="fc" id="L312">        clearEffect(match);</span>
+<span class="fc" id="L313">        activeEffect = effect;</span>
+<span class="fc" id="L314">        effect.onApply(this, match);</span>
+<span class="fc" id="L315">        return true;</span>
+    }
+
+    /**
+     * Avanza el efecto activo {@code dt} segundos; al terminar (o si el jugador entró en nocaut,
+     * por ejemplo por la quemadura o una patada) se le quita.
+     */
+    public void updateEffect(float dt, Match match) {
+<span class="fc bfc" id="L323" title="All 2 branches covered.">        if (activeEffect == null) {</span>
+<span class="fc" id="L324">            return;</span>
+        }
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        if (!character.isKnockedOut()) {</span>
+<span class="fc" id="L327">            activeEffect.update(this, dt, match);</span>
+<span class="fc" id="L328">            activeEffect.elapse(dt);</span>
+        }
+<span class="fc bfc" id="L330" title="All 4 branches covered.">        if (activeEffect.isFinished() || character.isKnockedOut()) {</span>
+<span class="fc" id="L331">            clearEffect(match);</span>
+        }
+<span class="fc" id="L333">    }</span>
+
+    /** Quita el efecto activo, si hay, llamando a su {@link StatusEffect#onEnd}. */
+    public void clearEffect(Match match) {
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        if (activeEffect != null) {</span>
+<span class="fc" id="L338">            StatusEffect ending = activeEffect;</span>
+<span class="fc" id="L339">            activeEffect = null;</span>
+<span class="fc" id="L340">            ending.onEnd(this, match);</span>
+        }
+<span class="fc" id="L342">    }</span>
+
+    /** @return el efecto que sufre ahora, o null si ninguno */
+    public StatusEffect getActiveEffect() {
+<span class="fc" id="L346">        return activeEffect;</span>
+    }
+
+    /** Fija la velocidad del jugador (la usan los efectos que lo lanzan: Empuje, Inconsciente). */
+    void setEffectVelocity(float vx, float vy) {
+<span class="fc" id="L351">        velocityX = vx;</span>
+<span class="fc" id="L352">        velocityY = vy;</span>
+<span class="fc bfc" id="L353" title="All 2 branches covered.">        if (vy &lt; 0) {</span>
+<span class="fc" id="L354">            isGrounded = false;</span>
+        }
+<span class="fc" id="L356">    }</span>
+
+    /**
+     * Cambia el tamaño del personaje sin mover sus pies: así no se hunde al encogerse ni queda
+     * dentro del piso al crecer.
+     */
+    void setScaleKeepingFeet(float scale) {
+<span class="fc" id="L363">        float feetY = posY + getHeight();</span>
+<span class="fc" id="L364">        character.setScaleFactor(scale);</span>
+<span class="fc" id="L365">        posY = feetY - getHeight();</span>
+<span class="fc" id="L366">    }</span>
+
+    /**
+     * Desplaza al jugador en x sin sacarlo de la cancha (lo usa el choque entre jugadores).
+     * @return cuánto se movió de verdad (puede ser menos que dx si topa con el borde)
+     */
+    float shiftX(float dx, float minX, float maxX) {
+<span class="fc" id="L373">        float before = posX;</span>
+<span class="fc" id="L374">        posX = Math.max(minX, Math.min(maxX - getWidth(), posX + dx));</span>
+<span class="fc" id="L375">        return posX - before;</span>
+    }
+
+    /** Anula la velocidad horizontal solo si va en la dirección indicada (-1 o 1). */
+    void stopMovingToward(int direction) {
+<span class="fc bfc" id="L380" title="All 2 branches covered.">        if (Math.signum(velocityX) == direction) {</span>
+<span class="fc" id="L381">            velocityX = 0;</span>
+        }
+<span class="fc" id="L383">    }</span>
+
+    /**
+     * Deja al jugador apoyado sobre la cabeza del rival (y = topY) sin contarlo como en el suelo:
+     * no puede saltar desde ahí y se resbala hacia un lado.
+     */
+    void restOn(float topY) {
+<span class="fc" id="L390">        posY = topY - getHeight();</span>
+<span class="pc bpc" id="L391" title="1 of 2 branches missed.">        if (velocityY &gt; 0) {</span>
+<span class="fc" id="L392">            velocityY = 0;</span>
+        }
+<span class="fc" id="L394">        isGrounded = false;</span>
+<span class="fc" id="L395">    }</span>
+
+    /**
+     * @param direction 1 si patea hacia la derecha, -1 hacia la izquierda
+     * @return true si el balón está al alcance del pie ({@link #KICK_REACH} más su radio). Es la
+     *         regla de {@link #kick}; la máquina la usa para saber cuándo patear.
+     */
+    boolean canReachBall(Ball ball, int direction) {
+<span class="fc bfc" id="L403" title="All 2 branches covered.">        float footX = direction &gt; 0 ? posX + getWidth() : posX;</span>
+<span class="fc" id="L404">        float footY = posY + getHeight() - (getHeight() - getWidth()) / 2;</span>
+<span class="fc" id="L405">        float dx = ball.posX - footX;</span>
+<span class="fc" id="L406">        float dy = ball.posY - footY;</span>
+<span class="fc" id="L407">        float reach = KICK_REACH + ball.radius;</span>
+<span class="fc bfc" id="L408" title="All 2 branches covered.">        return dx * dx + dy * dy &lt;= reach * reach;</span>
+    }
+
+    /** @return true si ya pasó la pausa entre patadas ({@link #KICK_COOLDOWN}) */
+    boolean isKickReady() {
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        return kickCooldown &lt;= 0;</span>
+    }
+
+    /** El rival está a distancia de contacto cuerpo a cuerpo, delante del pie. */
+    private boolean isInKickContact(Player opponent, int direction) {
+<span class="fc" id="L418">        Rectangle body = getBounds();</span>
+<span class="pc bpc" id="L419" title="1 of 2 branches missed.">        Rectangle reach = direction &gt; 0</span>
+<span class="fc" id="L420">                ? new Rectangle(body.x, body.y, body.width + KICK_CONTACT_RANGE, body.height)</span>
+<span class="pc" id="L421">                : new Rectangle(body.x - KICK_CONTACT_RANGE, body.y, body.width + KICK_CONTACT_RANGE, body.height);</span>
+<span class="fc" id="L422">        return reach.intersects(opponent.getBounds());</span>
+    }
+
+    /** @return true durante la animación de la patada (justo después de patear) */
+    public boolean isKicking() {
+<span class="fc bfc" id="L427" title="All 2 branches covered.">        return kickCooldown &gt; KICK_COOLDOWN - KICK_ANIMATION_TIME;</span>
+    }
+
+    public boolean isFacingRight() {
+<span class="fc" id="L431">        return facingRight;</span>
+    }
+
+    /** Ubica al jugador para el saque; no cambia la barra de poder ni el aura. */
+    public void resetPosition(float startX, float startY) {
+<span class="fc" id="L436">        posX = startX;</span>
+<span class="fc" id="L437">        posY = startY;</span>
+<span class="fc" id="L438">        velocityX = 0;</span>
+<span class="fc" id="L439">        velocityY = 0;</span>
+<span class="fc" id="L440">        isGrounded = false;</span>
+<span class="fc" id="L441">        kickCooldown = 0;</span>
+<span class="fc bfc" id="L442" title="All 2 branches covered.">        facingRight = Match.attackDirection(playerId) &gt; 0;</span>
+<span class="fc" id="L443">    }</span>
+
+    public Rectangle getBounds() {
+<span class="fc" id="L446">        return new Rectangle(Math.round(posX), Math.round(posY), Math.round(getWidth()), Math.round(getHeight()));</span>
+    }
+
+    public float getWidth() {
+<span class="fc" id="L450">        return BASE_WIDTH * character.getScaleFactor();</span>
+    }
+
+    public float getHeight() {
+<span class="fc" id="L454">        return BASE_HEIGHT * character.getScaleFactor();</span>
+    }
+
+    private void ensureCanAct() throws DOPOSoccerException {
+<span class="fc bfc" id="L458" title="All 2 branches covered.">        if (character.isStunned()) {</span>
+<span class="fc" id="L459">            throw new DOPOSoccerException(DOPOSoccerException.PLAYER_STUNNED);</span>
+        }
+<span class="fc" id="L461">    }</span>
+
+    public int getPlayerId() {
+<span class="fc" id="L464">        return playerId;</span>
+    }
+
+    public Character getCharacter() {
+<span class="fc" id="L468">        return character;</span>
+    }
+
+    public float getPosX() {
+<span class="fc" id="L472">        return posX;</span>
+    }
+
+    public float getPosY() {
+<span class="fc" id="L476">        return posY;</span>
+    }
+
+    public float getVelocityX() {
+<span class="fc" id="L480">        return velocityX;</span>
+    }
+
+    public float getVelocityY() {
+<span class="fc" id="L484">        return velocityY;</span>
+    }
+
+    public boolean isGrounded() {
+<span class="fc" id="L488">        return isGrounded;</span>
+    }
+
+    public float getPowerBar() {
+<span class="fc" id="L492">        return powerBar;</span>
+    }
+
+    public String[] getControls() {
+<span class="fc" id="L496">        return controls.clone();</span>
+    }
+
+    public boolean isControlsInverted() {
+<span class="nc" id="L500">        return controlsInverted;</span>
+    }
+
+    public void setControlsInverted(boolean controlsInverted) {
+<span class="fc" id="L504">        this.controlsInverted = controlsInverted;</span>
+<span class="fc" id="L505">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

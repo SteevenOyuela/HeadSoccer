@@ -140,7 +140,7 @@ public class HeadSoccerCycle3Test {
         int[] kicks = { 1, 10 };
         for (int i = 0; i < kicks.length; i++) {
             Character character = new Character("Pateador", "Colombia", new PlayerStats(1, 1, kicks[i], 1), null);
-            Player player = new Player(2, character, 400, groundY - Player.BASE_HEIGHT);
+            Player player = new Player(1, character, 400, groundY - Player.BASE_HEIGHT);
             player.updatePhysics(DT, Match.GRAVITY, groundY, field.x, field.x + field.width);
             Soccer ball = new Soccer();
             ball.resetPosition(400 + Player.BASE_WIDTH + Soccer.RADIUS, groundY - Soccer.RADIUS);
@@ -148,9 +148,9 @@ public class HeadSoccerCycle3Test {
             player.kick(ball, null);
 
             kickSpeed[i] = ball.getVelocityX();
-            assertTrue("El jugador 2 mira a la derecha y patea hacia allá", kickSpeed[i] > 0);
+            assertTrue("El jugador 1 mira a la derecha y patea hacia allá", kickSpeed[i] > 0);
             assertTrue("La patada eleva el balón", ball.getVelocityY() < 0);
-            assertEquals(2, ball.getLastTouchPlayerId());
+            assertEquals(1, ball.getLastTouchPlayerId());
         }
         // Kick solo cambia el daño al rival, no la fuerza con la que sale el balón.
         assertEquals(kickSpeed[0], kickSpeed[1], DELTA);
@@ -158,9 +158,9 @@ public class HeadSoccerCycle3Test {
 
     @Test
     public void shouldDamageButNotStunOpponentWhenKickedAtContactDistance() throws DOPOSoccerException {
-        Player kicker = playerOnGround(2, 400);
-        Player close = playerOnGround(1, 400 + Player.BASE_WIDTH + 4);
-        Player distant = playerOnGround(1, 400 + Player.BASE_WIDTH + 200);
+        Player kicker = playerOnGround(1, 400);
+        Player close = playerOnGround(2, 400 + Player.BASE_WIDTH + 4);
+        Player distant = playerOnGround(2, 400 + Player.BASE_WIDTH + 200);
 
         kicker.kick(new Soccer(), distant);
         assertEquals(100, distant.getCharacter().getCurrentHealth());
@@ -190,7 +190,23 @@ public class HeadSoccerCycle3Test {
     }
 
     @Test
-    public void shouldScoreForPlayerOneWhenBallEntersLeftGoal() throws DOPOSoccerException {
+    public void shouldScoreForPlayerOneWhenBallEntersRightGoal() throws DOPOSoccerException {
+        HeadSoccer game = new HeadSoccer();
+        game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
+        Ball ball = game.getCurrentMatch().getBall();
+        Rectangle rightGoal = game.getRightGoalBounds();
+        ball.resetPosition(rightGoal.x + rightGoal.width - Soccer.RADIUS - 2, groundY - Soccer.RADIUS);
+
+        game.updateMatchLogic(DT);
+
+        assertEquals("1 - 0", game.getScoreText());
+        assertEquals(1, game.getCelebratingScorer());
+        assertEquals("Tras el gol, el balón vuelve al centro", field.getCenterX(),
+                game.getBallBounds().getCenterX(), 1.0);
+    }
+
+    @Test
+    public void shouldScoreForPlayerTwoWhenBallEntersLeftGoal() throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer();
         game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
         Ball ball = game.getCurrentMatch().getBall();
@@ -199,10 +215,8 @@ public class HeadSoccerCycle3Test {
 
         game.updateMatchLogic(DT);
 
-        assertEquals("1 - 0", game.getScoreText());
-        assertEquals(1, game.getCelebratingScorer());
-        assertEquals("Tras el gol, el balón vuelve al centro", field.getCenterX(),
-                game.getBallBounds().getCenterX(), 1.0);
+        assertEquals("0 - 1", game.getScoreText());
+        assertEquals(2, game.getCelebratingScorer());
     }
 
     @Test

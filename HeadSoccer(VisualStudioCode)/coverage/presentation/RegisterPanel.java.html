@@ -1,0 +1,382 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegisterPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">RegisterPanel.java</span></div><h1>RegisterPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import domain.Log;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
+/**
+ * Registro del usuario (&quot;Enter data&quot;): segunda pantalla, después de la portada. El usuario
+ * escribe su nombre y elige su país favorito; queda registrado como el Jugador 1 de todas las
+ * partidas y su perfil (monedas y victorias) se muestra en el menú principal.
+ * &lt;p&gt;Directo sobre el panel de vidrio translúcido de la imagen (sin recuadro propio; los textos
+ * llevan sombra para leerse sobre el fondo): el título, el nombre con su contador de letras, el país favorito con
+ * una vista previa de su tiro de poder (bandera, ícono, daño y efecto) y una línea de estado que
+ * avisa si el nombre ya tiene un perfil guardado (&quot;¡Hola de nuevo!&quot;). Todo se mide en fracciones
+ * del panel, así que crece con la ventana.
+ */
+public class RegisterPanel extends BackgroundPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_1_1&quot;;
+
+    /*
+     * Panel de vidrio medido sobre Imagen_Capa_1_1, como fracción del ancho/alto de la imagen:
+     * 0.246–0.756 × 0.203–0.827; el rótulo &quot;ENTER DATA&quot; lo tapa arriba hasta 0.308, así que el
+     * contenido empieza en CONTENT_TOP.
+     */
+    private static final double BOX_LEFT = 0.246;
+    private static final double BOX_RIGHT = 0.756;
+    private static final double CONTENT_TOP = 0.322;
+    private static final double BOX_BOTTOM = 0.827;
+
+    /** Márgenes de diseño (crecen con {@link #scaled}). */
+    private static final int CARD_MARGIN_X = 18;
+    private static final int CARD_MARGIN_BOTTOM = 14;
+    private static final int CARD_PADDING_X = 22;
+    private static final int CARD_PADDING_Y = 10;
+
+    /*
+     * Reparto del alto del contenido (fracciones). Lo que sobra se reparte en 4 espacios
+     * grandes (entre bloques) y 2 pequeños (entre cada etiqueta y su campo).
+     */
+    private static final double TITLE_SHARE = 0.16;
+    private static final double LABEL_SHARE = 0.08;
+    private static final double FIELD_SHARE = 0.13;
+    private static final double PREVIEW_SHARE = 0.18;
+    private static final double STATUS_SHARE = 0.08;
+    private static final double TIGHT_GAP_SHARE = 0.015;
+
+    private static final String TITLE_TEXT = &quot;REGISTRA TU PERFIL&quot;;
+    private static final String HINT_TEXT = &quot;Serás el Jugador 1 en todas las partidas.&quot;;
+    private static final String WELCOME_BACK_TEXT = &quot;¡Hola de nuevo! Recuperarás tus monedas y personajes.&quot;;
+    private static final String NEW_PROFILE_TEXT = &quot;Perfil nuevo: empiezas con los 3 personajes base.&quot;;
+
+    /** Fuente de los títulos arcade, en caché por tamaño. */
+<span class="nc" id="L74">    private static final Map&lt;Integer, Font&gt; TITLE_FONTS = new HashMap&lt;&gt;();</span>
+
+    private final HeadSoccerGUI gui;
+
+    private ShadowLabel lblTitle;
+    private JLabel lblName;
+    private JLabel lblCounter;
+    private JTextField txtUsername;
+    private JLabel lblCountry;
+    private JComboBox&lt;String&gt; cmbCountry;
+    private CountryPreview pnlPreview;
+    private JLabel lblStatus;
+    private JButton btnBack;
+    private JButton btnContinue;
+    /** Zona del formulario dentro del vidrio (se calcula en doLayout). */
+<span class="nc" id="L89">    private final Rectangle card = new Rectangle();</span>
+
+    public RegisterPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L92">        super(BACKGROUND_IMAGE);</span>
+<span class="nc" id="L93">        this.gui = gui;</span>
+<span class="nc" id="L94">        prepareElements();</span>
+<span class="nc" id="L95">        prepareActions();</span>
+<span class="nc" id="L96">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L99">        setLayout(null);</span>
+
+<span class="nc" id="L101">        lblTitle = new ShadowLabel(TITLE_TEXT, Theme.SUBTITLE, Theme.POWER, SwingConstants.CENTER);</span>
+<span class="nc" id="L102">        lblName = formLabel(&quot;Nombre de usuario&quot;, SwingConstants.LEFT, Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L103">        lblCounter = formLabel(&quot;0/&quot; + FormFields.MAX_NAME_LENGTH, SwingConstants.RIGHT, Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L104">        txtUsername = FormFields.textField(&quot;&quot;, FormFields.MAX_NAME_LENGTH, &quot;Tu nombre en el menú y en el HUD&quot;);</span>
+<span class="nc" id="L105">        lblCountry = formLabel(&quot;País favorito&quot;, SwingConstants.LEFT, Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L106">        cmbCountry = FormFields.countryCombo(HeadSoccer.DEFAULT_PLAYER1_COUNTRY);</span>
+<span class="nc" id="L107">        cmbCountry.setToolTipText(&quot;Empiezas cada partida con este país (lo puedes cambiar al elegir país)&quot;);</span>
+<span class="nc" id="L108">        pnlPreview = new CountryPreview();</span>
+<span class="nc" id="L109">        lblStatus = formLabel(HINT_TEXT, SwingConstants.CENTER, Theme.TEXT_MUTED);</span>
+
+<span class="nc" id="L111">        btnBack = ArcadeButton.navigation(&quot;RETURN&quot;);</span>
+<span class="nc" id="L112">        btnContinue = ArcadeButton.navigation(&quot;NEXT&quot;);</span>
+
+<span class="nc bnc" id="L114" title="All 2 branches missed.">        for (JComponent component : new JComponent[] { lblTitle, lblName, lblCounter, txtUsername, lblCountry,</span>
+                cmbCountry, pnlPreview, lblStatus, btnBack, btnContinue }) {
+<span class="nc" id="L116">            add(component);</span>
+        }
+<span class="nc" id="L118">        updateCountryPreview();</span>
+<span class="nc" id="L119">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L122">        txtUsername.addActionListener(e -&gt; register());</span>
+<span class="nc" id="L123">        txtUsername.getDocument().addDocumentListener(new DocumentListener() {</span>
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+<span class="nc" id="L126">                updateNameStatus();</span>
+<span class="nc" id="L127">            }</span>
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+<span class="nc" id="L131">                updateNameStatus();</span>
+<span class="nc" id="L132">            }</span>
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+<span class="nc" id="L136">                updateNameStatus();</span>
+<span class="nc" id="L137">            }</span>
+        });
+<span class="nc" id="L139">        cmbCountry.addActionListener(e -&gt; updateCountryPreview());</span>
+<span class="nc" id="L140">        btnContinue.addActionListener(e -&gt; register());</span>
+<span class="nc" id="L141">        btnBack.addActionListener(e -&gt; gui.showScreen(HeadSoccerGUI.START));</span>
+<span class="nc" id="L142">    }</span>
+
+    /** Al entrar a la pantalla, el cursor queda listo en el nombre. */
+    public void prepareRegistration() {
+<span class="nc" id="L146">        updateNameStatus();</span>
+<span class="nc" id="L147">        txtUsername.requestFocusInWindow();</span>
+<span class="nc" id="L148">    }</span>
+
+    /** Registra el perfil en el dominio y pasa al menú principal con el encabezado actualizado. */
+    private void register() {
+        try {
+<span class="nc" id="L153">            gui.getDomain().registerProfile(txtUsername.getText(), (String) cmbCountry.getSelectedItem());</span>
+<span class="nc" id="L154">            gui.refresh();</span>
+<span class="nc" id="L155">            gui.showScreen(HeadSoccerGUI.MENU);</span>
+<span class="nc" id="L156">        } catch (DOPOSoccerException ex) {</span>
+<span class="nc" id="L157">            JOptionPane.showMessageDialog(this, ex.getMessage(), &quot;Error de Registro&quot;, JOptionPane.ERROR_MESSAGE);</span>
+<span class="nc" id="L158">            txtUsername.requestFocusInWindow();</span>
+<span class="nc" id="L159">        }</span>
+<span class="nc" id="L160">    }</span>
+
+    /** Contador de letras y aviso de perfil guardado o nuevo, mientras se escribe. */
+    private void updateNameStatus() {
+<span class="nc" id="L164">        String name = txtUsername.getText();</span>
+<span class="nc" id="L165">        int length = name.length();</span>
+<span class="nc" id="L166">        lblCounter.setText(length + &quot;/&quot; + FormFields.MAX_NAME_LENGTH);</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">        lblCounter.setForeground(length &gt;= FormFields.MAX_NAME_LENGTH ? Theme.POWER : Theme.TEXT_ON_DARK);</span>
+<span class="nc bnc" id="L168" title="All 2 branches missed.">        if (name.trim().isEmpty()) {</span>
+<span class="nc" id="L169">            lblStatus.setText(HINT_TEXT);</span>
+<span class="nc" id="L170">            lblStatus.setForeground(Theme.TEXT_MUTED);</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">        } else if (gui.getDomain().hasSavedProfile(name)) {</span>
+<span class="nc" id="L172">            lblStatus.setText(WELCOME_BACK_TEXT);</span>
+<span class="nc" id="L173">            lblStatus.setForeground(Theme.OWNED);</span>
+        } else {
+<span class="nc" id="L175">            lblStatus.setText(NEW_PROFILE_TEXT);</span>
+<span class="nc" id="L176">            lblStatus.setForeground(Theme.ACCENT);</span>
+        }
+<span class="nc" id="L178">    }</span>
+
+    private void updateCountryPreview() {
+<span class="nc" id="L181">        pnlPreview.setCountry((String) cmbCountry.getSelectedItem());</span>
+<span class="nc" id="L182">    }</span>
+
+    /** Formulario dentro del vidrio (debajo del rótulo), con filas de alturas proporcionales. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L187">        int w = getWidth();</span>
+<span class="nc" id="L188">        int h = getHeight();</span>
+<span class="nc" id="L189">        int boxX = (int) Math.round(w * BOX_LEFT);</span>
+<span class="nc" id="L190">        int boxW = (int) Math.round(w * BOX_RIGHT) - boxX;</span>
+<span class="nc" id="L191">        int top = (int) Math.round(h * CONTENT_TOP);</span>
+<span class="nc" id="L192">        int bottom = (int) Math.round(h * BOX_BOTTOM) - scaled(CARD_MARGIN_BOTTOM);</span>
+<span class="nc" id="L193">        int marginX = scaled(CARD_MARGIN_X);</span>
+<span class="nc" id="L194">        card.setBounds(boxX + marginX, top, boxW - 2 * marginX, bottom - top);</span>
+
+<span class="nc" id="L196">        int padX = scaled(CARD_PADDING_X);</span>
+<span class="nc" id="L197">        int padY = scaled(CARD_PADDING_Y);</span>
+<span class="nc" id="L198">        int x = card.x + padX;</span>
+<span class="nc" id="L199">        int width = card.width - 2 * padX;</span>
+<span class="nc" id="L200">        int innerH = card.height - 2 * padY;</span>
+<span class="nc" id="L201">        int titleH = share(innerH, TITLE_SHARE);</span>
+<span class="nc" id="L202">        int labelH = share(innerH, LABEL_SHARE);</span>
+<span class="nc" id="L203">        int fieldH = share(innerH, FIELD_SHARE);</span>
+<span class="nc" id="L204">        int previewH = share(innerH, PREVIEW_SHARE);</span>
+<span class="nc" id="L205">        int statusH = share(innerH, STATUS_SHARE);</span>
+<span class="nc" id="L206">        int tight = share(innerH, TIGHT_GAP_SHARE);</span>
+<span class="nc" id="L207">        int used = titleH + 2 * (labelH + tight + fieldH) + previewH + statusH;</span>
+<span class="nc" id="L208">        int big = Math.max(0, (innerH - used) / 4);</span>
+
+<span class="nc" id="L210">        int y = card.y + padY;</span>
+<span class="nc" id="L211">        lblTitle.setBounds(x, y, width, titleH);</span>
+<span class="nc" id="L212">        y += titleH + big;</span>
+<span class="nc" id="L213">        lblName.setBounds(x, y, width, labelH);</span>
+<span class="nc" id="L214">        lblCounter.setBounds(x, y, width, labelH);</span>
+<span class="nc" id="L215">        y += labelH + tight;</span>
+<span class="nc" id="L216">        txtUsername.setBounds(x, y, width, fieldH);</span>
+<span class="nc" id="L217">        y += fieldH + big;</span>
+<span class="nc" id="L218">        lblCountry.setBounds(x, y, width, labelH);</span>
+<span class="nc" id="L219">        y += labelH + tight;</span>
+<span class="nc" id="L220">        cmbCountry.setBounds(x, y, width, fieldH);</span>
+<span class="nc" id="L221">        y += fieldH + big;</span>
+<span class="nc" id="L222">        pnlPreview.setBounds(x, y, width, previewH);</span>
+<span class="nc" id="L223">        y += previewH + big;</span>
+<span class="nc" id="L224">        lblStatus.setBounds(x, y, width, statusH);</span>
+
+<span class="nc" id="L226">        updateFonts(titleH, labelH, fieldH, statusH);</span>
+<span class="nc" id="L227">        layoutNavButtons(btnBack, btnContinue);</span>
+<span class="nc" id="L228">    }</span>
+
+    /** Fuentes según la altura de cada fila (en caché; solo se cambian si cambia el tamaño). */
+    private void updateFonts(int titleH, int labelH, int fieldH, int statusH) {
+<span class="nc" id="L232">        setFontIfChanged(lblTitle, titleFont(Math.round(titleH * 0.78f)));</span>
+<span class="nc" id="L233">        Font labelFont = CharacterCard.font(Font.BOLD, Math.round(labelH * 0.78f));</span>
+<span class="nc" id="L234">        setFontIfChanged(lblName, labelFont);</span>
+<span class="nc" id="L235">        setFontIfChanged(lblCountry, labelFont);</span>
+<span class="nc" id="L236">        setFontIfChanged(lblCounter, CharacterCard.font(Font.BOLD, Math.round(labelH * 0.68f)));</span>
+<span class="nc" id="L237">        Font fieldFont = CharacterCard.font(Font.PLAIN, Math.round(fieldH * 0.48f));</span>
+<span class="nc" id="L238">        setFontIfChanged(txtUsername, fieldFont);</span>
+<span class="nc" id="L239">        setFontIfChanged(cmbCountry, fieldFont);</span>
+<span class="nc" id="L240">        setFontIfChanged(lblStatus, fitFont(lblStatus, Font.BOLD, Math.round(statusH * 0.72f), lblStatus.getWidth()));</span>
+<span class="nc" id="L241">    }</span>
+
+    /** La fuente más grande (hasta {@code size}) con la que cabe el texto más largo de la línea de estado. */
+    private Font fitFont(JComponent component, int style, int size, int width) {
+<span class="nc" id="L245">        int current = Math.max(8, size);</span>
+<span class="nc" id="L246">        Font font = CharacterCard.font(style, current);</span>
+<span class="nc bnc" id="L247" title="All 4 branches missed.">        while (current &gt; 8 &amp;&amp; widest(component, font) &gt; width) {</span>
+<span class="nc" id="L248">            current--;</span>
+<span class="nc" id="L249">            font = CharacterCard.font(style, current);</span>
+        }
+<span class="nc" id="L251">        return font;</span>
+    }
+
+    private static int widest(JComponent component, Font font) {
+<span class="nc" id="L255">        FontMetrics metrics = component.getFontMetrics(font);</span>
+<span class="nc" id="L256">        return Math.max(metrics.stringWidth(WELCOME_BACK_TEXT),</span>
+<span class="nc" id="L257">                Math.max(metrics.stringWidth(NEW_PROFILE_TEXT), metrics.stringWidth(HINT_TEXT)));</span>
+    }
+
+    private static void setFontIfChanged(JComponent component, Font font) {
+<span class="nc bnc" id="L261" title="All 2 branches missed.">        if (!font.equals(component.getFont())) {</span>
+<span class="nc" id="L262">            component.setFont(font);</span>
+        }
+<span class="nc" id="L264">    }</span>
+
+    private static Font titleFont(int size) {
+<span class="nc" id="L267">        return TITLE_FONTS.computeIfAbsent(Math.max(10, size), s -&gt; new Font(&quot;Impact&quot;, Font.ITALIC, s));</span>
+    }
+
+    private static int share(int total, double fraction) {
+<span class="nc" id="L271">        return (int) Math.round(total * fraction);</span>
+    }
+
+    /** Etiqueta con sombra, para leerse sobre el vidrio translúcido del fondo. */
+    private static JLabel formLabel(String text, int alignment, Color color) {
+<span class="nc" id="L276">        return new ShadowLabel(text, Theme.SECTION, color, alignment);</span>
+    }
+
+    /**
+     * Vista previa del país favorito: bandera, ícono del tiro y dos líneas (&quot;Rayo · Daño 60&quot; y
+     * &quot;Efecto: Electrocutado 3 s&quot;), con un borde del color del país. Se pinta en código y escala
+     * con su alto; la descripción completa del efecto queda en el tooltip.
+     */
+    private static final class CountryPreview extends JComponent {
+
+        private static final long serialVersionUID = 1L;
+
+        private String country;
+<span class="nc" id="L289">        private String shotLine = &quot;&quot;;</span>
+<span class="nc" id="L290">        private String effectLine = &quot;&quot;;</span>
+<span class="nc" id="L291">        private Color accent = Theme.HUD_CARD_BORDER;</span>
+<span class="nc" id="L292">        private Color fill = Theme.HUD_PILL;</span>
+
+<span class="nc" id="L294">        CountryPreview() {</span>
+<span class="nc" id="L295">            setOpaque(false);</span>
+<span class="nc" id="L296">        }</span>
+
+        void setCountry(String newCountry) {
+<span class="nc" id="L299">            country = newCountry;</span>
+<span class="nc" id="L300">            PowerVisual visual = PowerVisual.byCountry(newCountry);</span>
+<span class="nc bnc" id="L301" title="All 2 branches missed.">            accent = visual != null ? visual.getPrimary() : Theme.HUD_CARD_BORDER;</span>
+<span class="nc bnc" id="L302" title="All 2 branches missed.">            fill = visual != null ? FxPalette.alpha(visual.getPrimary(), 40) : Theme.HUD_PILL;</span>
+            try {
+<span class="nc" id="L304">                shotLine = HeadSoccer.getCountrySkillName(newCountry) + &quot; · Daño &quot;</span>
+<span class="nc" id="L305">                        + HeadSoccer.getCountryShotDamage(newCountry);</span>
+<span class="nc" id="L306">                effectLine = &quot;Efecto: &quot; + HeadSoccer.getCountryEffectName(newCountry) + &quot; &quot;</span>
+<span class="nc" id="L307">                        + seconds(HeadSoccer.getCountryEffectDuration(newCountry));</span>
+<span class="nc" id="L308">                setToolTipText(HeadSoccer.getCountryEffectDescription(newCountry));</span>
+<span class="nc" id="L309">            } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L310">                Log.record(&quot;RegisterPanel.CountryPreview (&quot; + newCountry + &quot;)&quot;, e);</span>
+<span class="nc" id="L311">                shotLine = newCountry;</span>
+<span class="nc" id="L312">                effectLine = &quot;&quot;;</span>
+<span class="nc" id="L313">                setToolTipText(null);</span>
+<span class="nc" id="L314">            }</span>
+<span class="nc" id="L315">            repaint();</span>
+<span class="nc" id="L316">        }</span>
+
+        /** &quot;3 s&quot; o &quot;1.5 s&quot;. */
+        private static String seconds(float value) {
+<span class="nc bnc" id="L320" title="All 2 branches missed.">            return (value == Math.rint(value) ? String.valueOf((int) value) : String.valueOf(value)) + &quot; s&quot;;</span>
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+<span class="nc bnc" id="L325" title="All 2 branches missed.">            if (country == null) {</span>
+<span class="nc" id="L326">                return;</span>
+            }
+<span class="nc" id="L328">            Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L329">            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L330">            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc" id="L331">            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);</span>
+<span class="nc" id="L332">            int w = getWidth();</span>
+<span class="nc" id="L333">            int h = getHeight();</span>
+<span class="nc" id="L334">            int arc = Math.max(8, h / 3);</span>
+<span class="nc" id="L335">            g2.setColor(fill);</span>
+<span class="nc" id="L336">            g2.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);</span>
+<span class="nc" id="L337">            g2.setColor(accent);</span>
+<span class="nc" id="L338">            g2.setStroke(new BasicStroke(Math.max(1.5f, h / 30f)));</span>
+<span class="nc" id="L339">            g2.drawRoundRect(1, 1, w - 3, h - 3, arc, arc);</span>
+
+<span class="nc" id="L341">            int pad = Math.max(4, h / 6);</span>
+<span class="nc" id="L342">            int flagH = Math.round(h * 0.52f);</span>
+<span class="nc" id="L343">            int flagW = Math.round(flagH * 1.5f);</span>
+<span class="nc" id="L344">            int iconSize = h - 2 * pad;</span>
+<span class="nc" id="L345">            Font shotFont = CharacterCard.font(Font.BOLD, Math.max(9, Math.round(h * 0.32f)));</span>
+<span class="nc" id="L346">            Font effectFont = CharacterCard.font(Font.BOLD, Math.max(8, Math.round(h * 0.27f)));</span>
+<span class="nc" id="L347">            FontMetrics shotMetrics = g2.getFontMetrics(shotFont);</span>
+<span class="nc" id="L348">            FontMetrics effectMetrics = g2.getFontMetrics(effectFont);</span>
+<span class="nc" id="L349">            int textW = Math.max(shotMetrics.stringWidth(shotLine), effectMetrics.stringWidth(effectLine));</span>
+<span class="nc" id="L350">            int gap = pad;</span>
+<span class="nc" id="L351">            int total = flagW + gap + iconSize + gap + textW;</span>
+<span class="nc" id="L352">            int x = Math.max(pad, (w - total) / 2);</span>
+
+<span class="nc" id="L354">            CountryFlag.paintFlag(g2, country, x, (h - flagH) / 2f, flagW, flagH);</span>
+<span class="nc" id="L355">            x += flagW + gap;</span>
+<span class="nc" id="L356">            PowerVisual visual = PowerVisual.byCountry(country);</span>
+<span class="nc bnc" id="L357" title="All 2 branches missed.">            if (visual != null) {</span>
+<span class="nc" id="L358">                BufferedImage icon = PowerIcons.icon(visual, iconSize);</span>
+<span class="nc" id="L359">                g2.drawImage(icon, x, pad, null);</span>
+            }
+<span class="nc" id="L361">            x += iconSize + gap;</span>
+
+<span class="nc" id="L363">            int textH = shotMetrics.getHeight() + effectMetrics.getHeight();</span>
+<span class="nc" id="L364">            int baseline = (h - textH) / 2 + shotMetrics.getAscent();</span>
+<span class="nc" id="L365">            g2.setFont(shotFont);</span>
+<span class="nc" id="L366">            drawShadowed(g2, shotLine, Theme.POWER, x, baseline);</span>
+<span class="nc" id="L367">            g2.setFont(effectFont);</span>
+<span class="nc" id="L368">            drawShadowed(g2, effectLine, Theme.EFFECT_ALERT, x,</span>
+<span class="nc" id="L369">                    baseline + shotMetrics.getDescent() + effectMetrics.getAscent());</span>
+<span class="nc" id="L370">            g2.dispose();</span>
+<span class="nc" id="L371">        }</span>
+
+        /** Texto con sombra (como {@link ShadowLabel}), para leerse sobre el vidrio del fondo. */
+        private static void drawShadowed(Graphics2D g2, String text, Color color, int x, int baseline) {
+<span class="nc" id="L375">            g2.setColor(Theme.TEXT_SHADOW);</span>
+<span class="nc" id="L376">            g2.drawString(text, x + 1, baseline + 1);</span>
+<span class="nc" id="L377">            g2.setColor(color);</span>
+<span class="nc" id="L378">            g2.drawString(text, x, baseline);</span>
+<span class="nc" id="L379">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MatchStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">MatchStore.java</span></div><h1>MatchStore.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.util.Locale;
+
+/**
+ * Archivo de un partido guardado: un {@link SavedMatch} serializado con
+ * {@link ObjectOutputStream}. Como {@link ProfileStore}, no conoce carpetas: la ruta la elige la
+ * presentación. Los fallos técnicos se registran en el {@link Log} y se convierten en
+ * {@link DOPOSoccerException}.
+ */
+final class MatchStore {
+
+    private MatchStore() {
+    }
+
+    /**
+     * Guarda el partido (crea la carpeta si no existe).
+     * @param owner usuario dueño del partido
+     * @throws DOPOSoccerException IO_ACCESS_ERROR si no se pudo escribir el archivo
+     */
+    static void save(Match match, String owner, File file) throws DOPOSoccerException {
+<span class="fc" id="L28">        File parent = file.getAbsoluteFile().getParentFile();</span>
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">        if (parent != null) {</span>
+<span class="fc" id="L30">            parent.mkdirs();</span>
+        }
+<span class="fc" id="L32">        try (FileOutputStream stream = new FileOutputStream(file);</span>
+<span class="fc" id="L33">                ObjectOutputStream out = new ObjectOutputStream(stream)) {</span>
+<span class="fc" id="L34">            out.writeObject(new SavedMatch(owner, match));</span>
+<span class="nc" id="L35">        } catch (IOException e) {</span>
+<span class="nc" id="L36">            Log.record(&quot;MatchStore.save&quot;, e);</span>
+<span class="nc" id="L37">            throw new DOPOSoccerException(DOPOSoccerException.IO_ACCESS_ERROR, e);</span>
+<span class="fc" id="L38">        }</span>
+<span class="fc" id="L39">    }</span>
+
+    /**
+     * Lee un partido guardado.
+     * @param owner usuario que lo abre; debe ser el dueño (sin distinguir mayúsculas)
+     * @return el partido tal como se guardó
+     * @throws DOPOSoccerException INVALID_SAVE_FILE si el archivo no existe, está dañado, no es un
+     *         partido o es de otra versión; SAVE_FILE_OTHER_PROFILE si es de otro usuario
+     */
+    static Match load(File file, String owner) throws DOPOSoccerException {
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (!file.isFile()) {</span>
+<span class="fc" id="L50">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_SAVE_FILE);</span>
+        }
+        SavedMatch saved;
+        // El flujo del archivo va aparte: si la cabecera es inválida, igual se cierra (y no queda bloqueado).
+<span class="fc" id="L54">        try (FileInputStream stream = new FileInputStream(file);</span>
+<span class="fc" id="L55">                ObjectInputStream in = new ObjectInputStream(stream)) {</span>
+<span class="fc" id="L56">            saved = (SavedMatch) in.readObject();</span>
+<span class="fc" id="L57">        } catch (IOException | ClassNotFoundException | ClassCastException e) {</span>
+            // Bytes basura, archivo cortado, otra clase o una versión incompatible de las clases.
+<span class="fc" id="L59">            Log.record(&quot;MatchStore.load&quot;, e);</span>
+<span class="fc" id="L60">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_SAVE_FILE, e);</span>
+<span class="fc" id="L61">        }</span>
+<span class="fc" id="L62">        Match match = saved.getMatch();</span>
+<span class="pc bpc" id="L63" title="2 of 4 branches missed.">        if (saved.getFormatVersion() != SavedMatch.FORMAT_VERSION || match == null</span>
+<span class="pc bpc" id="L64" title="2 of 4 branches missed.">                || match.getId() == null || !match.getId().equals(saved.getMatchId())) {</span>
+<span class="nc" id="L65">            Log.warning(&quot;MatchStore.load&quot;, &quot;Archivo de partido con versión &quot; + saved.getFormatVersion()</span>
+                    + &quot; (se espera &quot; + SavedMatch.FORMAT_VERSION + &quot;) o contenido incompleto: &quot; + file);
+<span class="nc" id="L67">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_SAVE_FILE);</span>
+        }
+<span class="pc bpc" id="L69" title="1 of 4 branches missed.">        if (saved.getOwner() == null || !key(saved.getOwner()).equals(key(owner))) {</span>
+<span class="fc" id="L70">            throw new DOPOSoccerException(DOPOSoccerException.SAVE_FILE_OTHER_PROFILE);</span>
+        }
+<span class="fc" id="L72">        return match;</span>
+    }
+
+    private static String key(String username) {
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        return username == null ? &quot;&quot; : username.trim().toLowerCase(Locale.ROOT);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
