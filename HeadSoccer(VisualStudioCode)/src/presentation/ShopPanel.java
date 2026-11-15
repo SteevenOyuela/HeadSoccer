@@ -2,6 +2,7 @@ package presentation;
 
 import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import domain.Log;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JOptionPane;
@@ -58,6 +59,7 @@ public class ShopPanel extends CharacterGalleryPanel {
                 cards.add(new ShopCharacterCard(skin, HeadSoccer.getCharacterPrice(id), this::confirmPurchase));
             } catch (DOPOSoccerException e) {
                 // El id viene del catálogo del dominio: siempre tiene precio.
+                Log.record("ShopPanel (" + id + ")", e);
             }
         }
     }

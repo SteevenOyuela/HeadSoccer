@@ -354,16 +354,20 @@ public class HeadSoccerPowerTest {
 
     @Test
     public void shouldLetTheMachineActivateItsPowerByItself() throws DOPOSoccerException {
-        HeadSoccer machineGame = new HeadSoccer();
-        machineGame.createNewMatch(HeadSoccer.MODALITY_PVM, "Experta", HeadSoccer.MATCH_BY_TIME, 1,
+        // La Ofensiva lo activa apenas se llena la barra (los demás perfiles lo usan cuando les conviene).
+        HeadSoccer machineGame = new HeadSoccer(new java.util.Random(7));
+        machineGame.createNewMatch(HeadSoccer.MODALITY_PVM, "Ofensiva", HeadSoccer.MATCH_BY_TIME, 1,
                 "Ana", "Camerún", "PibeValderrama", null, null, null, HeadSoccer.DEFAULT_STADIUM, HeadSoccer.DEFAULT_BALL_TYPE);
 
-        advance(machineGame, 9.5f);
-        assertFalse(machineGame.playerHasAura(2));
-        advance(machineGame, 0.6f);
+        // La barra pasa de llena a 0 en cuanto se llena (los goles congelan la carga: se da margen).
+        boolean activated = false;
+        for (int i = 0; i < Math.round(20f / STEP) && !activated; i++) {
+            boolean wasFull = machineGame.isPlayerPowerReady(2);
+            machineGame.updateMatchLogic(STEP);
+            activated |= wasFull && machineGame.getPlayerPower(2) < 10f;
+        }
 
-        assertTrue("La máquina activa sola su poder", machineGame.playerHasAura(2));
-        assertTrue(machineGame.getPlayerPower(2) < 10f);
+        assertTrue("La máquina activa sola su poder", activated);
         assertFalse("El jugador 1 lo activa con su tecla", machineGame.playerHasAura(1));
         assertTrue(machineGame.isPlayerPowerReady(1));
     }

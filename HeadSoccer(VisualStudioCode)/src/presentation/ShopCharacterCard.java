@@ -194,23 +194,28 @@ public class ShopCharacterCard extends CharacterCard implements CarouselCard {
         g2.drawString(shown, x + (width - metrics.stringWidth(shown)) / 2, baseline);
     }
 
-    /** Sello "ADQUIRIDO" inclinado sobre el retrato (con el rebote de {@link #popStamp()}). */
+    /**
+     * Sello "ADQUIRIDO" inclinado sobre el retrato (con el rebote de {@link #popStamp()}): la imagen
+     * {@link StampImage#OWNED} o, si falta el archivo, el recuadro con texto dibujado en código.
+     * Ambos miden lo mismo de ancho, proporcional al retrato, para que no lo tape del todo.
+     */
     @Override
     protected void paintOverlay(Graphics2D g2, Rectangle portraitBox) {
         if (!owned) {
             return;
         }
-        // Proporcional al retrato (ancho y alto), para que no lo tape del todo.
-        int stampSize = Math.round(Math.min(portraitBox.width * 0.11f, portraitBox.height * 0.17f));
-        Font font = font(Font.BOLD, clamp(stampSize, 10, 28));
-        g2.setFont(font);
+        if (StampImage.OWNED.isAvailable()) {
+            paintStampImage(g2, portraitBox, StampImage.OWNED, stampScale);
+            return;
+        }
+        g2.setFont(stampFont(portraitBox));
         FontMetrics metrics = g2.getFontMetrics();
         int boxW = metrics.stringWidth(STAMP_TEXT) + 2 * Theme.SPACE_8;
         int boxH = metrics.getHeight() + Theme.SPACE_8;
         AffineTransform previous = g2.getTransform();
         double cx = portraitBox.getCenterX();
         double cy = portraitBox.getCenterY();
-        g2.rotate(Math.toRadians(-14), cx, cy);
+        g2.rotate(Math.toRadians(STAMP_ANGLE_DEGREES), cx, cy);
         if (stampScale != 1) {
             g2.translate(cx, cy);
             g2.scale(stampScale, stampScale);

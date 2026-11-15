@@ -2,6 +2,7 @@ package presentation;
 
 import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import domain.Log;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -306,6 +307,7 @@ public class RegisterPanel extends BackgroundPanel {
                         + seconds(HeadSoccer.getCountryEffectDuration(newCountry));
                 setToolTipText(HeadSoccer.getCountryEffectDescription(newCountry));
             } catch (DOPOSoccerException e) {
+                Log.record("RegisterPanel.CountryPreview (" + newCountry + ")", e);
                 shotLine = newCountry;
                 effectLine = "";
                 setToolTipText(null);

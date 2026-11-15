@@ -957,11 +957,11 @@ public class MatchPanel extends JPanel {
         return constraints;
     }
 
-    /** Nombre del jugador 2, o "Máquina (perfil)" en Jugador vs Máquina. */
+    /** Nombre del jugador 2, o "Máquina · perfil" en Jugador vs Máquina. */
     private static String opponentName(HeadSoccer domain) {
-        String aiProfile = domain.getAIProfile();
-        return aiProfile != null
-                ? HeadSoccer.MACHINE_NAME + " (" + aiProfile + ")"
+        String machineProfile = domain.getMachineProfile();
+        return machineProfile != null
+                ? HeadSoccer.MACHINE_NAME + " · " + machineProfile
                 : nameOrDefault(domain.getPlayerName(2), HeadSoccer.DEFAULT_PLAYER2_NAME);
     }
 
