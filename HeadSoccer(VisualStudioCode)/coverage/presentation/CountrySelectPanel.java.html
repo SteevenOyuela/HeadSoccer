@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CountrySelectPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CountrySelectPanel.java</span></div><h1>CountrySelectPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.HeadSoccer;
+import java.awt.GridLayout;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+
+/**
+ * Selección de país (el país define el tiro de poder), entre la selección de personaje y la de
+ * jugadores. Funciona por turnos, como {@link CharacterSelectPanel}: entre dos jugadores, primero
+ * el Jugador 1 y luego el Jugador 2 en la misma pantalla; contra la máquina, un solo turno (el país
+ * de la máquina lo sortea el dominio). Ambos pueden elegir el mismo país: en el turno 2 la tarjeta
+ * del Jugador 1 lleva la etiqueta &quot;J1&quot;, pero se puede elegir. El Jugador 1 empieza con su país
+ * favorito del perfil.
+ */
+public class CountrySelectPanel extends BackgroundPanel {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Fondo &quot;POWERS OF EACH COUNTRY / KNOW YOUR POWER&quot;; si cambia la imagen, solo se cambia aquí. */
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_4_1&quot;;
+
+    /*
+     * Zonas medidas como fracción del ancho/alto de la imagen; son las mismas de
+     * CharacterSelectPanel, porque Imagen_Capa_4_1 tiene el mismo marco que Imagen_Capa_4: la
+     * cuadrícula en el área verde, debajo del rótulo, y el turno en la barra oscura inferior.
+     */
+    private static final double GRID_LEFT = 0.07;
+    private static final double GRID_RIGHT = 0.93;
+    private static final double GRID_TOP = 0.31;
+    private static final double GRID_BOTTOM = 0.77;
+    private static final int GRID_COLUMNS = 3;
+    private static final double TURN_LEFT = 0.345;
+    private static final double TURN_RIGHT = 0.66;
+    private static final double TURN_TOP = 0.81;
+    private static final double TURN_BOTTOM = 0.865;
+
+    private static final String BADGE_P1 = &quot;J1&quot;;
+
+    private final HeadSoccerGUI gui;
+    /** Configuración del menú y personajes elegidos; se pasan tal cual a la selección de jugadores. */
+<span class="nc" id="L46">    private String modality = HeadSoccer.MODALITY_PVP;</span>
+    private String characterP1;
+    private String characterP2;
+    /** 1 o 2: jugador que está eligiendo. */
+<span class="nc" id="L50">    private int turn = 1;</span>
+<span class="nc" id="L51">    private String countryP1 = HeadSoccer.DEFAULT_PLAYER1_COUNTRY;</span>
+<span class="nc" id="L52">    private String countryP2 = HeadSoccer.DEFAULT_PLAYER2_COUNTRY;</span>
+    /** Usuario cuyo país favorito ya se preseleccionó (para no pisar lo que elija después). */
+    private String loadedProfileName;
+
+    private JPanel pnlGrid;
+<span class="nc" id="L57">    private final List&lt;CountryCard&gt; cards = new ArrayList&lt;&gt;();</span>
+    private JLabel lblTurn;
+    private JButton btnBack;
+    private JButton btnNext;
+
+    public CountrySelectPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L63">        super(BACKGROUND_IMAGE);</span>
+<span class="nc" id="L64">        this.gui = gui;</span>
+<span class="nc" id="L65">        prepareElements();</span>
+<span class="nc" id="L66">        prepareActions();</span>
+<span class="nc" id="L67">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L70">        setLayout(null);</span>
+<span class="nc" id="L71">        int rows = (HeadSoccer.COUNTRIES.length + GRID_COLUMNS - 1) / GRID_COLUMNS;</span>
+<span class="nc" id="L72">        pnlGrid = new JPanel(new GridLayout(rows, GRID_COLUMNS, Theme.SPACE_16, Theme.SPACE_8));</span>
+<span class="nc" id="L73">        pnlGrid.setOpaque(false);</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">        for (String country : HeadSoccer.COUNTRIES) {</span>
+<span class="nc" id="L75">            CountryCard card = new CountryCard(country, this::selectCountry);</span>
+<span class="nc" id="L76">            cards.add(card);</span>
+<span class="nc" id="L77">            pnlGrid.add(card);</span>
+        }
+<span class="nc" id="L79">        lblTurn = new ShadowLabel(&quot;&quot;, Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.CENTER);</span>
+<span class="nc" id="L80">        btnBack = ArcadeButton.navigation(&quot;RETURN&quot;);</span>
+<span class="nc" id="L81">        btnNext = ArcadeButton.navigation(&quot;NEXT&quot;);</span>
+<span class="nc" id="L82">        add(pnlGrid);</span>
+<span class="nc" id="L83">        add(lblTurn);</span>
+<span class="nc" id="L84">        add(btnBack);</span>
+<span class="nc" id="L85">        add(btnNext);</span>
+        // Los íconos se cargan en segundo plano; las tarjetas se repintan al terminar.
+<span class="nc" id="L87">        PowerIcons.preload(pnlGrid::repaint);</span>
+<span class="nc" id="L88">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L91">        btnBack.addActionListener(e -&gt; goBack());</span>
+<span class="nc" id="L92">        btnNext.addActionListener(e -&gt; confirmTurn());</span>
+<span class="nc" id="L93">    }</span>
+
+    /**
+     * Empieza en el turno del Jugador 1 con la modalidad del menú y los personajes elegidos.
+     * Conserva los países elegidos la vez anterior; el del Jugador 1 arranca en su país favorito
+     * (una vez por usuario registrado).
+     * @param player2CharacterId personaje del Jugador 2; null contra la máquina
+     */
+    public void prepareSelection(String modality, String player1CharacterId, String player2CharacterId) {
+<span class="nc" id="L102">        this.modality = modality;</span>
+<span class="nc" id="L103">        this.characterP1 = player1CharacterId;</span>
+<span class="nc" id="L104">        this.characterP2 = player2CharacterId;</span>
+<span class="nc" id="L105">        String username = gui.getDomain().getActiveProfile().getUsername();</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">        if (!username.equals(loadedProfileName)) {</span>
+<span class="nc" id="L107">            countryP1 = gui.getDomain().getActiveProfile().getCountry();</span>
+<span class="nc" id="L108">            loadedProfileName = username;</span>
+        }
+<span class="nc" id="L110">        showTurn(1);</span>
+<span class="nc" id="L111">    }</span>
+
+    /** Vuelve desde la selección de jugadores al último turno, sin perder lo elegido. */
+    public void resumeLastTurn() {
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        showTurn(isAgainstMachine() ? 1 : 2);</span>
+<span class="nc" id="L116">    }</span>
+
+    private boolean isAgainstMachine() {
+<span class="nc" id="L119">        return HeadSoccer.MODALITY_PVM.equals(modality);</span>
+    }
+
+    /** &quot;Volver&quot;: del turno 2 al 1; del turno 1 a la selección de personaje (a su último turno). */
+    private void goBack() {
+<span class="nc bnc" id="L124" title="All 2 branches missed.">        if (turn == 2) {</span>
+<span class="nc" id="L125">            showTurn(1);</span>
+        } else {
+<span class="nc" id="L127">            gui.backToCharacterSelect();</span>
+        }
+<span class="nc" id="L129">    }</span>
+
+    /** Confirma el turno: pasa al del Jugador 2 o, en el último, a la selección de jugadores. */
+    private void confirmTurn() {
+<span class="nc bnc" id="L133" title="All 4 branches missed.">        if (!isAgainstMachine() &amp;&amp; turn == 1) {</span>
+<span class="nc" id="L134">            showTurn(2);</span>
+<span class="nc" id="L135">            return;</span>
+        }
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        gui.showPlayerSelect(modality, characterP1, isAgainstMachine() ? null : characterP2,</span>
+<span class="nc bnc" id="L138" title="All 2 branches missed.">                countryP1, isAgainstMachine() ? null : countryP2);</span>
+<span class="nc" id="L139">    }</span>
+
+    /** Muestra el turno: texto de la barra, botón y la etiqueta &quot;J1&quot; en el turno del Jugador 2. */
+    private void showTurn(int newTurn) {
+<span class="nc" id="L143">        turn = newTurn;</span>
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        if (isAgainstMachine()) {</span>
+<span class="nc" id="L145">            lblTurn.setText(&quot;Elige tu país&quot;);</span>
+<span class="nc" id="L146">            lblTurn.setForeground(Theme.PLAYER_ONE);</span>
+<span class="nc" id="L147">            btnNext.setText(&quot;NEXT&quot;);</span>
+<span class="nc" id="L148">            btnNext.setToolTipText(&quot;Confirmar y continuar&quot;);</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        } else if (turn == 1) {</span>
+<span class="nc" id="L150">            lblTurn.setText(&quot;Jugador 1: elige tu país&quot;);</span>
+<span class="nc" id="L151">            lblTurn.setForeground(Theme.PLAYER_ONE);</span>
+<span class="nc" id="L152">            btnNext.setText(&quot;NEXT&quot;);</span>
+<span class="nc" id="L153">            btnNext.setToolTipText(&quot;Siguiente turno&quot;);</span>
+        } else {
+<span class="nc" id="L155">            lblTurn.setText(&quot;Jugador 2: elige tu país&quot;);</span>
+<span class="nc" id="L156">            lblTurn.setForeground(Theme.PLAYER_TWO);</span>
+<span class="nc" id="L157">            btnNext.setText(&quot;NEXT&quot;);</span>
+<span class="nc" id="L158">            btnNext.setToolTipText(&quot;Confirmar y continuar&quot;);</span>
+        }
+<span class="nc bnc" id="L160" title="All 2 branches missed.">        for (CountryCard card : cards) {</span>
+<span class="nc bnc" id="L161" title="All 4 branches missed.">            card.setBadge(turn == 2 &amp;&amp; card.getCountry().equals(countryP1) ? BADGE_P1 : null);</span>
+<span class="nc" id="L162">        }</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">        selectCountry(turn == 1 ? countryP1 : countryP2);</span>
+<span class="nc" id="L164">    }</span>
+
+    /** Marca la tarjeta del país como elegida por el jugador del turno. */
+    private void selectCountry(String country) {
+<span class="nc bnc" id="L168" title="All 2 branches missed.">        if (turn == 1) {</span>
+<span class="nc" id="L169">            countryP1 = country;</span>
+        } else {
+<span class="nc" id="L171">            countryP2 = country;</span>
+        }
+<span class="nc bnc" id="L173" title="All 2 branches missed.">        for (CountryCard card : cards) {</span>
+<span class="nc" id="L174">            card.setSelected(card.getCountry().equals(country));</span>
+<span class="nc" id="L175">        }</span>
+<span class="nc" id="L176">    }</span>
+
+    /** Cuadrícula en el área verde, turno en la barra oscura y botones en las esquinas inferiores. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L181">        int w = getWidth();</span>
+<span class="nc" id="L182">        int h = getHeight();</span>
+<span class="nc" id="L183">        int gridX = (int) Math.round(w * GRID_LEFT);</span>
+<span class="nc" id="L184">        int gridY = (int) Math.round(h * GRID_TOP);</span>
+<span class="nc" id="L185">        pnlGrid.setBounds(gridX, gridY, (int) Math.round(w * GRID_RIGHT) - gridX,</span>
+<span class="nc" id="L186">                (int) Math.round(h * GRID_BOTTOM) - gridY);</span>
+
+<span class="nc" id="L188">        int turnX = (int) Math.round(w * TURN_LEFT);</span>
+<span class="nc" id="L189">        int turnY = (int) Math.round(h * TURN_TOP);</span>
+<span class="nc" id="L190">        lblTurn.setBounds(turnX, turnY, (int) Math.round(w * TURN_RIGHT) - turnX,</span>
+<span class="nc" id="L191">                (int) Math.round(h * TURN_BOTTOM) - turnY);</span>
+
+<span class="nc" id="L193">        layoutNavButtons(btnBack, btnNext);</span>
+<span class="nc" id="L194">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

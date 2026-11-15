@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OffensiveBrain.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">OffensiveBrain.java</span></div><h1>OffensiveBrain.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.util.Random;
+
+/**
+ * Perfil &quot;Ofensiva&quot;: su prioridad es anotar. Se pone detrás del balón (del lado de su arco) para
+ * empujarlo hacia el arco rival, patea cuando lo tiene al alcance y salta para cabecear los balones
+ * altos que le llegan. Sube a presionar aunque deje su arco solo. Activa el poder apenas se le
+ * llena la barra y sigue buscando el balón para tirarlo.
+ */
+public class OffensiveBrain extends MachineBrain {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final String PROFILE = &quot;Ofensiva&quot;;
+
+    /** Segundos entre decisiones y error de puntería (px). */
+    public static final float REACTION_TIME = 0.14f;
+    public static final float AIM_ERROR = 10.0f;
+    /** Holgura (px) entre su cuerpo y el balón al ponerse detrás de él. */
+    public static final float BEHIND_MARGIN = 6.0f;
+    /** Cuánto (px) más allá del balón apunta para seguir empujándolo. */
+    public static final float PUSH_THROUGH = 20.0f;
+    /** Distancia horizontal (px) al balón alto desde la que salta a cabecearlo. */
+    public static final float HEADER_RANGE = 60.0f;
+
+    public OffensiveBrain(Random random) {
+<span class="fc" id="L28">        this(PROFILE, REACTION_TIME, AIM_ERROR, random);</span>
+<span class="fc" id="L29">    }</span>
+
+    /** Para la Experta, que usa esta lógica con su propio tiempo de reacción y puntería. */
+    protected OffensiveBrain(String profileName, float reactionTime, float aimError, Random random) {
+<span class="fc" id="L33">        super(profileName, reactionTime, aimError, random);</span>
+<span class="fc" id="L34">    }</span>
+
+    @Override
+    protected void decide(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc" id="L38">        attack(self, ball, match);</span>
+<span class="fc" id="L39">    }</span>
+
+    /** Ofensiva pura: la barra se usa en cuanto se llena, y patea apenas alcanza el balón. */
+    @Override
+    protected void everyFrame(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc" id="L44">        activatePower(self);</span>
+<span class="fc" id="L45">        reflexes(self, ball, match);</span>
+<span class="fc" id="L46">    }</span>
+
+    /** Reflejos de cada cuadro del modo ofensivo: patear y saltar por encima del balón. */
+    protected void reflexes(Player self, Ball ball, Match match) {
+<span class="fc" id="L50">        kickIfInReach(self, ball, match);</span>
+<span class="fc" id="L51">        jumpOverBallIfBehind(self, ball, match);</span>
+<span class="fc" id="L52">    }</span>
+
+    /**
+     * Reflejo de patada (en cada cuadro, no solo al decidir: el balón pasa rápido por el pie). Solo
+     * si el balón está delante, hacia el arco rival; la pausa entre patadas la pone {@link Player#kick}.
+     */
+    protected void kickIfInReach(Player self, Ball ball, Match match) {
+<span class="fc bfc" id="L59" title="All 4 branches covered.">        if (isBallAhead(self, ball) &amp;&amp; isBallInKickReach(self, ball, attackDirection(self))) {</span>
+<span class="fc" id="L60">            kickTowardRivalGoal(self, match);</span>
+        }
+<span class="fc" id="L62">    }</span>
+
+    /**
+     * Va por el balón: si está detrás de él lo empuja hacia el arco rival (la patada es el reflejo
+     * {@link #kickIfInReach}); si quedó del lado equivocado lo rodea (el salto por encima es el
+     * reflejo {@link #jumpOverBallIfBehind}). Salta a cabecear los balones altos que vienen hacia ella.
+     */
+    protected void attack(Player self, Ball ball, Match match) {
+<span class="fc" id="L70">        int direction = attackDirection(self);</span>
+<span class="fc" id="L71">        float ballX = ball.getPosX();</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        float aimX = isAirborne(ball, match) ? predictLandingX(ball, match) : ballX;</span>
+<span class="fc" id="L73">        float distanceX = Math.abs(ballX - centerX(self));</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (isBallAhead(self, ball)) {</span>
+<span class="fc" id="L75">            moveToward(aimed(aimX + direction * PUSH_THROUGH), DEFAULT_TOLERANCE);</span>
+        } else {
+<span class="fc" id="L77">            float behind = self.getWidth() / 2 + ball.getRadius() + BEHIND_MARGIN;</span>
+<span class="fc" id="L78">            moveToward(aimed(aimX - direction * behind), DEFAULT_TOLERANCE);</span>
+        }
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        boolean comingToMe = (ball.getVelocityX() * Math.signum(centerX(self) - ballX)) &gt; BALL_APPROACH_SPEED;</span>
+<span class="fc bfc" id="L81" title="All 8 branches covered.">        if (isBallAboveHead(self, ball) &amp;&amp; distanceX &lt; HEADER_RANGE &amp;&amp; comingToMe &amp;&amp; ball.getVelocityY() &gt; 0) {</span>
+<span class="fc" id="L82">            jump(self);</span>
+        }
+<span class="fc" id="L84">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

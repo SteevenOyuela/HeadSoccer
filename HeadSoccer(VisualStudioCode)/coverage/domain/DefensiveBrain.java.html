@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DefensiveBrain.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">DefensiveBrain.java</span></div><h1>DefensiveBrain.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.util.Random;
+
+/**
+ * Perfil &quot;Defensiva&quot;: su prioridad es defender el arco. Se queda entre el balón y su arco sin pasar
+ * de su zona ({@value #ZONE_FRACTION} del ancho de la cancha desde su arco). Sale a despejar con
+ * una patada solo si el balón entra en su zona, y salta para tapar los balones altos que van a su
+ * arco. Guarda el poder para el despeje: lo activa justo antes de patear un balón en su zona.
+ */
+public class DefensiveBrain extends MachineBrain {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final String PROFILE = &quot;Defensiva&quot;;
+
+    /** Segundos entre decisiones y error de puntería (px). */
+    public static final float REACTION_TIME = 0.18f;
+    public static final float AIM_ERROR = 14.0f;
+    /** Profundidad de su zona, como fracción del ancho de la cancha medida desde su arco. */
+    public static final float ZONE_FRACTION = 0.40f;
+    /** Fuera de su zona, se ubica a esta fracción de la distancia entre su arco y el balón. */
+    public static final float GUARD_FRACTION = 0.5f;
+    /** Distancia mínima (px) del centro del jugador a la línea de su arco cuando espera. */
+    public static final float MIN_GUARD_DEPTH = 60.0f;
+    /** Holgura (px) entre su cuerpo y el balón al ponerse entre él y el arco. */
+    public static final float BEHIND_MARGIN = 6.0f;
+    /** Cuánto (px) más allá del balón apunta al salir a despejar. */
+    public static final float PUSH_THROUGH = 20.0f;
+    /** Distancia horizontal (px) al balón alto desde la que salta a taparlo. */
+    public static final float BLOCK_RANGE = 90.0f;
+    /** Margen (px) que deja antes del límite de su zona para que el frenado no lo saque de ella. */
+    public static final float ZONE_BRAKING_MARGIN = 30.0f;
+
+    public DefensiveBrain(Random random) {
+<span class="fc" id="L36">        this(PROFILE, REACTION_TIME, AIM_ERROR, random);</span>
+<span class="fc" id="L37">    }</span>
+
+    /** Para la Experta, que usa esta lógica con su propio tiempo de reacción y puntería. */
+    protected DefensiveBrain(String profileName, float reactionTime, float aimError, Random random) {
+<span class="fc" id="L41">        super(profileName, reactionTime, aimError, random);</span>
+<span class="fc" id="L42">    }</span>
+
+    @Override
+    protected void decide(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc" id="L46">        defend(self, ball, match);</span>
+<span class="fc" id="L47">    }</span>
+
+    @Override
+    protected void everyFrame(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc" id="L51">        reflexes(self, ball, match);</span>
+<span class="fc" id="L52">    }</span>
+
+    /** Reflejos de cada cuadro del modo defensivo: despejar y saltar por encima del balón. */
+    protected void reflexes(Player self, Ball ball, Match match) {
+<span class="fc" id="L56">        clearIfInReach(self, ball, match);</span>
+<span class="fc" id="L57">        jumpOverBallIfBehind(self, ball, match);</span>
+<span class="fc" id="L58">    }</span>
+
+    /**
+     * Reflejo de despeje (en cada cuadro): si el balón está en su zona, delante y al alcance del
+     * pie, activa el poder guardado (si lo tiene) y patea hacia el arco rival.
+     */
+    protected void clearIfInReach(Player self, Ball ball, Match match) {
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        boolean inZone = depthFromOwnGoal(self, match, ball.getPosX()) &lt;= zoneDepth(match);</span>
+<span class="pc bpc" id="L66" title="5 of 6 branches missed.">        if (inZone &amp;&amp; isBallAhead(self, ball) &amp;&amp; isBallInKickReach(self, ball, attackDirection(self))</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">                &amp;&amp; self.isKickReady()) {</span>
+            // El poder se activa solo si la patada va a salir: así no queda un aura sin despeje.
+<span class="nc" id="L69">            activatePower(self);</span>
+<span class="nc" id="L70">            kickTowardRivalGoal(self, match);</span>
+        }
+<span class="fc" id="L72">    }</span>
+
+    /** @return profundidad (px desde la línea del arco propio) hasta la que llega su zona */
+    public static float zoneDepth(Match match) {
+<span class="fc" id="L76">        return ZONE_FRACTION * field(match).width;</span>
+    }
+
+    /**
+     * Cuida el arco: espera entre el balón y su arco y, si el balón entra en su zona (o va a caer
+     * en ella camino de su arco), sale a despejarlo. Nunca sale de su zona.
+     */
+    protected void defend(Player self, Ball ball, Match match) {
+<span class="fc" id="L84">        int direction = attackDirection(self);</span>
+<span class="fc" id="L85">        float zone = zoneDepth(match);</span>
+<span class="fc" id="L86">        float ballDepth = depthFromOwnGoal(self, match, ball.getPosX());</span>
+<span class="fc" id="L87">        float landingDepth = depthFromOwnGoal(self, match, predictLandingX(ball, match));</span>
+<span class="pc bpc" id="L88" title="4 of 6 branches missed.">        boolean threat = ballDepth &lt;= zone || (landingDepth &lt;= zone &amp;&amp; isBallComingToOwnGoal(self, ball));</span>
+        float targetDepth;
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">        if (!threat) {</span>
+<span class="fc" id="L91">            targetDepth = Math.max(MIN_GUARD_DEPTH, ballDepth * GUARD_FRACTION);</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        } else if (isBallAhead(self, ball)) {</span>
+            // Sale a despejar; la patada es el reflejo clearIfInReach.
+<span class="nc" id="L94">            targetDepth = Math.min(ballDepth, landingDepth) + PUSH_THROUGH;</span>
+        } else {
+            // El balón quedó entre la máquina y su arco: vuelve a ponerse delante de él.
+<span class="nc" id="L97">            float behind = self.getWidth() / 2 + ball.getRadius() + BEHIND_MARGIN;</span>
+<span class="nc" id="L98">            targetDepth = ballDepth - behind;</span>
+        }
+<span class="fc" id="L100">        float maxDepth = zone - self.getWidth() / 2 - ZONE_BRAKING_MARGIN;</span>
+<span class="fc" id="L101">        float minDepth = self.getWidth() / 2;</span>
+<span class="fc" id="L102">        targetDepth = Math.max(minDepth, Math.min(maxDepth, aimed(targetDepth)));</span>
+<span class="fc" id="L103">        moveToward(ownGoalX(self, match) + direction * targetDepth, DEFAULT_TOLERANCE);</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">        if (isBallAboveHead(self, ball) &amp;&amp; isBallComingToOwnGoal(self, ball)</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">                &amp;&amp; Math.abs(ball.getPosX() - centerX(self)) &lt; BLOCK_RANGE) {</span>
+<span class="nc" id="L106">            jump(self);</span>
+        }
+<span class="fc" id="L108">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

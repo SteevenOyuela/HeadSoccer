@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UpgradePanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">UpgradePanel.java</span></div><h1>UpgradePanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import domain.Log;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.SwingConstants;
+
+/**
+ * Mejora de estadísticas (Fase 6): el Jugador 1 sube Speed, Jump, Kick y Survival con sus monedas.
+ * Arriba, la píldora &quot;Monedas: N&quot;; en el área verde, una {@link UpgradeCard} por estadística (en
+ * el orden de {@link HeadSoccer#STAT_IDS}); en la barra oscura, cómo funcionan los precios.
+ * Mejorar pide confirmación; si el dominio lo rechaza, se muestra su mensaje. RETURN vuelve a la
+ * pantalla que la abrió (el menú o la selección de jugadores, conservando lo elegido) y SHOP lleva
+ * a la tienda.
+ */
+public class UpgradePanel extends BackgroundPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_4_3&quot;;
+
+    /*
+     * Zonas medidas sobre Imagen_Capa_4_3, como fracción del ancho/alto de la imagen: el área
+     * verde (0.054–0.946 × 0.148–0.829), sin la placa &quot;IMPROVE YOUR STATS&quot; de arriba
+     * (0.295–0.705, hasta 0.287) ni la barra inferior; y el interior de la barra oscura.
+     */
+    /** Píldora de monedas: a la izquierda de la placa, arriba del área verde. */
+    private static final double HEADER_LEFT = 0.054;
+    private static final double HEADER_RIGHT = 0.295;
+    private static final double HEADER_TOP = 0.165;
+    private static final double HEADER_BOTTOM = 0.270;
+    /** Tarjetas: debajo de la placa y encima de la barra inferior. */
+    private static final double CARDS_LEFT = 0.080;
+    private static final double CARDS_RIGHT = 0.920;
+    private static final double CARDS_TOP = 0.305;
+    private static final double CARDS_BOTTOM = 0.780;
+    private static final double BAR_LEFT = 0.340;
+    private static final double BAR_RIGHT = 0.660;
+    private static final double BAR_TOP = 0.817;
+    private static final double BAR_BOTTOM = 0.867;
+
+    private static final int CARD_GAP = 14;
+    private static final int HEADER_HEIGHT = 34;
+    private static final int HEADER_FONT_SIZE = 16;
+    private static final int COIN_ICON_SIZE = 18;
+    private static final int FOOTER_FONT_SIZE = 14;
+    private static final int MIN_FOOTER_FONT_SIZE = 9;
+    private static final String FOOTER_TEXT = &quot;Cada mejora: +10 % · El precio se duplica en cada nivel&quot;;
+
+    private final HeadSoccerGUI gui;
+<span class="nc" id="L57">    private final List&lt;UpgradeCard&gt; cards = new ArrayList&lt;&gt;();</span>
+    /** Pantalla a la que vuelve RETURN: MENU o PLAYER_SELECT. */
+<span class="nc" id="L59">    private String returnScreen = HeadSoccerGUI.MENU;</span>
+
+    private RoundedPanel pnlHeader;
+    private JLabel lblHeader;
+    private JLabel lblFooter;
+    private JButton btnBack;
+    private JButton btnShop;
+
+    public UpgradePanel(HeadSoccerGUI gui) {
+<span class="nc" id="L68">        super(BACKGROUND_IMAGE);</span>
+<span class="nc" id="L69">        this.gui = gui;</span>
+<span class="nc" id="L70">        prepareElements();</span>
+<span class="nc" id="L71">        prepareActions();</span>
+<span class="nc" id="L72">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L75">        setLayout(null);</span>
+<span class="nc" id="L76">        pnlHeader = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0), Theme.HUD_CARD,</span>
+                Theme.HUD_CARD_BORDER, Theme.RADIUS);
+<span class="nc" id="L78">        lblHeader = new JLabel(&quot;&quot;, SwingConstants.CENTER);</span>
+<span class="nc" id="L79">        lblHeader.setForeground(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L80">        lblHeader.setIconTextGap(Theme.SPACE_8);</span>
+<span class="nc" id="L81">        pnlHeader.add(lblHeader);</span>
+<span class="nc" id="L82">        add(pnlHeader);</span>
+
+<span class="nc bnc" id="L84" title="All 4 branches missed.">        for (int i = 0; i &lt; HeadSoccer.STAT_IDS.length &amp;&amp; i &lt; StatVisual.values().length; i++) {</span>
+<span class="nc" id="L85">            UpgradeCard card = new UpgradeCard(StatVisual.values()[i], HeadSoccer.STAT_NAMES[i], this::confirmUpgrade);</span>
+<span class="nc" id="L86">            cards.add(card);</span>
+<span class="nc" id="L87">            add(card);</span>
+        }
+
+<span class="nc" id="L90">        lblFooter = new ShadowLabel(FOOTER_TEXT, Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.CENTER);</span>
+<span class="nc" id="L91">        add(lblFooter);</span>
+
+<span class="nc" id="L93">        btnBack = ArcadeButton.navigation(&quot;RETURN&quot;);</span>
+<span class="nc" id="L94">        btnBack.setToolTipText(&quot;Volver&quot;);</span>
+<span class="nc" id="L95">        btnShop = ArcadeButton.navigation(&quot;SHOP&quot;);</span>
+<span class="nc" id="L96">        btnShop.setToolTipText(&quot;Ir a la tienda&quot;);</span>
+<span class="nc" id="L97">        add(btnBack);</span>
+<span class="nc" id="L98">        add(btnShop);</span>
+
+        // Los íconos se cargan en segundo plano; las tarjetas se repintan al terminar.
+<span class="nc" id="L101">        StatIcons.preload(this::repaint);</span>
+<span class="nc" id="L102">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L105">        btnBack.addActionListener(e -&gt; goBack());</span>
+<span class="nc" id="L106">        btnShop.addActionListener(e -&gt; gui.showShop(HeadSoccerGUI.UPGRADE));</span>
+<span class="nc" id="L107">    }</span>
+
+    /**
+     * Prepara la pantalla con las monedas y los niveles actuales del perfil.
+     * @param returnScreen pantalla a la que vuelve RETURN ({@link HeadSoccerGUI#MENU} o
+     *        {@link HeadSoccerGUI#PLAYER_SELECT})
+     */
+    public void prepareUpgrades(String returnScreen) {
+<span class="nc" id="L115">        this.returnScreen = returnScreen;</span>
+<span class="nc" id="L116">        refreshState();</span>
+<span class="nc" id="L117">    }</span>
+
+    /** Vuelve a mostrar los datos actuales sin cambiar a dónde regresa RETURN (al volver de la tienda). */
+    public void refreshState() {
+<span class="nc" id="L121">        HeadSoccer domain = gui.getDomain();</span>
+<span class="nc" id="L122">        int coins = domain.getCoins();</span>
+<span class="nc" id="L123">        lblHeader.setText(&quot;Monedas: &quot; + coins);</span>
+<span class="nc" id="L124">        lblHeader.setIcon(new CoinIcon(scaled(COIN_ICON_SIZE)));</span>
+<span class="nc bnc" id="L125" title="All 2 branches missed.">        for (UpgradeCard card : cards) {</span>
+<span class="nc" id="L126">            String stat = card.getVisual().getStatId();</span>
+            try {
+<span class="nc" id="L128">                int[] preview = domain.getStatPreview(stat);</span>
+<span class="nc" id="L129">                card.update(domain.getStatLevel(stat), HeadSoccer.STAT_MAX_LEVEL, domain.getUpgradePrice(stat),</span>
+                        coins, preview[0], preview[1]);
+<span class="nc" id="L131">            } catch (DOPOSoccerException e) {</span>
+                // Los ids vienen del catálogo del dominio: siempre son válidos.
+<span class="nc" id="L133">                Log.record(&quot;UpgradePanel (&quot; + stat + &quot;)&quot;, e);</span>
+<span class="nc" id="L134">            }</span>
+<span class="nc" id="L135">        }</span>
+<span class="nc" id="L136">        revalidate();</span>
+<span class="nc" id="L137">        repaint();</span>
+<span class="nc" id="L138">    }</span>
+
+    /** Pide confirmación y mejora; si el dominio lo rechaza, muestra el motivo. */
+    private void confirmUpgrade(StatVisual visual) {
+<span class="nc" id="L142">        HeadSoccer domain = gui.getDomain();</span>
+<span class="nc" id="L143">        String stat = visual.getStatId();</span>
+        int level;
+        int price;
+        try {
+<span class="nc" id="L147">            level = domain.getStatLevel(stat);</span>
+<span class="nc" id="L148">            price = domain.getUpgradePrice(stat);</span>
+<span class="nc" id="L149">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L150">            showError(e);</span>
+<span class="nc" id="L151">            return;</span>
+<span class="nc" id="L152">        }</span>
+<span class="nc" id="L153">        String name = statName(visual);</span>
+<span class="nc" id="L154">        int option = JOptionPane.showConfirmDialog(this,</span>
+                &quot;¿Subir &quot; + name + &quot; al nivel &quot; + (level + 1) + &quot; por &quot; + price + &quot; monedas?&quot;, &quot;Confirmar mejora&quot;,
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+<span class="nc bnc" id="L157" title="All 2 branches missed.">        if (option != JOptionPane.YES_OPTION) {</span>
+<span class="nc" id="L158">            return;</span>
+        }
+<span class="nc" id="L160">        boolean upgraded = false;</span>
+        try {
+<span class="nc" id="L162">            domain.upgradeStat(stat);</span>
+<span class="nc" id="L163">            upgraded = true;</span>
+<span class="nc" id="L164">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L165">            showError(e);</span>
+<span class="nc" id="L166">        }</span>
+<span class="nc" id="L167">        refreshState();</span>
+<span class="nc" id="L168">        gui.refresh();</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">        if (upgraded) {</span>
+<span class="nc bnc" id="L170" title="All 2 branches missed.">            for (UpgradeCard card : cards) {</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">                if (card.getVisual() == visual) {</span>
+<span class="nc" id="L172">                    card.popNewSegment();</span>
+                }
+<span class="nc" id="L174">            }</span>
+        }
+<span class="nc" id="L176">    }</span>
+
+    private static String statName(StatVisual visual) {
+<span class="nc" id="L179">        return HeadSoccer.STAT_NAMES[visual.ordinal()];</span>
+    }
+
+    private void showError(DOPOSoccerException e) {
+<span class="nc" id="L183">        JOptionPane.showMessageDialog(this, e.getMessage(), &quot;No se pudo mejorar&quot;, JOptionPane.ERROR_MESSAGE);</span>
+<span class="nc" id="L184">    }</span>
+
+    private void goBack() {
+<span class="nc bnc" id="L187" title="All 2 branches missed.">        if (HeadSoccerGUI.PLAYER_SELECT.equals(returnScreen)) {</span>
+<span class="nc" id="L188">            gui.backToPlayerSelect();</span>
+        } else {
+<span class="nc" id="L190">            gui.showScreen(HeadSoccerGUI.MENU);</span>
+        }
+<span class="nc" id="L192">    }</span>
+
+    /** Píldora arriba a la izquierda, 4 tarjetas en fila, texto en la barra y botones abajo. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L197">        int w = getWidth();</span>
+<span class="nc" id="L198">        int h = getHeight();</span>
+
+<span class="nc" id="L200">        int fontSize = scaled(HEADER_FONT_SIZE);</span>
+<span class="nc bnc" id="L201" title="All 4 branches missed.">        if (lblHeader.getFont() == null || lblHeader.getFont().getSize() != fontSize) {</span>
+<span class="nc" id="L202">            lblHeader.setFont(CharacterCard.font(Font.BOLD, fontSize));</span>
+<span class="nc" id="L203">            pnlHeader.setBorder(BorderFactory.createEmptyBorder(0, scaled(Theme.SPACE_16), 0, scaled(Theme.SPACE_16)));</span>
+        }
+<span class="nc" id="L205">        int areaX = (int) Math.round(w * HEADER_LEFT);</span>
+<span class="nc" id="L206">        int areaW = (int) Math.round(w * HEADER_RIGHT) - areaX;</span>
+<span class="nc" id="L207">        int areaY = (int) Math.round(h * HEADER_TOP);</span>
+<span class="nc" id="L208">        int areaH = (int) Math.round(h * HEADER_BOTTOM) - areaY;</span>
+<span class="nc" id="L209">        int headerH = Math.min(areaH, scaled(HEADER_HEIGHT));</span>
+<span class="nc" id="L210">        int headerW = Math.min(areaW - 2 * scaled(Theme.SPACE_8), pnlHeader.getPreferredSize().width);</span>
+<span class="nc" id="L211">        pnlHeader.setBounds(areaX + (areaW - headerW) / 2, areaY + (areaH - headerH) / 2, headerW, headerH);</span>
+<span class="nc" id="L212">        ((FlowLayout) pnlHeader.getLayout()).setVgap(Math.max(0, (headerH - lblHeader.getPreferredSize().height) / 2));</span>
+
+<span class="nc" id="L214">        int cardsX = (int) Math.round(w * CARDS_LEFT);</span>
+<span class="nc" id="L215">        int cardsW = (int) Math.round(w * CARDS_RIGHT) - cardsX;</span>
+<span class="nc" id="L216">        int cardsY = (int) Math.round(h * CARDS_TOP);</span>
+<span class="nc" id="L217">        int cardsH = (int) Math.round(h * CARDS_BOTTOM) - cardsY;</span>
+<span class="nc" id="L218">        int gap = scaled(CARD_GAP);</span>
+<span class="nc" id="L219">        int count = Math.max(1, cards.size());</span>
+<span class="nc" id="L220">        int cardW = (cardsW - gap * (count - 1)) / count;</span>
+<span class="nc bnc" id="L221" title="All 2 branches missed.">        for (int i = 0; i &lt; cards.size(); i++) {</span>
+<span class="nc" id="L222">            cards.get(i).setBounds(cardsX + i * (cardW + gap), cardsY, cardW, cardsH);</span>
+        }
+
+<span class="nc" id="L225">        int barX = (int) Math.round(w * BAR_LEFT);</span>
+<span class="nc" id="L226">        int barY = (int) Math.round(h * BAR_TOP);</span>
+<span class="nc" id="L227">        lblFooter.setBounds(barX, barY, (int) Math.round(w * BAR_RIGHT) - barX, (int) Math.round(h * BAR_BOTTOM) - barY);</span>
+<span class="nc" id="L228">        fitFooterFont();</span>
+
+<span class="nc" id="L230">        layoutNavButtons(btnBack, btnShop);</span>
+<span class="nc" id="L231">    }</span>
+
+    /** Achica la fuente del texto de la barra hasta que quepa (fuentes en caché). */
+    private void fitFooterFont() {
+<span class="nc" id="L235">        int width = lblFooter.getWidth();</span>
+<span class="nc bnc" id="L236" title="All 2 branches missed.">        if (width &lt;= 0) {</span>
+<span class="nc" id="L237">            return;</span>
+        }
+<span class="nc" id="L239">        int size = scaled(FOOTER_FONT_SIZE);</span>
+<span class="nc" id="L240">        Font font = CharacterCard.font(Font.BOLD, size);</span>
+<span class="nc bnc" id="L241" title="All 4 branches missed.">        while (size &gt; MIN_FOOTER_FONT_SIZE &amp;&amp; lblFooter.getFontMetrics(font).stringWidth(FOOTER_TEXT) &gt; width) {</span>
+<span class="nc" id="L242">            size--;</span>
+<span class="nc" id="L243">            font = CharacterCard.font(Font.BOLD, size);</span>
+        }
+<span class="nc bnc" id="L245" title="All 2 branches missed.">        if (!font.equals(lblFooter.getFont())) {</span>
+<span class="nc" id="L246">            lblFooter.setFont(font);</span>
+        }
+<span class="nc" id="L248">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ShopCharacterCard.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">ShopCharacterCard.java</span></div><h1>ShopCharacterCard.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.geom.AffineTransform;
+import java.util.function.Consumer;
+import javax.swing.Timer;
+
+/**
+ * Tarjeta de un personaje de la tienda: la de {@link CharacterCard} (retrato y nombre) más un pie.
+ * &lt;ul&gt;
+ * &lt;li&gt;&lt;b&gt;Destacada&lt;/b&gt; (centro del carrusel): precio con {@link CoinIcon}, una línea de estado y el
+ * botón &quot;Comprar&quot;. Si no alcanzan las monedas, el botón queda gris y la línea dice en rojo
+ * &quot;Te faltan N monedas&quot;. Si ya es del usuario: sello &quot;ADQUIRIDO&quot;, &quot;Ya es tuyo&quot; en verde y sin
+ * botón.&lt;/li&gt;
+ * &lt;li&gt;&lt;b&gt;Lateral&lt;/b&gt;: solo el precio (o &quot;Ya es tuyo&quot;), sin botón; el sello sale más pequeño
+ * porque la tarjeta lo es.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Al comprar, {@link #popStamp()} hace aparecer el sello con un pequeño rebote.
+ */
+public class ShopCharacterCard extends CharacterCard implements CarouselCard {
+
+    private static final String STAMP_TEXT = &quot;ADQUIRIDO&quot;;
+    private static final String OWNED_TEXT = &quot;Ya es tuyo&quot;;
+    private static final String AFFORDABLE_TEXT = &quot;¡Disponible!&quot;;
+<span class="nc" id="L30">    private static final Color STAMP_COLOR = Theme.OWNED;</span>
+<span class="nc" id="L31">    private static final Color STAMP_FILL = new Color(15, 23, 42, 170);</span>
+<span class="nc" id="L32">    private static final BasicStroke STAMP_STROKE = new BasicStroke(3);</span>
+    /** Rebote del sello: de esta escala a 1 en {@value #POP_MILLIS} ms. */
+    private static final double POP_START_SCALE = 1.3;
+    private static final int POP_MILLIS = 200;
+
+    private final int price;
+    private final ArcadeButton btnBuy;
+    private final Timer popTimer;
+    private boolean owned;
+    private int coins;
+<span class="nc" id="L42">    private double stampScale = 1;</span>
+    private long popStart;
+
+    /**
+     * @param price precio en monedas (del dominio)
+     * @param onBuy acción del botón &quot;Comprar&quot;
+     */
+    public ShopCharacterCard(CharacterSkin skin, int price, Consumer&lt;CharacterSkin&gt; onBuy) {
+<span class="nc" id="L50">        super(skin, null);</span>
+<span class="nc" id="L51">        this.price = price;</span>
+<span class="nc" id="L52">        setLayout(null);</span>
+<span class="nc" id="L53">        btnBuy = new ArcadeButton(&quot;Comprar&quot;);</span>
+<span class="nc" id="L54">        btnBuy.addActionListener(e -&gt; onBuy.accept(getSkin()));</span>
+<span class="nc" id="L55">        add(btnBuy);</span>
+<span class="nc" id="L56">        popTimer = new Timer(15, e -&gt; stepPop());</span>
+<span class="nc" id="L57">    }</span>
+
+    /**
+     * Actualiza el estado con el perfil actual.
+     * @param owned true si el usuario ya tiene el personaje
+     * @param coins monedas del usuario
+     */
+    public void update(boolean owned, int coins) {
+<span class="nc" id="L65">        this.owned = owned;</span>
+<span class="nc" id="L66">        this.coins = coins;</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">        boolean affordable = coins &gt;= price;</span>
+<span class="nc" id="L68">        btnBuy.setEnabled(affordable);</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        btnBuy.setToolTipText(affordable ? &quot;Comprar por &quot; + price + &quot; monedas&quot; : missingText());</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">        setToolTipText(owned ? getSkin().getDisplayName() + &quot; (adquirido)&quot; : getSkin().getDisplayName());</span>
+<span class="nc" id="L71">        updateButtonVisibility();</span>
+<span class="nc" id="L72">        repaint();</span>
+<span class="nc" id="L73">    }</span>
+
+    /** Destacada (centro, con estado y botón) o lateral (solo precio). */
+    @Override
+    public void setFeatured(boolean featured) {
+<span class="nc" id="L78">        super.setFeatured(featured);</span>
+<span class="nc" id="L79">        updateButtonVisibility();</span>
+<span class="nc" id="L80">    }</span>
+
+    /** Hace aparecer el sello &quot;ADQUIRIDO&quot; con un rebote (escala 1.3 → 1.0). */
+    public void popStamp() {
+<span class="nc" id="L84">        popStart = System.nanoTime();</span>
+<span class="nc" id="L85">        stampScale = POP_START_SCALE;</span>
+<span class="nc" id="L86">        popTimer.restart();</span>
+<span class="nc" id="L87">    }</span>
+
+    public boolean isOwned() {
+<span class="nc" id="L90">        return owned;</span>
+    }
+
+    /** Punto verde si ya es suyo; gris si no. */
+    @Override
+    public Color dotColor() {
+<span class="nc bnc" id="L96" title="All 2 branches missed.">        return owned ? Theme.OWNED : Theme.DOT_NEUTRAL;</span>
+    }
+
+    private void stepPop() {
+<span class="nc" id="L100">        double t = Math.min(1, (System.nanoTime() - popStart) / (POP_MILLIS * 1_000_000.0));</span>
+<span class="nc" id="L101">        double eased = 1 - (1 - t) * (1 - t);</span>
+<span class="nc" id="L102">        stampScale = POP_START_SCALE + (1 - POP_START_SCALE) * eased;</span>
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        if (t &gt;= 1) {</span>
+<span class="nc" id="L104">            stampScale = 1;</span>
+<span class="nc" id="L105">            popTimer.stop();</span>
+        }
+<span class="nc" id="L107">        repaint();</span>
+<span class="nc" id="L108">    }</span>
+
+    private void updateButtonVisibility() {
+<span class="nc bnc" id="L111" title="All 4 branches missed.">        btnBuy.setVisible(isFeatured() &amp;&amp; !owned);</span>
+<span class="nc" id="L112">    }</span>
+
+    private String missingText() {
+<span class="nc" id="L115">        int missing = price - coins;</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        return &quot;Te faltan &quot; + missing + (missing == 1 ? &quot; moneda&quot; : &quot; monedas&quot;);</span>
+    }
+
+    /** La lateral es angosta: dos renglones para el nombre. */
+    @Override
+    protected int nameLines() {
+<span class="nc bnc" id="L122" title="All 2 branches missed.">        return isFeatured() ? 1 : 2;</span>
+    }
+
+    /** Destacada: precio, estado y botón. Lateral: solo la línea del precio. */
+    @Override
+    protected int footerHeight(int cardHeight) {
+<span class="nc" id="L128">        int line = lineHeight();</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        return isFeatured() ? 2 * line + buttonHeight() + padding() / 2 : line;</span>
+    }
+
+    private int lineHeight() {
+<span class="nc" id="L133">        return Math.round(priceFont().getSize() * 1.4f);</span>
+    }
+
+    private int buttonHeight() {
+<span class="nc" id="L137">        return clamp(Math.round(getHeight() * 0.12f), 28, 54);</span>
+    }
+
+    private Font priceFont() {
+<span class="nc" id="L141">        return font(Font.BOLD, clamp(Math.round(getHeight() * 0.06f), 12, 22));</span>
+    }
+
+    @Override
+    public void doLayout() {
+<span class="nc" id="L146">        int padding = padding();</span>
+<span class="nc" id="L147">        int buttonH = buttonHeight();</span>
+<span class="nc" id="L148">        int buttonW = Math.min(getWidth() - 2 * padding, Math.round(getWidth() * 0.8f));</span>
+<span class="nc" id="L149">        btnBuy.setBounds((getWidth() - buttonW) / 2, getHeight() - padding - buttonH, buttonW, buttonH);</span>
+        // El texto del botón crece con la tarjeta (la fuente base del botón es de 24 pt).
+<span class="nc" id="L151">        btnBuy.setTextScale(clamp(Math.round(buttonH * 0.45f), 12, 24) / 24f);</span>
+<span class="nc" id="L152">    }</span>
+
+    @Override
+    protected void paintFooter(Graphics2D g2, Rectangle area) {
+<span class="nc" id="L156">        Font font = priceFont();</span>
+<span class="nc" id="L157">        int line = lineHeight();</span>
+<span class="nc bnc" id="L158" title="All 2 branches missed.">        if (owned) {</span>
+            // Sin precio ni botón: &quot;Ya es tuyo&quot; ocupa el pie, centrado.
+<span class="nc bnc" id="L160" title="All 2 branches missed.">            int top = isFeatured() ? area.y + (area.height - line) / 2 : area.y;</span>
+<span class="nc" id="L161">            drawCentered(g2, OWNED_TEXT, font, STAMP_COLOR, area.x, top, area.width, line);</span>
+<span class="nc" id="L162">            return;</span>
+        }
+<span class="nc" id="L164">        drawPrice(g2, font, area.x, area.y, area.width, line);</span>
+<span class="nc bnc" id="L165" title="All 2 branches missed.">        if (isFeatured()) {</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            boolean affordable = coins &gt;= price;</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">            drawCentered(g2, affordable ? AFFORDABLE_TEXT : missingText(), font,</span>
+<span class="nc bnc" id="L168" title="All 2 branches missed.">                    affordable ? Theme.TEXT_MUTED : Theme.EFFECT_ALERT, area.x, area.y + line, area.width, line);</span>
+        }
+<span class="nc" id="L170">    }</span>
+
+    /** Moneda y precio centrados en el renglón. */
+    private void drawPrice(Graphics2D g2, Font font, int x, int top, int width, int line) {
+<span class="nc" id="L174">        g2.setFont(font);</span>
+<span class="nc" id="L175">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L176">        int baseline = top + (line - metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc" id="L177">        String text = String.valueOf(price);</span>
+<span class="nc" id="L178">        int coinSize = metrics.getAscent();</span>
+<span class="nc" id="L179">        int gap = coinSize / 3;</span>
+<span class="nc" id="L180">        int start = x + (width - (coinSize + gap + metrics.stringWidth(text))) / 2;</span>
+<span class="nc" id="L181">        CoinIcon.paint(g2, start, baseline - coinSize + 1, coinSize);</span>
+<span class="nc" id="L182">        g2.setColor(Theme.POWER);</span>
+<span class="nc" id="L183">        g2.drawString(text, start + coinSize + gap, baseline);</span>
+<span class="nc" id="L184">    }</span>
+
+    /** Texto centrado en el renglón; se achica (y si hace falta se recorta) para caber. */
+    private static void drawCentered(Graphics2D g2, String text, Font font, Color color, int x, int top,
+            int width, int line) {
+<span class="nc" id="L189">        FontMetrics metrics = shrinkToFit(g2, font, new String[] { text }, width);</span>
+<span class="nc" id="L190">        g2.setFont(metrics.getFont());</span>
+<span class="nc" id="L191">        g2.setColor(color);</span>
+<span class="nc" id="L192">        String shown = fitText(text, metrics, width);</span>
+<span class="nc" id="L193">        int baseline = top + (line - metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc" id="L194">        g2.drawString(shown, x + (width - metrics.stringWidth(shown)) / 2, baseline);</span>
+<span class="nc" id="L195">    }</span>
+
+    /**
+     * Sello &quot;ADQUIRIDO&quot; inclinado sobre el retrato (con el rebote de {@link #popStamp()}): la imagen
+     * {@link StampImage#OWNED} o, si falta el archivo, el recuadro con texto dibujado en código.
+     * Ambos miden lo mismo de ancho, proporcional al retrato, para que no lo tape del todo.
+     */
+    @Override
+    protected void paintOverlay(Graphics2D g2, Rectangle portraitBox) {
+<span class="nc bnc" id="L204" title="All 2 branches missed.">        if (!owned) {</span>
+<span class="nc" id="L205">            return;</span>
+        }
+<span class="nc bnc" id="L207" title="All 2 branches missed.">        if (StampImage.OWNED.isAvailable()) {</span>
+<span class="nc" id="L208">            paintStampImage(g2, portraitBox, StampImage.OWNED, stampScale);</span>
+<span class="nc" id="L209">            return;</span>
+        }
+<span class="nc" id="L211">        g2.setFont(stampFont(portraitBox));</span>
+<span class="nc" id="L212">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L213">        int boxW = metrics.stringWidth(STAMP_TEXT) + 2 * Theme.SPACE_8;</span>
+<span class="nc" id="L214">        int boxH = metrics.getHeight() + Theme.SPACE_8;</span>
+<span class="nc" id="L215">        AffineTransform previous = g2.getTransform();</span>
+<span class="nc" id="L216">        double cx = portraitBox.getCenterX();</span>
+<span class="nc" id="L217">        double cy = portraitBox.getCenterY();</span>
+<span class="nc" id="L218">        g2.rotate(Math.toRadians(STAMP_ANGLE_DEGREES), cx, cy);</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">        if (stampScale != 1) {</span>
+<span class="nc" id="L220">            g2.translate(cx, cy);</span>
+<span class="nc" id="L221">            g2.scale(stampScale, stampScale);</span>
+<span class="nc" id="L222">            g2.translate(-cx, -cy);</span>
+        }
+<span class="nc" id="L224">        int x = (int) Math.round(cx - boxW / 2.0);</span>
+<span class="nc" id="L225">        int y = (int) Math.round(cy - boxH / 2.0);</span>
+<span class="nc" id="L226">        g2.setColor(STAMP_FILL);</span>
+<span class="nc" id="L227">        g2.fillRoundRect(x, y, boxW, boxH, 8, 8);</span>
+<span class="nc" id="L228">        g2.setColor(STAMP_COLOR);</span>
+<span class="nc" id="L229">        g2.setStroke(STAMP_STROKE);</span>
+<span class="nc" id="L230">        g2.drawRoundRect(x, y, boxW, boxH, 8, 8);</span>
+<span class="nc" id="L231">        g2.drawString(STAMP_TEXT, x + Theme.SPACE_8, y + Theme.SPACE_8 / 2 + metrics.getAscent());</span>
+<span class="nc" id="L232">        g2.setTransform(previous);</span>
+<span class="nc" id="L233">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

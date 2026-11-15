@@ -8,6 +8,8 @@ import java.awt.Rectangle;
  */
 public class Bomb extends Ball {
 
+    private static final long serialVersionUID = 1L;
+
     public static final String TYPE = "Bomba";
     public static final float RADIUS = 18.0f;
     public static final float FUSE_TIME = 10.0f;

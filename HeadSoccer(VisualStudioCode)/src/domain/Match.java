@@ -1,14 +1,18 @@
 package domain;
 
 import java.awt.Rectangle;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Partido en curso: estado, estadio, marcador, reloj y los dos jugadores.
  */
-public class Match {
+public class Match implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     public static final int NO_INICIADA = 0;
     public static final int EN_JUEGO = 1;
@@ -41,9 +45,40 @@ public class Match {
     public static final float EXPLOSION_FLASH_TIME = 0.5f;
     /** Segundos que se muestra el aviso de muerte súbita (el juego queda quieto mientras tanto). */
     public static final float SUDDEN_DEATH_ANNOUNCE_TIME = 1.5f;
-    /** En Jugador vs Máquina, la máquina es el jugador 2 (juega a la izquierda). */
+    /** En Jugador vs Máquina, la máquina es el jugador 2 (juega a la derecha). */
     public static final int MACHINE_PLAYER_ID = 2;
 
+    /**
+     * Único lugar que decide el lado de cada jugador: el J1 (usuario registrado) juega a la
+     * IZQUIERDA, defiende el arco izquierdo y ataca el derecho; el J2 (o la máquina), al revés.
+     * Todo lo que depende del lado (saque, mirada inicial, gol, empuje, IA, teclas y HUD) lo usa;
+     * para cambiar los lados basta con cambiar esta línea.
+     * @param playerId 1 o 2
+     * @return true si el jugador juega en la mitad izquierda
+     */
+    public static boolean isLeftSide(int playerId) {
+        return playerId == 1;
+    }
+
+    /**
+     * @param playerId 1 o 2
+     * @return +1 si el jugador ataca hacia la derecha (+x, juega a la izquierda), −1 si ataca hacia
+     *         la izquierda
+     */
+    public static int attackDirection(int playerId) {
+        return isLeftSide(playerId) ? 1 : -1;
+    }
+
+    /** @return el id del rival (1 ↔ 2) */
+    public static int rivalId(int playerId) {
+        return playerId == 1 ? 2 : 1;
+    }
+
+    /**
+     * Identificador único del partido (UUID en texto). Viaja en el archivo de guardado: el perfil
+     * recuerda los ids ya pagados, así abrir dos veces el mismo partido no paga dos veces.
+     */
+    private final String id;
     private int estado;
     private boolean isGameOver;
     private String modality;
@@ -95,6 +130,7 @@ public class Match {
      */
     public Match(String modality, String aiProfile, String matchType, int targetValue, Stadium stadium,
             Character character1, Character character2, Ball ball) {
+        this.id = UUID.randomUUID().toString();
         this.ball = ball;
         this.modality = modality;
         this.aiProfile = aiProfile;
@@ -140,16 +176,19 @@ public class Match {
     }
 
     /**
-     * Ubica a cada jugador en su mitad, apoyado en el suelo, frente a su portería: el jugador 1
-     * (el usuario registrado, con las flechas) a la derecha y el jugador 2 a la izquierda.
+     * Ubica a cada jugador en su mitad ({@link #isLeftSide}), apoyado en el suelo, frente a su
+     * portería y mirando hacia el centro: el jugador 1 (el usuario registrado) a la izquierda y el
+     * jugador 2 a la derecha.
      */
     public void resetPlayers() {
         Rectangle field = stadium.getLimitesCancha();
         float groundY = field.y + field.height;
-        float leftX = field.x + Stadium.GOAL_WIDTH + SPAWN_OFFSET;
-        float rightX = field.x + field.width - Stadium.GOAL_WIDTH - SPAWN_OFFSET - player1.getWidth();
-        player1.resetPosition(rightX, groundY - player1.getHeight());
-        player2.resetPosition(leftX, groundY - player2.getHeight());
+        for (Player player : new Player[] { player1, player2 }) {
+            float x = isLeftSide(player.getPlayerId())
+                    ? field.x + Stadium.GOAL_WIDTH + SPAWN_OFFSET
+                    : field.x + field.width - Stadium.GOAL_WIDTH - SPAWN_OFFSET - player.getWidth();
+            player.resetPosition(x, groundY - player.getHeight());
+        }
     }
 
     /** Pausa el partido en juego: el reloj, los jugadores y el balón se congelan. */
@@ -237,8 +276,10 @@ public class Match {
      * </ul>
      */
     private void separatePlayers(float dt, Rectangle field) {
-        // Con los centros iguales, el J2 (que juega a la izquierda) queda a la izquierda.
-        Player left = centerX(player1) < centerX(player2) ? player1 : player2;
+        // Con los centros iguales, queda a la izquierda el que juega a la izquierda (isLeftSide).
+        float c1 = centerX(player1);
+        float c2 = centerX(player2);
+        Player left = c1 < c2 || (c1 == c2 && isLeftSide(1)) ? player1 : player2;
         Player right = left == player1 ? player2 : player1;
         float overlapY = Math.min(left.getPosY() + left.getHeight(), right.getPosY() + right.getHeight())
                 - Math.max(left.getPosY(), right.getPosY());
@@ -353,7 +394,7 @@ public class Match {
             return false;
         }
         Player shooter = getPlayer(ball.getPowerShotOwnerId());
-        Player rival = getPlayer(shooter.getPlayerId() == 1 ? 2 : 1);
+        Player rival = getPlayer(rivalId(shooter.getPlayerId()));
         if (!touches(ball, rival.getBounds())) {
             return false;
         }
@@ -378,7 +419,7 @@ public class Match {
      */
     public int kickBy(int playerId) throws DOPOSoccerException {
         Player kicker = getPlayer(playerId);
-        int rivalId = playerId == 1 ? 2 : 1;
+        int rivalId = rivalId(playerId);
         applyPowerShotImpact();
         int damage = kicker.kick(ball, getPlayer(rivalId));
         recordHit(rivalId, damage, HIT_KICK);
@@ -464,17 +505,19 @@ public class Match {
 
     /**
      * Gol cuando el balón cruza por completo la línea de una portería por debajo del travesaño.
-     * El jugador 2 defiende la portería izquierda y el 1 la derecha.
+     * El gol en un arco es de quien lo ataca: el arco izquierdo lo defiende el jugador que juega a
+     * la izquierda ({@link #isLeftSide}) y lo anota su rival; el derecho, al revés.
      */
     private void checkGoal() {
         Rectangle left = stadium.getIzq().getCoordenadasColision();
         Rectangle right = stadium.getDer().getCoordenadasColision();
         float r = ball.getRadius();
         boolean belowCrossbar = ball.getPosY() - r >= left.y;
+        int leftSideId = isLeftSide(1) ? 1 : 2;
         if (belowCrossbar && ball.getPosX() + r <= left.x + left.width) {
-            registerGoal(1);
+            registerGoal(rivalId(leftSideId));
         } else if (belowCrossbar && ball.getPosX() - r >= right.x) {
-            registerGoal(2);
+            registerGoal(leftSideId);
         }
     }
 
@@ -497,7 +540,7 @@ public class Match {
         }
         scoreBoard.addGoal(playerId);
         lastScorerId = playerId;
-        getPlayer(playerId == 1 ? 2 : 1).addPowerBonus(Player.POWER_BONUS_ON_GOAL_CONCEDED);
+        getPlayer(rivalId(playerId)).addPowerBonus(Player.POWER_BONUS_ON_GOAL_CONCEDED);
         ball.clearPowerShot();
         goalCelebrationRemaining = GOAL_CELEBRATION_TIME;
         if (suddenDeath || (!isTimeMatch() && scoreBoard.getScore(playerId) >= targetValue)) {
@@ -516,7 +559,7 @@ public class Match {
             throw new DOPOSoccerException(DOPOSoccerException.SURRENDER_NOT_ALLOWED);
         }
         getPlayer(playerId);
-        finish(playerId == 1 ? 2 : 1);
+        finish(rivalId(playerId));
     }
 
     /** @return el jugador que va ganando, o {@link #NO_WINNER} si van empatados */
@@ -585,6 +628,11 @@ public class Match {
 
     public float getExplosionY() {
         return explosionY;
+    }
+
+    /** @return identificador único del partido (no cambia al guardarlo ni al abrirlo) */
+    public String getId() {
+        return id;
     }
 
     public int getEstado() {

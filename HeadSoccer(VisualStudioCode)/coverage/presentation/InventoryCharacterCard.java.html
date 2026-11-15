@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InventoryCharacterCard.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">InventoryCharacterCard.java</span></div><h1>InventoryCharacterCard.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+
+/**
+ * Tarjeta del inventario: la de {@link CharacterCard} (retrato y nombre) más, en la central, una
+ * línea con cómo se obtuvo: &quot;Adquirido por N&quot; con {@link CoinIcon} si se compró, o &quot;Personaje
+ * inicial&quot; si es base. No tiene botón.
+ * &lt;p&gt;Sobre el retrato va el sello de imagen {@link StampImage#BASE} o {@link StampImage#BOUGHT},
+ * inclinado como el &quot;ADQUIRIDO&quot; de la tienda (central y laterales). Si falta el archivo, se ve en
+ * su lugar la etiqueta &quot;Base&quot; o &quot;Comprado&quot; de {@link #setTag}.
+ */
+public class InventoryCharacterCard extends CharacterCard implements CarouselCard {
+
+    private static final String TAG_BASE = &quot;Base&quot;;
+    private static final String TAG_BOUGHT = &quot;Comprado&quot;;
+    private static final String BASE_TEXT = &quot;Personaje inicial&quot;;
+    private static final String BOUGHT_PREFIX = &quot;Adquirido por &quot;;
+
+    /** Precio pagado; 0 si es base. */
+    private final int price;
+
+    public InventoryCharacterCard(CharacterSkin skin, int price) {
+<span class="nc" id="L28">        super(skin, null);</span>
+<span class="nc" id="L29">        this.price = price;</span>
+<span class="nc bnc" id="L30" title="All 4 branches missed.">        setTag(isBase() ? TAG_BASE : TAG_BOUGHT, isBase() ? Theme.TEXT_MUTED : Theme.OWNED);</span>
+<span class="nc" id="L31">    }</span>
+
+    private boolean isBase() {
+<span class="nc bnc" id="L34" title="All 2 branches missed.">        return price == 0;</span>
+    }
+
+    private StampImage stamp() {
+<span class="nc bnc" id="L38" title="All 2 branches missed.">        return isBase() ? StampImage.BASE : StampImage.BOUGHT;</span>
+    }
+
+    /** La etiqueta &quot;Base&quot;/&quot;Comprado&quot; solo se ve si falta la imagen del sello (respaldo). */
+    @Override
+    protected boolean showTag() {
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        return !stamp().isAvailable();</span>
+    }
+
+    /** Sello &quot;BASE&quot; o &quot;COMPRADO&quot; inclinado sobre el retrato, si existe su imagen. */
+    @Override
+    protected void paintOverlay(Graphics2D g2, Rectangle portraitBox) {
+<span class="nc" id="L50">        StampImage stamp = stamp();</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">        if (stamp.isAvailable()) {</span>
+<span class="nc" id="L52">            paintStampImage(g2, portraitBox, stamp, 1);</span>
+        }
+<span class="nc" id="L54">    }</span>
+
+    /** Punto verde si se compró; neutro si es base. */
+    @Override
+    public Color dotColor() {
+<span class="nc bnc" id="L59" title="All 2 branches missed.">        return isBase() ? Theme.DOT_NEUTRAL : Theme.OWNED;</span>
+    }
+
+    /** La lateral es angosta: dos renglones para el nombre. */
+    @Override
+    protected int nameLines() {
+<span class="nc bnc" id="L65" title="All 2 branches missed.">        return isFeatured() ? 1 : 2;</span>
+    }
+
+    /** Solo la central lleva la línea de cómo se obtuvo. */
+    @Override
+    protected int footerHeight(int cardHeight) {
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        return isFeatured() ? Math.round(lineFont().getSize() * 1.8f) : 0;</span>
+    }
+
+    private Font lineFont() {
+<span class="nc" id="L75">        return font(Font.BOLD, clamp(Math.round(getHeight() * 0.06f), 12, 22));</span>
+    }
+
+    @Override
+    protected void paintFooter(Graphics2D g2, Rectangle area) {
+<span class="nc" id="L80">        Font font = lineFont();</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">        if (isBase()) {</span>
+<span class="nc" id="L82">            FontMetrics metrics = shrinkToFit(g2, font, new String[] { BASE_TEXT }, area.width);</span>
+<span class="nc" id="L83">            g2.setFont(metrics.getFont());</span>
+<span class="nc" id="L84">            g2.setColor(Theme.TEXT_MUTED);</span>
+<span class="nc" id="L85">            int baseline = area.y + (area.height - metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc" id="L86">            g2.drawString(BASE_TEXT, area.x + (area.width - metrics.stringWidth(BASE_TEXT)) / 2, baseline);</span>
+<span class="nc" id="L87">            return;</span>
+        }
+<span class="nc" id="L89">        String amount = String.valueOf(price);</span>
+<span class="nc" id="L90">        FontMetrics metrics = shrinkToFit(g2, font, new String[] { BOUGHT_PREFIX + &quot;00&quot; + amount }, area.width);</span>
+<span class="nc" id="L91">        g2.setFont(metrics.getFont());</span>
+<span class="nc" id="L92">        int coinSize = metrics.getAscent();</span>
+<span class="nc" id="L93">        int gap = coinSize / 3;</span>
+<span class="nc" id="L94">        int prefixW = metrics.stringWidth(BOUGHT_PREFIX);</span>
+<span class="nc" id="L95">        int totalW = prefixW + coinSize + gap + metrics.stringWidth(amount);</span>
+<span class="nc" id="L96">        int x = area.x + (area.width - totalW) / 2;</span>
+<span class="nc" id="L97">        int baseline = area.y + (area.height - metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc" id="L98">        g2.setColor(Theme.OWNED);</span>
+<span class="nc" id="L99">        g2.drawString(BOUGHT_PREFIX, x, baseline);</span>
+<span class="nc" id="L100">        x += prefixW;</span>
+<span class="nc" id="L101">        CoinIcon.paint(g2, x, baseline - coinSize + 1, coinSize);</span>
+<span class="nc" id="L102">        g2.setColor(Theme.POWER);</span>
+<span class="nc" id="L103">        g2.drawString(amount, x + coinSize + gap, baseline);</span>
+<span class="nc" id="L104">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

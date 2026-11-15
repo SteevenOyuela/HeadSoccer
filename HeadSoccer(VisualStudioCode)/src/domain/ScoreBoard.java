@@ -1,9 +1,13 @@
 package domain;
 
+import java.io.Serializable;
+
 /**
  * Marcador del partido.
  */
-public class ScoreBoard {
+public class ScoreBoard implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private int scorePlayer1;
     private int scorePlayer2;

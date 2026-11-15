@@ -42,7 +42,8 @@ class ProfileStore {
         if (parent != null) {
             parent.mkdirs();
         }
-        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(file))) {
+        try (FileOutputStream stream = new FileOutputStream(file);
+                ObjectOutputStream out = new ObjectOutputStream(stream)) {
             out.writeObject(profiles);
         } catch (IOException e) {
             Log.record("ProfileStore.save", e);
@@ -55,7 +56,9 @@ class ProfileStore {
         if (!file.isFile()) {
             return new HashMap<>();
         }
-        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(file))) {
+        // El flujo del archivo va aparte: si la cabecera es inválida, igual se cierra (y no queda bloqueado).
+        try (FileInputStream stream = new FileInputStream(file);
+                ObjectInputStream in = new ObjectInputStream(stream)) {
             return (Map<String, Profile>) in.readObject();
         } catch (IOException | ClassNotFoundException | ClassCastException e) {
             // Se lee en cada consulta (por ejemplo al escribir el nombre en el registro): el mismo

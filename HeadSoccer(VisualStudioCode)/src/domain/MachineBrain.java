@@ -94,12 +94,15 @@ public abstract class MachineBrain implements Serializable {
     // ---------------------------------------------------------------- percepción
 
     protected static int rivalId(Player self) {
-        return self.getPlayerId() == 1 ? 2 : 1;
+        return Match.rivalId(self.getPlayerId());
     }
 
-    /** @return +1 si ataca hacia la derecha (juega a la izquierda), −1 si ataca hacia la izquierda */
+    /**
+     * @return +1 si ataca hacia la derecha (juega a la izquierda), −1 si ataca hacia la izquierda;
+     *         el lado lo decide {@link Match#attackDirection}
+     */
     protected static int attackDirection(Player self) {
-        return self.getPlayerId() == Match.MACHINE_PLAYER_ID ? 1 : -1;
+        return Match.attackDirection(self.getPlayerId());
     }
 
     protected static float centerX(Player player) {

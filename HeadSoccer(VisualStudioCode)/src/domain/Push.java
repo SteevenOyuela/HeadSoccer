@@ -2,7 +2,7 @@ package domain;
 
 /**
  * Empuje (Corea del Sur, 1.5 s): el rival es lanzado hacia SU propio arco (el J1 defiende el arco
- * derecho, el J2 el izquierdo) y, mientras dura, no puede moverse, saltar ni patear. El empuje se
+ * izquierdo, el J2 el derecho; ver {@link Match#isLeftSide}) y, mientras dura, no puede moverse, saltar ni patear. El empuje se
  * mantiene y se va frenando poco a poco (no lo para en seco el rozamiento del suelo).
  */
 public class Push extends StatusEffect {
@@ -24,9 +24,9 @@ public class Push extends StatusEffect {
         return "El rival es lanzado hacia su propio arco, junto al balón, y no puede moverse";
     }
 
-    /** +1 para el J1 (su arco está a la derecha), −1 para el J2. */
+    /** Hacia su propio arco: lo contrario de hacia donde ataca (J1 → −x, J2 → +x). */
     private static int ownGoalDirection(Player target) {
-        return target.getPlayerId() == 1 ? 1 : -1;
+        return -Match.attackDirection(target.getPlayerId());
     }
 
     @Override

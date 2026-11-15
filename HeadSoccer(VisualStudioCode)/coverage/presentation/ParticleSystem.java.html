@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ParticleSystem.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">ParticleSystem.java</span></div><h1>ParticleSystem.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Stroke;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+
+/**
+ * Partículas de los efectos del partido (chispas, humo, llamas, escarcha y estrellas), en
+ * coordenadas del dominio (se dibujan dentro de {@code fieldTransform()}).
+ * &lt;p&gt;Usa arreglos preasignados de {@value #MAX_PARTICLES} posiciones: no crea objetos en cada
+ * cuadro. Una partícula que muere se reemplaza por la última (orden sin importancia). Si se llena
+ * el presupuesto ({@link #setBudget}), las nuevas se descartan. Quien la usa no la avanza en pausa
+ * y la vacía al empezar o terminar un partido.
+ */
+<span class="fc" id="L19">public final class ParticleSystem {</span>
+
+    /** Tipos de partícula; cada uno se mueve y se dibuja distinto. */
+<span class="fc" id="L22">    public enum Type {</span>
+        /** Chispa: cae con gravedad y deja una rayita. */
+<span class="fc" id="L24">        SPARK,</span>
+        /** Humo o polvo: sube despacio, crece y se desvanece. */
+<span class="fc" id="L26">        SMOKE,</span>
+        /** Llama: sube rápido y se achica. */
+<span class="fc" id="L28">        FLAME,</span>
+        /** Escarcha: cae lento. */
+<span class="fc" id="L30">        FROST,</span>
+        /** Estrella o destello: flota y se frena. */
+<span class="fc" id="L32">        STAR</span>
+    }
+
+    public static final int MAX_PARTICLES = 400;
+    private static final float SPARK_GRAVITY = 600f;
+    private static final float FROST_GRAVITY = 150f;
+    private static final float SMOKE_LIFT = 25f;
+    private static final float FLAME_LIFT = 140f;
+    private static final float STAR_DRAG = 2.5f;
+    private static final int SMOKE_MAX_ALPHA = 130;
+<span class="fc" id="L42">    private static final Stroke SPARK_STROKE = new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);</span>
+
+<span class="fc" id="L44">    private final float[] x = new float[MAX_PARTICLES];</span>
+<span class="fc" id="L45">    private final float[] y = new float[MAX_PARTICLES];</span>
+<span class="fc" id="L46">    private final float[] vx = new float[MAX_PARTICLES];</span>
+<span class="fc" id="L47">    private final float[] vy = new float[MAX_PARTICLES];</span>
+<span class="fc" id="L48">    private final float[] life = new float[MAX_PARTICLES];</span>
+<span class="fc" id="L49">    private final float[] maxLife = new float[MAX_PARTICLES];</span>
+<span class="fc" id="L50">    private final float[] size = new float[MAX_PARTICLES];</span>
+<span class="fc" id="L51">    private final Color[] color = new Color[MAX_PARTICLES];</span>
+<span class="fc" id="L52">    private final Type[] type = new Type[MAX_PARTICLES];</span>
+    private int count;
+<span class="fc" id="L54">    private int budget = MAX_PARTICLES;</span>
+
+    /** Formas reutilizadas al dibujar (sin crear objetos por partícula). */
+<span class="fc" id="L57">    private final Ellipse2D.Float ellipse = new Ellipse2D.Float();</span>
+<span class="fc" id="L58">    private final Line2D.Float line = new Line2D.Float();</span>
+<span class="fc" id="L59">    private final Path2D.Float star = new Path2D.Float();</span>
+
+    /**
+     * Agrega una partícula si queda presupuesto.
+     * @param lifetime segundos que vive
+     * @param radius   radio inicial (px del dominio)
+     */
+    public void spawn(Type kind, float px, float py, float pvx, float pvy, float lifetime, float radius, Color tint) {
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        if (count &gt;= budget || lifetime &lt;= 0) {</span>
+<span class="fc" id="L68">            return;</span>
+        }
+<span class="fc" id="L70">        int i = count++;</span>
+<span class="fc" id="L71">        x[i] = px;</span>
+<span class="fc" id="L72">        y[i] = py;</span>
+<span class="fc" id="L73">        vx[i] = pvx;</span>
+<span class="fc" id="L74">        vy[i] = pvy;</span>
+<span class="fc" id="L75">        life[i] = lifetime;</span>
+<span class="fc" id="L76">        maxLife[i] = lifetime;</span>
+<span class="fc" id="L77">        size[i] = radius;</span>
+<span class="fc" id="L78">        color[i] = tint;</span>
+<span class="fc" id="L79">        type[i] = kind;</span>
+<span class="fc" id="L80">    }</span>
+
+    /** Avanza {@code dt} segundos: mueve, aplica gravedad o empuje y quita las que mueren. */
+    public void update(float dt) {
+<span class="fc" id="L84">        int i = 0;</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        while (i &lt; count) {</span>
+<span class="fc" id="L86">            life[i] -= dt;</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (life[i] &lt;= 0) {</span>
+<span class="fc" id="L88">                removeAt(i);</span>
+<span class="fc" id="L89">                continue;</span>
+            }
+<span class="pc bpc" id="L91" title="4 of 5 branches missed.">            switch (type[i]) {</span>
+                case SPARK:
+<span class="fc" id="L93">                    vy[i] += SPARK_GRAVITY * dt;</span>
+<span class="fc" id="L94">                    break;</span>
+                case FROST:
+<span class="nc" id="L96">                    vy[i] += FROST_GRAVITY * dt;</span>
+<span class="nc" id="L97">                    break;</span>
+                case SMOKE:
+<span class="nc" id="L99">                    vy[i] -= SMOKE_LIFT * dt;</span>
+<span class="nc" id="L100">                    break;</span>
+                case FLAME:
+<span class="nc" id="L102">                    vy[i] -= FLAME_LIFT * dt;</span>
+<span class="nc" id="L103">                    break;</span>
+                default:
+<span class="nc" id="L105">                    float drag = Math.max(0, 1 - STAR_DRAG * dt);</span>
+<span class="nc" id="L106">                    vx[i] *= drag;</span>
+<span class="nc" id="L107">                    vy[i] *= drag;</span>
+            }
+<span class="fc" id="L109">            x[i] += vx[i] * dt;</span>
+<span class="fc" id="L110">            y[i] += vy[i] * dt;</span>
+<span class="fc" id="L111">            i++;</span>
+        }
+<span class="fc" id="L113">    }</span>
+
+    private void removeAt(int i) {
+<span class="fc" id="L116">        int last = --count;</span>
+<span class="fc" id="L117">        x[i] = x[last];</span>
+<span class="fc" id="L118">        y[i] = y[last];</span>
+<span class="fc" id="L119">        vx[i] = vx[last];</span>
+<span class="fc" id="L120">        vy[i] = vy[last];</span>
+<span class="fc" id="L121">        life[i] = life[last];</span>
+<span class="fc" id="L122">        maxLife[i] = maxLife[last];</span>
+<span class="fc" id="L123">        size[i] = size[last];</span>
+<span class="fc" id="L124">        color[i] = color[last];</span>
+<span class="fc" id="L125">        type[i] = type[last];</span>
+<span class="fc" id="L126">        color[last] = null;</span>
+<span class="fc" id="L127">    }</span>
+
+    /** Dibuja todas las partículas (coordenadas del dominio). */
+    public void draw(Graphics2D g2) {
+<span class="nc" id="L131">        Stroke oldStroke = g2.getStroke();</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        for (int i = 0; i &lt; count; i++) {</span>
+<span class="nc" id="L133">            float left = life[i] / maxLife[i];</span>
+<span class="nc bnc" id="L134" title="All 5 branches missed.">            switch (type[i]) {</span>
+                case SPARK:
+<span class="nc" id="L136">                    g2.setStroke(SPARK_STROKE);</span>
+<span class="nc" id="L137">                    g2.setColor(FxPalette.alpha(color[i], Math.round(255 * left)));</span>
+<span class="nc" id="L138">                    line.setLine(x[i], y[i], x[i] - vx[i] * 0.025f, y[i] - vy[i] * 0.025f);</span>
+<span class="nc" id="L139">                    g2.draw(line);</span>
+<span class="nc" id="L140">                    break;</span>
+                case SMOKE:
+<span class="nc" id="L142">                    float grown = size[i] * (1 + 1.4f * (1 - left));</span>
+<span class="nc" id="L143">                    g2.setColor(FxPalette.alpha(color[i], Math.round(SMOKE_MAX_ALPHA * left)));</span>
+<span class="nc" id="L144">                    ellipse.setFrame(x[i] - grown, y[i] - grown, grown * 2, grown * 2);</span>
+<span class="nc" id="L145">                    g2.fill(ellipse);</span>
+<span class="nc" id="L146">                    break;</span>
+                case FLAME:
+<span class="nc" id="L148">                    float r = size[i] * (0.35f + 0.65f * left);</span>
+<span class="nc" id="L149">                    g2.setColor(FxPalette.alpha(color[i], Math.round(230 * left)));</span>
+<span class="nc" id="L150">                    ellipse.setFrame(x[i] - r, y[i] - r * 1.4f, r * 2, r * 2.8f);</span>
+<span class="nc" id="L151">                    g2.fill(ellipse);</span>
+<span class="nc" id="L152">                    break;</span>
+                case FROST:
+<span class="nc" id="L154">                    g2.setColor(FxPalette.alpha(color[i], Math.round(220 * left)));</span>
+<span class="nc" id="L155">                    ellipse.setFrame(x[i] - size[i], y[i] - size[i], size[i] * 2, size[i] * 2);</span>
+<span class="nc" id="L156">                    g2.fill(ellipse);</span>
+<span class="nc" id="L157">                    break;</span>
+                default:
+<span class="nc" id="L159">                    g2.setColor(FxPalette.alpha(color[i], Math.round(255 * Math.min(1, left * 1.5f))));</span>
+<span class="nc" id="L160">                    fourPointStar(star, x[i], y[i], size[i]);</span>
+<span class="nc" id="L161">                    g2.fill(star);</span>
+            }
+        }
+<span class="nc" id="L164">        g2.setStroke(oldStroke);</span>
+<span class="nc" id="L165">    }</span>
+
+    /** Llena {@code path} con una estrella de 4 puntas (un destello) centrada en (cx, cy). */
+    static void fourPointStar(Path2D.Float path, float cx, float cy, float radius) {
+<span class="nc" id="L169">        float inner = radius * 0.3f;</span>
+<span class="nc" id="L170">        path.reset();</span>
+<span class="nc" id="L171">        path.moveTo(cx, cy - radius);</span>
+<span class="nc" id="L172">        path.lineTo(cx + inner, cy - inner);</span>
+<span class="nc" id="L173">        path.lineTo(cx + radius, cy);</span>
+<span class="nc" id="L174">        path.lineTo(cx + inner, cy + inner);</span>
+<span class="nc" id="L175">        path.lineTo(cx, cy + radius);</span>
+<span class="nc" id="L176">        path.lineTo(cx - inner, cy + inner);</span>
+<span class="nc" id="L177">        path.lineTo(cx - radius, cy);</span>
+<span class="nc" id="L178">        path.lineTo(cx - inner, cy - inner);</span>
+<span class="nc" id="L179">        path.closePath();</span>
+<span class="nc" id="L180">    }</span>
+
+    /** Vacía el sistema (al empezar o terminar un partido). */
+    public void clear() {
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        for (int i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L185">            color[i] = null;</span>
+        }
+<span class="fc" id="L187">        count = 0;</span>
+<span class="fc" id="L188">    }</span>
+
+    /** Cuántas partículas puede haber a la vez (se baja si el juego va lento). */
+    public void setBudget(int maxParticles) {
+<span class="fc" id="L192">        budget = Math.max(0, Math.min(MAX_PARTICLES, maxParticles));</span>
+<span class="fc" id="L193">    }</span>
+
+    public int getBudget() {
+<span class="nc" id="L196">        return budget;</span>
+    }
+
+    public int size() {
+<span class="fc" id="L200">        return count;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

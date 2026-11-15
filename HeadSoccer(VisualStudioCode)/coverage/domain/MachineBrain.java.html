@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MachineBrain.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">MachineBrain.java</span></div><h1>MachineBrain.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.awt.Rectangle;
+import java.io.Serializable;
+import java.util.Random;
+
+/**
+ * Cerebro de la máquina en Jugador vs Máquina (patrón Estrategia, como {@link Skill} y
+ * {@link StatusEffect}): cada perfil es una subclase que decide qué hacer en {@link #decide}.
+ * &lt;p&gt;La máquina solo puede hacer lo que haría un jugador con teclado: moverse, saltar, patear y
+ * activar su poder. No decide en cada cuadro sino cada {@link #nextReactionTime()} segundos; entre
+ * decisiones repite la última orden de movimiento. Cada perfil tiene su tiempo de reacción y su
+ * error de puntería, para que se le pueda ganar.
+ * &lt;p&gt;Las acciones rechazadas por el dominio (aturdida o con un efecto que la bloquea) se ignoran,
+ * igual que hace la interfaz con el teclado.
+ */
+public abstract class MachineBrain implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Sin orden de ir a una x. */
+    private static final float NO_TARGET = Float.NaN;
+    /** Tiempo máximo (s) que se mira hacia adelante al predecir dónde cae el balón. */
+    protected static final float PREDICTION_MAX_TIME = 1.5f;
+    /** Rapidez horizontal (px/s) desde la que se considera que el balón &quot;viene&quot; hacia un lado. */
+    protected static final float BALL_APPROACH_SPEED = 40.0f;
+    /** Holgura (px) con la que se da por alcanzada una x. */
+    protected static final float DEFAULT_TOLERANCE = 8.0f;
+    /** Distancia horizontal (px) al balón a la que salta por encima si quedó del lado equivocado. */
+    protected static final float JUMP_OVER_DISTANCE = 70.0f;
+    /** Altura (px) sobre el reposo desde la que el balón se considera en el aire. */
+    protected static final float AIRBORNE_MARGIN = 10.0f;
+
+    private final String profileName;
+    private final float reactionTime;
+    private final float aimError;
+    protected final Random random;
+
+    /** Segundos que faltan para la siguiente decisión. */
+    private float decisionTimer;
+    private int decisionCount;
+    /** Orden de movimiento vigente: ir a una x (si no es NaN) o avanzar en una dirección fija. */
+<span class="fc" id="L43">    private float targetX = NO_TARGET;</span>
+<span class="fc" id="L44">    private float targetTolerance = DEFAULT_TOLERANCE;</span>
+    private int fixedDirection;
+
+    /**
+     * @param profileName  nombre del perfil (uno de {@link HeadSoccer#AI_PROFILES})
+     * @param reactionTime segundos entre decisiones
+     * @param aimError     desviación típica (px) del error al apuntar a una x
+     * @param random       generador compartido con la fachada (con semilla, todo es reproducible)
+     */
+<span class="fc" id="L53">    protected MachineBrain(String profileName, float reactionTime, float aimError, Random random) {</span>
+<span class="fc" id="L54">        this.profileName = profileName;</span>
+<span class="fc" id="L55">        this.reactionTime = reactionTime;</span>
+<span class="fc" id="L56">        this.aimError = aimError;</span>
+<span class="fc" id="L57">        this.random = random;</span>
+<span class="fc" id="L58">    }</span>
+
+    /**
+     * Un paso de la máquina: si ya pasó su tiempo de reacción, decide de nuevo; en cualquier caso
+     * aplica la orden de movimiento vigente y los reflejos del perfil ({@link #everyFrame}).
+     * Lo llama {@link Match} solo con el partido en juego, antes de la física de los jugadores.
+     */
+    void update(Match match, float dt) {
+<span class="fc" id="L66">        Player self = match.getPlayer(Match.MACHINE_PLAYER_ID);</span>
+<span class="fc" id="L67">        Player rival = match.getPlayer(rivalId(self));</span>
+<span class="fc" id="L68">        Ball ball = match.getBall();</span>
+<span class="fc" id="L69">        decisionTimer -= dt;</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (decisionTimer &lt;= 0) {</span>
+<span class="fc" id="L71">            decisionTimer = nextReactionTime();</span>
+<span class="fc" id="L72">            decisionCount++;</span>
+<span class="fc" id="L73">            decide(self, rival, ball, match, dt);</span>
+        }
+<span class="fc" id="L75">        applyMovement(self);</span>
+<span class="fc" id="L76">        everyFrame(self, rival, ball, match, dt);</span>
+<span class="fc" id="L77">    }</span>
+
+    /**
+     * Decide qué hacer: fija la orden de movimiento ({@link #moveToward}, {@link #moveInDirection},
+     * {@link #standStill}) y, si hace falta, salta, patea o activa el poder.
+     */
+    protected abstract void decide(Player self, Player rival, Ball ball, Match match, float dt);
+
+    /** Reflejos que se revisan en cada cuadro, entre decisiones. Por defecto, ninguno. */
+    protected void everyFrame(Player self, Player rival, Ball ball, Match match, float dt) {
+<span class="fc" id="L87">    }</span>
+
+    /** @return segundos hasta la siguiente decisión (el Torpe la sortea) */
+    protected float nextReactionTime() {
+<span class="fc" id="L91">        return reactionTime;</span>
+    }
+
+    // ---------------------------------------------------------------- percepción
+
+    protected static int rivalId(Player self) {
+<span class="fc" id="L97">        return Match.rivalId(self.getPlayerId());</span>
+    }
+
+    /**
+     * @return +1 si ataca hacia la derecha (juega a la izquierda), −1 si ataca hacia la izquierda;
+     *         el lado lo decide {@link Match#attackDirection}
+     */
+    protected static int attackDirection(Player self) {
+<span class="fc" id="L105">        return Match.attackDirection(self.getPlayerId());</span>
+    }
+
+    protected static float centerX(Player player) {
+<span class="fc" id="L109">        return player.getPosX() + player.getWidth() / 2;</span>
+    }
+
+    protected static Rectangle field(Match match) {
+<span class="fc" id="L113">        return match.getStadium().getLimitesCancha();</span>
+    }
+
+    protected static float groundY(Match match) {
+<span class="fc" id="L117">        Rectangle field = field(match);</span>
+<span class="fc" id="L118">        return field.y + field.height;</span>
+    }
+
+    /** @return x de la línea del arco propio (el borde interior de la portería que defiende) */
+    protected static float ownGoalX(Player self, Match match) {
+<span class="fc" id="L123">        Rectangle field = field(match);</span>
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">        return attackDirection(self) &gt; 0 ? field.x + Stadium.GOAL_WIDTH</span>
+<span class="fc" id="L125">                : field.x + field.width - Stadium.GOAL_WIDTH;</span>
+    }
+
+    /** @return x de la línea del arco rival */
+    protected static float rivalGoalX(Player self, Match match) {
+<span class="nc" id="L130">        Rectangle field = field(match);</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">        return attackDirection(self) &gt; 0 ? field.x + field.width - Stadium.GOAL_WIDTH</span>
+<span class="nc" id="L132">                : field.x + Stadium.GOAL_WIDTH;</span>
+    }
+
+    /** @return distancia en x desde el arco propio hasta {@code x} (positiva hacia el campo) */
+    protected static float depthFromOwnGoal(Player self, Match match, float x) {
+<span class="fc" id="L137">        return (x - ownGoalX(self, match)) * attackDirection(self);</span>
+    }
+
+    /** @return distancia entre el centro del jugador y el centro del balón */
+    protected static float distanceToBall(Player self, Ball ball) {
+<span class="fc" id="L142">        float dx = ball.getPosX() - centerX(self);</span>
+<span class="fc" id="L143">        float dy = ball.getPosY() - (self.getPosY() + self.getHeight() / 2);</span>
+<span class="fc" id="L144">        return (float) Math.sqrt(dx * dx + dy * dy);</span>
+    }
+
+    /** @return true si el balón va hacia el arco propio con rapidez apreciable */
+    protected static boolean isBallComingToOwnGoal(Player self, Ball ball) {
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">        return ball.getVelocityX() * attackDirection(self) &lt; -BALL_APPROACH_SPEED;</span>
+    }
+
+    /** @return true si el balón está más cerca del arco rival que el jugador (está &quot;delante&quot;) */
+    protected static boolean isBallAhead(Player self, Ball ball) {
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        return (ball.getPosX() - centerX(self)) * attackDirection(self) &gt; 0;</span>
+    }
+
+    /** @return true si el balón está en la mitad rival de la cancha */
+    protected static boolean isBallInRivalHalf(Player self, Ball ball, Match match) {
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        return depthFromOwnGoal(self, match, ball.getPosX()) &gt; field(match).width / 2f;</span>
+    }
+
+    /**
+     * Predicción simple de la x donde el balón llega al suelo: tiro parabólico con su velocidad y
+     * {@link Match#GRAVITY}, sin rozamiento ni rebotes en la cancha (se refleja una vez en las
+     * paredes) y sin la trayectoria propia de un tiro de poder. Si ya está en el suelo da su x
+     * actual; si tardaría más de {@link #PREDICTION_MAX_TIME}, la x que tendría en ese tiempo.
+     */
+    protected static float predictLandingX(Ball ball, Match match) {
+<span class="fc" id="L169">        float restY = groundY(match) - ball.getRadius();</span>
+<span class="fc" id="L170">        float height = restY - ball.getPosY();</span>
+<span class="fc" id="L171">        float vy = ball.getVelocityY();</span>
+        float time;
+<span class="pc bpc" id="L173" title="1 of 4 branches missed.">        if (ball.isOnGround() || height &lt;= 0) {</span>
+<span class="fc" id="L174">            time = 0;</span>
+        } else {
+            // y(t) = y0 + vy t + g t² / 2 = restY  →  t = (−vy + √(vy² + 2 g h)) / g
+<span class="fc" id="L177">            float g = Match.GRAVITY;</span>
+<span class="fc" id="L178">            time = (float) ((-vy + Math.sqrt(vy * vy + 2 * g * height)) / g);</span>
+        }
+<span class="fc" id="L180">        time = Math.min(time, PREDICTION_MAX_TIME);</span>
+<span class="fc" id="L181">        Rectangle field = field(match);</span>
+<span class="fc" id="L182">        float minX = field.x + ball.getRadius();</span>
+<span class="fc" id="L183">        float maxX = field.x + field.width - ball.getRadius();</span>
+<span class="fc" id="L184">        float x = ball.getPosX() + ball.getVelocityX() * time;</span>
+        // Rebote simple contra las paredes laterales.
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        if (x &lt; minX) {</span>
+<span class="fc" id="L187">            x = minX + (minX - x);</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        } else if (x &gt; maxX) {</span>
+<span class="fc" id="L189">            x = maxX - (x - maxX);</span>
+        }
+<span class="fc" id="L191">        return Math.max(minX, Math.min(maxX, x));</span>
+    }
+
+    /**
+     * @return true si el balón está al alcance del pie mirando hacia {@code direction}, con la
+     *         misma regla que {@link Player#kick}
+     */
+    protected static boolean isBallInKickReach(Player self, Ball ball, int direction) {
+<span class="fc" id="L199">        return self.canReachBall(ball, direction);</span>
+    }
+
+    /** @return true si el balón va por el aire (no rodando por el suelo) */
+    protected static boolean isAirborne(Ball ball, Match match) {
+<span class="fc bfc" id="L204" title="All 4 branches covered.">        return !ball.isOnGround() &amp;&amp; ball.getPosY() &lt; groundY(match) - ball.getRadius() - AIRBORNE_MARGIN;</span>
+    }
+
+    /** @return true si el balón está por encima de la cabeza del jugador */
+    protected static boolean isBallAboveHead(Player self, Ball ball) {
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        return ball.getPosY() + ball.getRadius() &lt; self.getPosY();</span>
+    }
+
+    /** @return true si el balón lleva un tiro de poder del rival */
+    protected static boolean isRivalPowerShotIncoming(Player self, Ball ball) {
+<span class="pc bpc" id="L214" title="3 of 4 branches missed.">        return ball.hasPowerShot() &amp;&amp; ball.getPowerShotOwnerId() != self.getPlayerId();</span>
+    }
+
+    /** @return fracción (0 → 1) de vida que le queda */
+    protected static float healthFraction(Player self) {
+<span class="fc" id="L219">        Character character = self.getCharacter();</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">        return character.getMaxHealth() &gt; 0</span>
+<span class="pc" id="L221">                ? (float) character.getCurrentHealth() / character.getMaxHealth() : 0;</span>
+    }
+
+    /** @return x a la que apuntar con el error de puntería del perfil (sigue una normal) */
+    protected float aimed(float x) {
+<span class="fc" id="L226">        return x + (float) random.nextGaussian() * aimError;</span>
+    }
+
+    // ---------------------------------------------------------------- acciones
+
+    /** Orden: ir hasta {@code x} (centro del jugador); al llegar a {@code tolerance} px se detiene. */
+    protected void moveToward(float x, float tolerance) {
+<span class="fc" id="L233">        targetX = x;</span>
+<span class="fc" id="L234">        targetTolerance = tolerance;</span>
+<span class="fc" id="L235">        fixedDirection = 0;</span>
+<span class="fc" id="L236">    }</span>
+
+    /** Orden: avanzar siempre en una dirección (−1, 0 o 1). */
+    protected void moveInDirection(int direction) {
+<span class="fc" id="L240">        targetX = NO_TARGET;</span>
+<span class="fc" id="L241">        fixedDirection = Integer.signum(direction);</span>
+<span class="fc" id="L242">    }</span>
+
+    /** Orden: quedarse quieto (el rozamiento lo frena). */
+    protected void standStill() {
+<span class="fc" id="L246">        moveInDirection(0);</span>
+<span class="fc" id="L247">    }</span>
+
+    /** Copia la orden de movimiento de otro cerebro (la usa la Experta con sus modos). */
+    protected void followOrdersOf(MachineBrain other) {
+<span class="fc" id="L251">        targetX = other.targetX;</span>
+<span class="fc" id="L252">        targetTolerance = other.targetTolerance;</span>
+<span class="fc" id="L253">        fixedDirection = other.fixedDirection;</span>
+<span class="fc" id="L254">    }</span>
+
+    /** Repite la orden de movimiento vigente, como quien deja una flecha presionada. */
+    private void applyMovement(Player self) {
+<span class="fc" id="L258">        int direction = fixedDirection;</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        if (!Float.isNaN(targetX)) {</span>
+<span class="fc" id="L260">            float diff = targetX - centerX(self);</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            direction = Math.abs(diff) &lt;= targetTolerance ? 0 : (int) Math.signum(diff);</span>
+        }
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        if (direction != 0) {</span>
+<span class="fc" id="L264">            move(self, direction);</span>
+        }
+<span class="fc" id="L266">    }</span>
+
+    /** Se mueve un cuadro en la dirección dada (también lo deja mirando hacia allá). */
+    protected static void move(Player self, int direction) {
+        try {
+<span class="fc" id="L271">            self.move(direction);</span>
+<span class="nc" id="L272">        } catch (DOPOSoccerException e) {</span>
+            // Aturdida o con un efecto que no la deja moverse.
+<span class="fc" id="L274">        }</span>
+<span class="fc" id="L275">    }</span>
+
+    protected static void jump(Player self) {
+        try {
+<span class="fc" id="L279">            self.jump();</span>
+<span class="nc" id="L280">        } catch (DOPOSoccerException e) {</span>
+            // Aturdida o con un efecto que no la deja saltar.
+<span class="fc" id="L282">        }</span>
+<span class="fc" id="L283">    }</span>
+
+    /** Patea como lo haría el teclado ({@link Match#kickBy}). */
+    protected static void kick(Player self, Match match) {
+        try {
+<span class="fc" id="L288">            match.kickBy(self.getPlayerId());</span>
+<span class="nc" id="L289">        } catch (DOPOSoccerException e) {</span>
+            // Aturdida o con un efecto que no la deja patear.
+<span class="fc" id="L291">        }</span>
+<span class="fc" id="L292">    }</span>
+
+    /**
+     * Reflejo (en cada cuadro): si va hacia un balón que quedó entre él y su arco y no le pasa por
+     * encima de la cabeza (en el suelo o a la altura de la cabeza), salta por encima para no
+     * empujarlo con la cabeza hacia su propio arco.
+     */
+    protected static void jumpOverBallIfBehind(Player self, Ball ball, Match match) {
+<span class="fc" id="L300">        float dx = ball.getPosX() - centerX(self);</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">        boolean goingToBall = self.getVelocityX() * dx &gt; 0;</span>
+<span class="pc bpc" id="L302" title="1 of 6 branches missed.">        if (!isBallAhead(self, ball) &amp;&amp; !isBallAboveHead(self, ball) &amp;&amp; goingToBall</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">                &amp;&amp; Math.abs(dx) &lt; JUMP_OVER_DISTANCE) {</span>
+<span class="fc" id="L304">            jump(self);</span>
+        }
+<span class="fc" id="L306">    }</span>
+
+    /**
+     * Se voltea hacia el arco rival (moviéndose un cuadro hacia allá) y patea. Mientras dura la
+     * pausa entre patadas no hace nada (ni se voltea), para no desviar su orden de movimiento.
+     */
+    protected static void kickTowardRivalGoal(Player self, Match match) {
+<span class="fc bfc" id="L313" title="All 2 branches covered.">        if (!self.isKickReady()) {</span>
+<span class="fc" id="L314">            return;</span>
+        }
+<span class="fc" id="L316">        int direction = attackDirection(self);</span>
+<span class="pc bpc" id="L317" title="2 of 4 branches missed.">        if (self.isFacingRight() != direction &gt; 0) {</span>
+<span class="nc" id="L318">            move(self, direction);</span>
+        }
+<span class="fc" id="L320">        kick(self, match);</span>
+<span class="fc" id="L321">    }</span>
+
+    /** Activa el poder si la barra está llena y no tiene aura. */
+    protected static void activatePower(Player self) {
+<span class="pc bpc" id="L325" title="1 of 4 branches missed.">        if (!self.isPowerReady() || self.hasAura()) {</span>
+<span class="fc" id="L326">            return;</span>
+        }
+        try {
+<span class="fc" id="L329">            self.activatePower();</span>
+<span class="nc" id="L330">        } catch (DOPOSoccerException e) {</span>
+            // Aturdida: lo intentará en otra decisión.
+<span class="fc" id="L332">        }</span>
+<span class="fc" id="L333">    }</span>
+
+    // ---------------------------------------------------------------- consulta
+
+    /** @return nombre del perfil (uno de {@link HeadSoccer#AI_PROFILES}) */
+    public String getProfileName() {
+<span class="fc" id="L339">        return profileName;</span>
+    }
+
+    /** @return segundos entre decisiones (el valor base del perfil) */
+    public float getReactionTime() {
+<span class="nc" id="L344">        return reactionTime;</span>
+    }
+
+    /** @return desviación típica (px) del error de puntería */
+    public float getAimError() {
+<span class="nc" id="L349">        return aimError;</span>
+    }
+
+    /** @return cuántas decisiones ha tomado en el partido */
+    public int getDecisionCount() {
+<span class="fc" id="L354">        return decisionCount;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

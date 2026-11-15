@@ -33,6 +33,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -65,27 +66,38 @@ public class MatchPanel extends JPanel {
     private static final float FRAME_DT = FRAME_DELAY_MS / 1000f;
     private static final float MAX_FRAME_DT = 1f / 30f;
 
-    /** Controles en el orden de la pantalla: el jugador 2 a la izquierda y el 1 a la derecha. */
-    private static final String CONTROLS_TEXT =
-            "Jugador 2:  A / D mover  ·  W saltar  ·  S patear  ·  Q poder        "
-            + "Jugador 1:  ← / → mover  ·  ↑ saltar  ·  ↓ patear  ·  Ctrl der. poder";
-    private static final String CONTROLS_TEXT_VS_MACHINE =
-            "Máquina:  sin teclado        "
-            + "Jugador 1:  ← / → mover  ·  ↑ saltar  ·  ↓ patear  ·  Ctrl der. poder";
-
-    /** Teclas de patada: ↓ para el jugador 1 y S para el jugador 2. */
-    private static final int KICK_KEY_P1 = KeyEvent.VK_DOWN;
-    private static final int KICK_KEY_P2 = KeyEvent.VK_S;
     /**
-     * Teclas de poder: Ctrl DERECHO para el jugador 1 y Q para el jugador 2. Los dos Ctrl llegan
+     * Controles en el orden de la pantalla: el jugador 1 a la izquierda (parte izquierda del
+     * teclado) y el 2 a la derecha (flechas). Contra la máquina, el J1 acepta los dos juegos.
+     */
+    private static final String CONTROLS_TEXT =
+            "Jugador 1:  A / D mover  ·  W saltar  ·  S patear  ·  Q poder        "
+            + "Jugador 2:  ← / → mover  ·  ↑ saltar  ·  ↓ patear  ·  Ctrl der. poder";
+    private static final String CONTROLS_TEXT_VS_MACHINE =
+            "Jugador 1:  A / D o ← / → mover  ·  W o ↑ saltar  ·  S o ↓ patear  ·  Q o Ctrl der. poder"
+            + "        Máquina:  sin teclado";
+
+    /** Movimiento y salto: A / D / W para el jugador 1 (izquierda) y ← / → / ↑ para el 2 (derecha). */
+    private static final int LEFT_KEY_P1 = KeyEvent.VK_A;
+    private static final int RIGHT_KEY_P1 = KeyEvent.VK_D;
+    private static final int JUMP_KEY_P1 = KeyEvent.VK_W;
+    private static final int LEFT_KEY_P2 = KeyEvent.VK_LEFT;
+    private static final int RIGHT_KEY_P2 = KeyEvent.VK_RIGHT;
+    private static final int JUMP_KEY_P2 = KeyEvent.VK_UP;
+    /** Teclas de patada: S para el jugador 1 y ↓ para el jugador 2. */
+    private static final int KICK_KEY_P1 = KeyEvent.VK_S;
+    private static final int KICK_KEY_P2 = KeyEvent.VK_DOWN;
+    /**
+     * Teclas de poder: Q para el jugador 1 y Ctrl DERECHO para el jugador 2. Los dos Ctrl llegan
      * con el mismo código (VK_CONTROL); el derecho se guarda con este código propio para no
      * confundirlo con el izquierdo, que no activa nada.
      */
-    private static final int POWER_KEY_P1 = Integer.MIN_VALUE + KeyEvent.VK_CONTROL;
-    private static final int POWER_KEY_P2 = KeyEvent.VK_Q;
+    private static final int POWER_KEY_P1 = KeyEvent.VK_Q;
+    private static final int POWER_KEY_P2 = Integer.MIN_VALUE + KeyEvent.VK_CONTROL;
     /** Textos de la barra de poder llena (sin aura) y con el poder activado. */
-    private static final String POWER_READY_P1 = "¡LISTO! Ctrl der.";
-    private static final String POWER_READY_P2 = "¡LISTO! Q";
+    private static final String POWER_READY_P1 = "¡LISTO! Q";
+    private static final String POWER_READY_P1_VS_MACHINE = "¡LISTO! Q / Ctrl der.";
+    private static final String POWER_READY_P2 = "¡LISTO! Ctrl der.";
     private static final String POWER_READY_MACHINE = "¡LISTO!";
     private static final String POWER_ACTIVE = "PODER ACTIVO";
     /** Íconos del HUD: el del tiro junto a "Tiro: <nombre>" y uno más pequeño en la línea del efecto. */
@@ -100,9 +112,20 @@ public class MatchPanel extends JPanel {
     private static final int PAUSE_KEY_ALT = KeyEvent.VK_ESCAPE;
     private static final String PAUSE_TEXT = "Pausa";
     private static final String RESUME_TEXT = "Reanudar";
-    /** Tarjeta central del velo de pausa. */
+    /**
+     * Tarjeta central del velo de pausa: debajo del texto, Guardar y Abrir en una fila y, en la
+     * fila de abajo, Salir centrado entre los dos.
+     */
     private static final int PAUSE_CARD_WIDTH = 360;
-    private static final int PAUSE_CARD_HEIGHT = 112;
+    private static final int PAUSE_CARD_HEIGHT = 212;
+    /** Primera fila de botones de la pausa: distancia desde el borde superior de la tarjeta. */
+    private static final int PAUSE_BUTTONS_TOP = 100;
+    /** Espacio vertical entre las dos filas de botones de la pausa. */
+    private static final int PAUSE_BUTTON_ROW_GAP = 12;
+    /** Aviso al salir sin terminar: el partido se descarta sin pago. */
+    private static final String LEAVE_MESSAGE =
+            "Este partido no tiene bonificación: si sales ahora no suma monedas, victorias ni racha.\n"
+            + "Lo que no hayas guardado se perderá.\n\n¿Salir al menú?";
 
     /** Imagen "¡GOL!" (PNG transparente) que aparece en el centro de la cancha tras cada gol. */
     private static final String GOAL_IMAGE = "Imagen_Capa_5_Gol";
@@ -142,6 +165,13 @@ public class MatchPanel extends JPanel {
     private JLabel lblEffectP2;
     private JButton btnPause;
     private JButton btnSurrender;
+    /** Guardar y abrir partido: solo se ven en la pausa, dentro de su tarjeta. */
+    private JButton btnSaveMatch;
+    private JButton btnOpenMatch;
+    /** Salir al menú sin terminar el partido (sin pago); también solo en la pausa. */
+    private JButton btnLeaveMatch;
+    /** Zona de la cancha (centro del BorderLayout); ahí van los botones de la pausa. */
+    private JPanel pnlCanvas;
     private JLabel lblControlsFooter;
 
     private Timer renderTimer;
@@ -210,7 +240,13 @@ public class MatchPanel extends JPanel {
 
         btnPause = new ArcadeButton(PAUSE_TEXT);
         btnSurrender = new ArcadeButton("Rendirse");
-        for (JButton button : new JButton[] { btnPause, btnSurrender }) {
+        btnSaveMatch = new ArcadeButton("Guardar");
+        btnOpenMatch = new ArcadeButton("Abrir");
+        btnSaveMatch.setToolTipText("Guardar el partido en un archivo (" + MatchFileChooser.EXTENSION + ")");
+        btnOpenMatch.setToolTipText("Abrir un partido guardado");
+        btnLeaveMatch = new ArcadeButton("Salir");
+        btnLeaveMatch.setToolTipText("Volver al menú sin terminar el partido (sin bonificación)");
+        for (JButton button : new JButton[] { btnPause, btnSurrender, btnSaveMatch, btnOpenMatch, btnLeaveMatch }) {
             button.setFont(Theme.HUD_BUTTON);
             button.setPreferredSize(new Dimension(0, HUD_BUTTON_HEIGHT));
             // Sin foco propio: así el teclado sigue llegando al panel después de un clic.
@@ -220,14 +256,25 @@ public class MatchPanel extends JPanel {
         JPanel pnlHud = new JPanel(new GridLayout(1, 3, Theme.SPACE_16, 0));
         pnlHud.setOpaque(false);
         pnlHud.setBorder(BorderFactory.createEmptyBorder(Theme.SPACE_8, Theme.SPACE_16, 0, Theme.SPACE_16));
-        // El jugador 2 juega a la izquierda y el 1 (usuario registrado) a la derecha.
-        pnlHud.add(playerCard(lblPlayer2Info, flagP2, barHealthP2, barPowerP2, lblSkillP2, lblEffectP2, true));
+        // Cada tarjeta va del lado en que juega su jugador (HeadSoccer.isLeftSide): el 1 (usuario
+        // registrado) a la izquierda y el 2 (o la máquina) a la derecha.
+        boolean p1Left = HeadSoccer.isLeftSide(1);
+        JPanel cardP1 = playerCard(lblPlayer1Info, flagP1, barHealthP1, barPowerP1, lblSkillP1, lblEffectP1, p1Left);
+        JPanel cardP2 = playerCard(lblPlayer2Info, flagP2, barHealthP2, barPowerP2, lblSkillP2, lblEffectP2, !p1Left);
+        pnlHud.add(p1Left ? cardP1 : cardP2);
         pnlHud.add(scoreCard());
-        pnlHud.add(playerCard(lblPlayer1Info, flagP1, barHealthP1, barPowerP1, lblSkillP1, lblEffectP1, false));
+        pnlHud.add(p1Left ? cardP2 : cardP1);
         add(pnlHud, BorderLayout.NORTH);
 
-        JPanel pnlCanvas = new JPanel();
+        // Sin layout: los botones de la pausa se ubican sobre su tarjeta (ver doLayout).
+        pnlCanvas = new JPanel(null);
         pnlCanvas.setOpaque(false);
+        btnSaveMatch.setVisible(false);
+        btnOpenMatch.setVisible(false);
+        btnLeaveMatch.setVisible(false);
+        pnlCanvas.add(btnSaveMatch);
+        pnlCanvas.add(btnOpenMatch);
+        pnlCanvas.add(btnLeaveMatch);
         add(pnlCanvas, BorderLayout.CENTER);
 
         lblControlsFooter = textLabel(CONTROLS_TEXT, Theme.LABEL, Theme.TEXT_ON_DARK);
@@ -299,6 +346,67 @@ public class MatchPanel extends JPanel {
 
         btnSurrender.addActionListener(e -> askSurrender());
         btnPause.addActionListener(e -> togglePause());
+        btnSaveMatch.addActionListener(e -> saveMatchToFile());
+        btnLeaveMatch.addActionListener(e -> askLeaveMatch());
+        btnOpenMatch.addActionListener(e -> {
+            gui.openSavedMatch(this);
+            requestFocusInWindow();
+        });
+    }
+
+    /**
+     * Pregunta si se sale al menú sin terminar el partido, avisando que no tiene bonificación. Si
+     * se acepta, el dominio lo descarta sin pago ({@link HeadSoccer#leaveMatch}).
+     */
+    private void askLeaveMatch() {
+        int option = JOptionPane.showConfirmDialog(this, LEAVE_MESSAGE, "Salir sin terminar",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (option != JOptionPane.YES_OPTION) {
+            requestFocusInWindow();
+            return;
+        }
+        gui.getDomain().leaveMatch();
+        gui.returnToMenuAfterMatch();
+    }
+
+    /**
+     * Guarda el partido en pausa en el archivo que elija el usuario. Si el dominio lo rechaza
+     * (sin partido, sin pausa o error de escritura), muestra su mensaje.
+     */
+    private void saveMatchToFile() {
+        File file = MatchFileChooser.chooseSaveFile(this);
+        if (file != null) {
+            try {
+                gui.getDomain().saveMatch(file.getPath());
+                JOptionPane.showMessageDialog(this, "Partido guardado en \"" + file.getName() + "\".",
+                        "Guardar partido", JOptionPane.INFORMATION_MESSAGE);
+            } catch (DOPOSoccerException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(), "Guardar partido", JOptionPane.WARNING_MESSAGE);
+            }
+        }
+        requestFocusInWindow();
+    }
+
+    /**
+     * Además del BorderLayout, ubica Guardar, Abrir y Salir en la tarjeta de la pausa, que se dibuja
+     * centrada en la cancha (ver {@link #drawPauseOverlay}).
+     */
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        Rectangle field = gui.getDomain().getStadiumBounds();
+        int centerY = (int) Math.round(screenY(fieldTransform(), field.getCenterY()));
+        int cardX = (getWidth() - PAUSE_CARD_WIDTH) / 2;
+        int cardY = centerY - PAUSE_CARD_HEIGHT / 2;
+        int gap = Theme.SPACE_16;
+        int buttonW = (PAUSE_CARD_WIDTH - 3 * gap) / 2;
+        int x = cardX + gap - pnlCanvas.getX();
+        int y = cardY + PAUSE_BUTTONS_TOP - pnlCanvas.getY();
+        btnSaveMatch.setBounds(x, y, buttonW, HUD_BUTTON_HEIGHT);
+        btnOpenMatch.setBounds(x + buttonW + gap, y, buttonW, HUD_BUTTON_HEIGHT);
+        // Fila de abajo: Salir centrado entre Guardar y Abrir, del mismo tamaño.
+        int leaveX = cardX + (PAUSE_CARD_WIDTH - buttonW) / 2 - pnlCanvas.getX();
+        btnLeaveMatch.setBounds(leaveX, y + HUD_BUTTON_HEIGHT + PAUSE_BUTTON_ROW_GAP, buttonW, HUD_BUTTON_HEIGHT);
     }
 
     /** Pausa o reanuda el partido; al reanudar, descarta las patadas pedidas durante la pausa. */
@@ -317,9 +425,17 @@ public class MatchPanel extends JPanel {
 
     /** El botón dice "Reanudar" mientras el partido está en pausa y "Pausa" mientras se juega. */
     private void updatePauseButton() {
-        String text = gui.getDomain().isMatchPaused() ? RESUME_TEXT : PAUSE_TEXT;
+        boolean paused = gui.getDomain().isMatchPaused();
+        String text = paused ? RESUME_TEXT : PAUSE_TEXT;
         if (!text.equalsIgnoreCase(btnPause.getText())) {
             btnPause.setText(text);
+        }
+        // Guardar, Abrir y Salir solo en la pausa (el dominio solo guarda un partido en pausa).
+        boolean showFileButtons = paused && !gui.getDomain().isMatchOver();
+        if (btnSaveMatch.isVisible() != showFileButtons) {
+            btnSaveMatch.setVisible(showFileButtons);
+            btnOpenMatch.setVisible(showFileButtons);
+            btnLeaveMatch.setVisible(showFileButtons);
         }
     }
 
@@ -385,29 +501,40 @@ public class MatchPanel extends JPanel {
                 : winner == 2 ? "Ganó " + player2 + "." : "¡Empate!";
         ScoreBoard score = domain.getCurrentMatch().getScoreBoard();
         Profile profile = domain.getActiveProfile();
+        String earned = domain.isLastResultAlreadyPaid()
+                ? "Este partido guardado ya se había pagado: no suma monedas otra vez."
+                : profile.getUsername() + " recibe +" + domain.getLastCoinsEarned() + " monedas.";
+        // En el orden de la pantalla: primero el jugador de la izquierda.
+        String finalScore = HeadSoccer.isLeftSide(1)
+                ? player1 + " " + score.getScorePlayer1() + " - " + score.getScorePlayer2() + " " + player2
+                : player2 + " " + score.getScorePlayer2() + " - " + score.getScorePlayer1() + " " + player1;
         return headline
-                + "\nMarcador final: " + player2 + " " + score.getScorePlayer2() + " - "
-                + score.getScorePlayer1() + " " + player1
-                + "\n\n" + profile.getUsername() + " recibe +" + domain.getLastCoinsEarned() + " monedas."
+                + "\nMarcador final: " + finalScore
+                + "\n\n" + earned
                 + "\nMonedas: " + profile.getCoins() + "   ·   Victorias: " + profile.getWins()
                 + "   ·   Racha: " + profile.getWinStreak();
     }
 
     /**
-     * Arranca el bucle de juego a 60 FPS y toma el foco del teclado. Crea el sprite de cada
-     * jugador según el personaje que eligió.
+     * Arranca el bucle de juego a 60 FPS y toma el foco del teclado. Todo se reconstruye
+     * preguntando a la fachada (sirve igual para un partido nuevo o abierto de un archivo, que
+     * llega en pausa): el sprite de cada jugador según su personaje, los controles según la
+     * modalidad y las animaciones desde cero ({@link MatchVisuals#reset}), tomando como punto de
+     * partida el aura, el efecto y el último golpe que ya tenga el partido. El estadio, el balón,
+     * los nombres y el HUD se leen del dominio en cada cuadro.
      */
     public void startMatchLoop() {
+        HeadSoccer domain = gui.getDomain();
         activeKeys.clear();
         pendingKicks.clear();
         pendingPowers.clear();
         ballSprite.resetRotation();
         decoySprites.clear();
         visuals.reset();
+        visuals.syncWith(domain);
         resultShown = false;
         updatePauseButton();
-        lblControlsFooter.setText(gui.getDomain().isMachineControlled(2) ? CONTROLS_TEXT_VS_MACHINE : CONTROLS_TEXT);
-        HeadSoccer domain = gui.getDomain();
+        lblControlsFooter.setText(domain.isMachineControlled(2) ? CONTROLS_TEXT_VS_MACHINE : CONTROLS_TEXT);
         CharacterSkin skinP1 = CharacterSkin.byId(domain.getPlayerCharacterId(1));
         CharacterSkin skinP2 = CharacterSkin.byId(domain.getPlayerCharacterId(2));
         // Se cargan aquí (no en el primer cuadro): el de la máquina se sortea al crear el partido.
@@ -459,25 +586,34 @@ public class MatchPanel extends JPanel {
 
     /**
      * Lee las teclas presionadas de los dos jugadores en el mismo cuadro:
-     * ← / → / ↑ / ↓ para el jugador 1 (derecha) y A / D / W / S para el jugador 2 (izquierda).
-     * Contra la máquina, el jugador 2 no responde al teclado.
+     * A / D / W, S y Q para el jugador 1 (izquierda) y ← / → / ↑, ↓ y Ctrl derecho para el
+     * jugador 2 (derecha). Contra la máquina, el jugador 2 no responde al teclado y el 1, que
+     * juega solo, acepta los dos juegos de teclas.
      */
     private void processSimultaneousInput(HeadSoccer domain) {
         boolean kickP1 = pendingKicks.remove(KICK_KEY_P1);
         boolean kickP2 = pendingKicks.remove(KICK_KEY_P2);
         boolean powerP1 = pendingPowers.remove(POWER_KEY_P1);
-        // Contra la máquina, Q no hace nada (se descarta igual para que no quede pendiente).
         boolean powerP2 = pendingPowers.remove(POWER_KEY_P2);
-        applyPlayerInput(domain, 1, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, kickP1, powerP1);
-        if (!domain.isMachineControlled(2)) {
-            applyPlayerInput(domain, 2, KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_W, kickP2, powerP2);
+        boolean left1 = activeKeys.contains(LEFT_KEY_P1);
+        boolean right1 = activeKeys.contains(RIGHT_KEY_P1);
+        boolean jump1 = activeKeys.contains(JUMP_KEY_P1);
+        boolean left2 = activeKeys.contains(LEFT_KEY_P2);
+        boolean right2 = activeKeys.contains(RIGHT_KEY_P2);
+        boolean jump2 = activeKeys.contains(JUMP_KEY_P2);
+        if (domain.isMachineControlled(2)) {
+            applyPlayerInput(domain, 1, left1 || left2, right1 || right2, jump1 || jump2,
+                    kickP1 || kickP2, powerP1 || powerP2);
+        } else {
+            applyPlayerInput(domain, 1, left1, right1, jump1, kickP1, powerP1);
+            applyPlayerInput(domain, 2, left2, right2, jump2, kickP2, powerP2);
         }
     }
 
-    /** Código de la tecla; el Ctrl derecho recibe su propio código ({@link #POWER_KEY_P1}). */
+    /** Código de la tecla; el Ctrl derecho recibe su propio código ({@link #POWER_KEY_P2}). */
     private static int keyCode(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_CONTROL && e.getKeyLocation() == KeyEvent.KEY_LOCATION_RIGHT) {
-            return POWER_KEY_P1;
+            return POWER_KEY_P2;
         }
         return e.getKeyCode();
     }
@@ -488,9 +624,9 @@ public class MatchPanel extends JPanel {
      * y se ignora: el HUD y las estrellas sobre la cabeza ya lo indican, sin diálogos que detengan
      * el bucle. El poder va aparte para que su rechazo no cancele la patada del mismo cuadro.
      */
-    private void applyPlayerInput(HeadSoccer domain, int playerId, int leftKey, int rightKey, int jumpKey,
+    private void applyPlayerInput(HeadSoccer domain, int playerId, boolean left, boolean right, boolean jump,
             boolean kick, boolean power) {
-        int direction = (activeKeys.contains(rightKey) ? 1 : 0) - (activeKeys.contains(leftKey) ? 1 : 0);
+        int direction = (right ? 1 : 0) - (left ? 1 : 0);
         if (power) {
             try {
                 domain.activatePower(playerId);
@@ -502,7 +638,7 @@ public class MatchPanel extends JPanel {
             if (direction != 0) {
                 domain.movePlayer(playerId, direction);
             }
-            if (activeKeys.contains(jumpKey)) {
+            if (jump) {
                 domain.jumpPlayer(playerId);
             }
             if (kick) {
@@ -665,7 +801,8 @@ public class MatchPanel extends JPanel {
 
     /**
      * Velo oscuro sobre la cancha y una tarjeta central con "PAUSA" mientras el partido está en
-     * pausa. El HUD queda por encima del velo, así el botón Reanudar se sigue viendo.
+     * pausa; debajo del texto van Guardar y Abrir y, abajo, Salir (componentes reales, ubicados en
+     * {@link #doLayout}). El HUD queda por encima del velo, así el botón Reanudar se sigue viendo.
      * @param centerY centro vertical de la cancha en el panel real
      */
     private void drawPauseOverlay(Graphics2D g2, HeadSoccer domain, int centerY) {
@@ -778,7 +915,7 @@ public class MatchPanel extends JPanel {
         flagP2.setCountry(domain.getPlayerCountry(2));
         updateHealthBar(barHealthP1, domain, 1);
         updateHealthBar(barHealthP2, domain, 2);
-        updatePowerBar(barPowerP1, domain, 1, POWER_READY_P1);
+        updatePowerBar(barPowerP1, domain, 1, domain.isMachineControlled(2) ? POWER_READY_P1_VS_MACHINE : POWER_READY_P1);
         updatePowerBar(barPowerP2, domain, 2, domain.isMachineControlled(2) ? POWER_READY_MACHINE : POWER_READY_P2);
         lblSkillP1.setText(skillText(domain, 1));
         lblSkillP2.setText(skillText(domain, 2));
@@ -877,8 +1014,8 @@ public class MatchPanel extends JPanel {
     }
 
     /**
-     * Marcador central: goles a cada lado del tiempo (los del jugador 2 a la izquierda y los del
-     * jugador 1 a la derecha, como en la cancha) y, debajo, los botones del partido.
+     * Marcador central: goles a cada lado del tiempo (los de cada jugador del lado en que juega,
+     * como en la cancha: el 1 a la izquierda y el 2 a la derecha) y, debajo, los botones del partido.
      */
     private JPanel scoreCard() {
         JPanel pnlButtons = new JPanel(new GridLayout(1, 2, Theme.SPACE_16, 0));
@@ -887,9 +1024,10 @@ public class MatchPanel extends JPanel {
         pnlButtons.add(btnSurrender);
 
         RoundedPanel card = hudCard();
-        card.add(lblScoreP2, cell(0, 0, 1, 0, GridBagConstraints.NONE));
+        boolean p1Left = HeadSoccer.isLeftSide(1);
+        card.add(p1Left ? lblScoreP1 : lblScoreP2, cell(0, 0, 1, 0, GridBagConstraints.NONE));
         card.add(pill(lblTimer, Theme.SPACE_16), cell(1, 0, 1, 0, GridBagConstraints.NONE));
-        card.add(lblScoreP1, cell(2, 0, 1, 0, GridBagConstraints.NONE));
+        card.add(p1Left ? lblScoreP2 : lblScoreP1, cell(2, 0, 1, 0, GridBagConstraints.NONE));
         card.add(pnlButtons, cell(0, 1, 3, Theme.SPACE_8, GridBagConstraints.HORIZONTAL));
         return card;
     }
@@ -898,7 +1036,7 @@ public class MatchPanel extends JPanel {
      * Tarjeta de jugador: arriba el nombre con la bandera de su país en la esquina superior
      * derecha y, debajo, las barras de vida y de poder con su título, el nombre del tiro de poder
      * del jugador y, en color de alerta, el efecto que sufre con su cuenta regresiva. La tarjeta de la derecha
-     * (jugador 1) se alinea a la derecha: su nombre queda pegado a la izquierda de la bandera.
+     * (jugador 2 o máquina) se alinea a la derecha: su nombre queda pegado a la izquierda de la bandera.
      */
     private static JPanel playerCard(JLabel name, CountryFlag flag, JProgressBar health, JProgressBar power,
             JLabel skill, JLabel effect, boolean leftSide) {

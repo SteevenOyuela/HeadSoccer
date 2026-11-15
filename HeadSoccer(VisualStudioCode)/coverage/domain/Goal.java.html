@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Goal.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">Goal.java</span></div><h1>Goal.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.awt.Rectangle;
+import java.io.Serializable;
+
+/**
+ * Portería del estadio. Define la zona de colisión en la que el balón cuenta como gol.
+ */
+public class Goal implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Grosor del travesaño, centrado en el borde superior de la portería. */
+    public static final int CROSSBAR_THICKNESS = 6;
+
+    /** 1 para el arco izquierdo, 2 para el arco derecho. */
+    private int idDueno;
+    private Rectangle coordenadasColision;
+
+    /**
+     * @param idDueno 1 = arco izquierdo, 2 = arco derecho
+     * @param bounds  zona de colisión de la portería
+     */
+<span class="fc" id="L24">    public Goal(int idDueno, Rectangle bounds) {</span>
+<span class="fc" id="L25">        this.idDueno = idDueno;</span>
+<span class="fc" id="L26">        this.coordenadasColision = new Rectangle(bounds);</span>
+<span class="fc" id="L27">    }</span>
+
+    public int getIdDueno() {
+<span class="fc" id="L30">        return idDueno;</span>
+    }
+
+    /** @return travesaño: barra sólida sobre la boca de la portería, en la que rebota el balón */
+    public Rectangle getCrossbar() {
+<span class="fc" id="L35">        return new Rectangle(coordenadasColision.x, coordenadasColision.y - CROSSBAR_THICKNESS / 2,</span>
+                coordenadasColision.width, CROSSBAR_THICKNESS);
+    }
+
+    /** @return copia de la zona de colisión (no expone el estado interno). */
+    public Rectangle getCoordenadasColision() {
+<span class="fc" id="L41">        return new Rectangle(coordenadasColision);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

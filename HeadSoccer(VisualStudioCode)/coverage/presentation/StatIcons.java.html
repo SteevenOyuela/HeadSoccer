@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StatIcons.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">StatIcons.java</span></div><h1>StatIcons.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.image.BufferedImage;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.swing.SwingUtilities;
+
+/**
+ * Íconos de las estadísticas (stat_speed, stat_jump, stat_kick y stat_survival.jpg en
+ * {@value ImageLoader#ICON_FOLDER}), sin el fondo magenta (relleno desde los bordes, igual que los
+ * íconos de poder: {@link PowerIcons#keyedSquare}). Carga perezosa en caché, también cada tamaño
+ * escalado. Si falta el archivo, se dibuja un ícono de respaldo con Java2D en el color de la
+ * estadística.
+ */
+public final class StatIcons {
+
+    private static final int FALLBACK_SIZE = 256;
+<span class="nc" id="L25">    private static final Color FALLBACK_EDGE = new Color(0x0F172A);</span>
+
+<span class="nc" id="L27">    private static final Map&lt;StatVisual, BufferedImage&gt; ICONS = new ConcurrentHashMap&lt;&gt;();</span>
+<span class="nc" id="L28">    private static final Map&lt;String, BufferedImage&gt; SCALED = new ConcurrentHashMap&lt;&gt;();</span>
+
+    private StatIcons() {
+    }
+
+    /** @return el ícono (o el de respaldo); nunca null */
+    public static BufferedImage icon(StatVisual visual) {
+<span class="nc" id="L35">        return ICONS.computeIfAbsent(visual, StatIcons::load);</span>
+    }
+
+    /** @return el ícono escalado a un cuadrado de {@code size} px (en caché por tamaño) */
+    public static BufferedImage icon(StatVisual visual, int size) {
+<span class="nc" id="L40">        int clamped = Math.max(1, size);</span>
+<span class="nc" id="L41">        return SCALED.computeIfAbsent(visual.name() + &quot;@&quot; + clamped,</span>
+<span class="nc" id="L42">                key -&gt; CharacterImages.scale(icon(visual), clamped, clamped));</span>
+    }
+
+    /** @return true si ya está cargado (para no leer el disco mientras se pinta) */
+    static boolean isLoaded(StatVisual visual) {
+<span class="nc" id="L47">        return ICONS.containsKey(visual);</span>
+    }
+
+    /** Carga los 4 íconos en segundo plano y luego avisa en el hilo de Swing. */
+    static void preload(Runnable onLoaded) {
+<span class="nc" id="L52">        Thread thread = new Thread(() -&gt; {</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">            for (StatVisual visual : StatVisual.values()) {</span>
+<span class="nc" id="L54">                icon(visual);</span>
+            }
+<span class="nc" id="L56">            SwingUtilities.invokeLater(onLoaded);</span>
+<span class="nc" id="L57">        }, &quot;carga-iconos-estadisticas&quot;);</span>
+<span class="nc" id="L58">        thread.setDaemon(true);</span>
+<span class="nc" id="L59">        thread.start();</span>
+<span class="nc" id="L60">    }</span>
+
+    private static BufferedImage load(StatVisual visual) {
+<span class="nc" id="L63">        BufferedImage raw = ImageLoader.loadIcon(visual.getIconFile());</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">        return raw != null ? PowerIcons.keyedSquare(raw) : fallback(visual);</span>
+    }
+
+    /** Respaldo: cuadrado redondeado del color de la estadística con un dibujo sencillo. */
+    private static BufferedImage fallback(StatVisual visual) {
+<span class="nc" id="L69">        int s = FALLBACK_SIZE;</span>
+<span class="nc" id="L70">        BufferedImage image = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);</span>
+<span class="nc" id="L71">        Graphics2D g2 = image.createGraphics();</span>
+<span class="nc" id="L72">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L73">        int inset = 10;</span>
+<span class="nc" id="L74">        int arc = 60;</span>
+<span class="nc" id="L75">        Color color = visual.getColor();</span>
+<span class="nc" id="L76">        g2.setPaint(new GradientPaint(0, 0, color.brighter(), 0, s, color.darker()));</span>
+<span class="nc" id="L77">        g2.fillRoundRect(inset, inset, s - 2 * inset, s - 2 * inset, arc, arc);</span>
+<span class="nc" id="L78">        g2.setColor(FALLBACK_EDGE);</span>
+<span class="nc" id="L79">        g2.setStroke(new BasicStroke(12));</span>
+<span class="nc" id="L80">        g2.drawRoundRect(inset, inset, s - 2 * inset, s - 2 * inset, arc, arc);</span>
+<span class="nc" id="L81">        g2.setColor(Color.WHITE);</span>
+<span class="nc" id="L82">        g2.setStroke(new BasicStroke(22, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));</span>
+<span class="nc bnc" id="L83" title="All 4 branches missed.">        switch (visual) {</span>
+            case SPEED:
+                // Dos chevrones hacia la derecha.
+<span class="nc bnc" id="L86" title="All 2 branches missed.">                for (int dx = 0; dx &lt;= 70; dx += 70) {</span>
+<span class="nc" id="L87">                    Path2D chevron = new Path2D.Float();</span>
+<span class="nc" id="L88">                    chevron.moveTo(60 + dx, 70);</span>
+<span class="nc" id="L89">                    chevron.lineTo(120 + dx, 128);</span>
+<span class="nc" id="L90">                    chevron.lineTo(60 + dx, 186);</span>
+<span class="nc" id="L91">                    g2.draw(chevron);</span>
+                }
+<span class="nc" id="L93">                break;</span>
+            case JUMP:
+                // Flecha hacia arriba.
+<span class="nc" id="L96">                Path2D arrow = new Path2D.Float();</span>
+<span class="nc" id="L97">                arrow.moveTo(128, 55);</span>
+<span class="nc" id="L98">                arrow.lineTo(195, 130);</span>
+<span class="nc" id="L99">                arrow.lineTo(155, 130);</span>
+<span class="nc" id="L100">                arrow.lineTo(155, 200);</span>
+<span class="nc" id="L101">                arrow.lineTo(101, 200);</span>
+<span class="nc" id="L102">                arrow.lineTo(101, 130);</span>
+<span class="nc" id="L103">                arrow.lineTo(61, 130);</span>
+<span class="nc" id="L104">                arrow.closePath();</span>
+<span class="nc" id="L105">                g2.fill(arrow);</span>
+<span class="nc" id="L106">                break;</span>
+            case KICK:
+                // Balón.
+<span class="nc" id="L109">                g2.draw(new Ellipse2D.Float(68, 68, 120, 120));</span>
+<span class="nc" id="L110">                g2.fill(new Ellipse2D.Float(108, 108, 40, 40));</span>
+<span class="nc" id="L111">                break;</span>
+            default:
+                // Cruz de vida.
+<span class="nc" id="L114">                g2.fillRoundRect(103, 58, 50, 140, 16, 16);</span>
+<span class="nc" id="L115">                g2.fillRoundRect(58, 103, 140, 50, 16, 16);</span>
+        }
+<span class="nc" id="L117">        g2.dispose();</span>
+<span class="nc" id="L118">        return image;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

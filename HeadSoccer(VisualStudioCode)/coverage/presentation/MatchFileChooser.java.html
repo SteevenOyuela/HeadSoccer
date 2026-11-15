@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MatchFileChooser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">MatchFileChooser.java</span></div><h1>MatchFileChooser.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Component;
+import java.io.File;
+import java.util.Locale;
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileNameExtensionFilter;
+
+/**
+ * Diálogos para elegir el archivo de un partido guardado ({@value #EXTENSION}). Empiezan en la
+ * carpeta {@link HeadSoccerGUI#SAVED_MATCHES_DIR} del proyecto ({@link ImageLoader#projectFile}),
+ * que se crea si no existe. El dominio solo recibe la ruta.
+ */
+final class MatchFileChooser {
+
+    /** Extensión de los archivos de partido. */
+    static final String EXTENSION = &quot;.hsoccer&quot;;
+    private static final String FILTER_TEXT = &quot;Partidos de DOPOSoccer (*&quot; + EXTENSION + &quot;)&quot;;
+
+    private MatchFileChooser() {
+    }
+
+    /**
+     * Pide dónde guardar el partido. Sin extensión, se le agrega {@value #EXTENSION}; si el archivo
+     * ya existe, pide confirmación para reemplazarlo.
+     * @return el archivo elegido, o null si se canceló
+     */
+    static File chooseSaveFile(Component parent) {
+<span class="nc" id="L30">        JFileChooser chooser = newChooser(&quot;Guardar partido&quot;);</span>
+<span class="nc bnc" id="L31" title="All 2 branches missed.">        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {</span>
+<span class="nc" id="L32">            return null;</span>
+        }
+<span class="nc" id="L34">        File file = withExtension(chooser.getSelectedFile());</span>
+<span class="nc bnc" id="L35" title="All 2 branches missed.">        if (file.exists()) {</span>
+<span class="nc" id="L36">            int option = JOptionPane.showConfirmDialog(parent,</span>
+<span class="nc" id="L37">                    &quot;Ya existe \&quot;&quot; + file.getName() + &quot;\&quot;. ¿Reemplazarlo?&quot;, &quot;Guardar partido&quot;,</span>
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+<span class="nc bnc" id="L39" title="All 2 branches missed.">            if (option != JOptionPane.YES_OPTION) {</span>
+<span class="nc" id="L40">                return null;</span>
+            }
+        }
+<span class="nc" id="L43">        return file;</span>
+    }
+
+    /** @return el archivo elegido para abrir, o null si se canceló */
+    static File chooseOpenFile(Component parent) {
+<span class="nc" id="L48">        JFileChooser chooser = newChooser(&quot;Abrir partido&quot;);</span>
+<span class="nc bnc" id="L49" title="All 2 branches missed.">        return chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;</span>
+    }
+
+    private static JFileChooser newChooser(String title) {
+<span class="nc" id="L53">        File folder = ImageLoader.projectFile(HeadSoccerGUI.SAVED_MATCHES_DIR);</span>
+<span class="nc" id="L54">        folder.mkdirs();</span>
+<span class="nc" id="L55">        JFileChooser chooser = new JFileChooser(folder);</span>
+<span class="nc" id="L56">        chooser.setDialogTitle(title);</span>
+<span class="nc" id="L57">        chooser.setAcceptAllFileFilterUsed(false);</span>
+<span class="nc" id="L58">        chooser.setFileFilter(new FileNameExtensionFilter(FILTER_TEXT, EXTENSION.substring(1)));</span>
+<span class="nc" id="L59">        return chooser;</span>
+    }
+
+    private static File withExtension(File file) {
+<span class="nc bnc" id="L63" title="All 2 branches missed.">        return file.getName().toLowerCase(Locale.ROOT).endsWith(EXTENSION)</span>
+<span class="nc" id="L64">                ? file</span>
+<span class="nc" id="L65">                : new File(file.getParentFile(), file.getName() + EXTENSION);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

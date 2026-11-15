@@ -20,7 +20,8 @@ import javax.swing.JTextField;
  * Selección de jugadores (Jugador vs Jugador o Jugador vs Máquina), después de la selección de
  * país: dentro de cada aro aparece el personaje que eligió ese jugador y debajo su país (bandera,
  * ícono del tiro y "País — Tiro"). El jugador 1 es siempre el usuario registrado: aparece a la
- * derecha, con su nombre fijo. El jugador 2, a la izquierda, escribe su nombre; en Jugador vs
+ * izquierda (placa "PLAYER"), con su nombre fijo. El jugador 2, a la derecha (placa "COM"),
+ * escribe su nombre; en Jugador vs
  * Máquina es la máquina y solo se elige su perfil: su personaje y su país los sortea el dominio
  * al crear el partido. Debajo del "VS" se fija la duración (minutos) o la meta de goles, según el tipo de
  * partido. "Elegir estadio" valida la configuración y pasa a la selección de estadio.
@@ -33,12 +34,13 @@ public class PlayerSelectPanel extends BackgroundPanel {
      * Zonas medidas sobre Imagen_Capa_4_2 como fracción del ancho/alto de la imagen (la imagen se
      * escala al panel, así que las fracciones se conservan). Por aro, de arriba hacia abajo:
      * nombre (entre el borde del recuadro verde y el aro), personaje (dentro del aro) y país
-     * (entre el aro y el borde inferior del recuadro). El jugador 1 usa el aro derecho.
+     * (entre el aro y el borde inferior del recuadro). Cada jugador usa el aro de su lado en la
+     * cancha (HeadSoccer.isLeftSide): el J1 el izquierdo y el J2 o la máquina el derecho.
      */
     private static final double CIRCLE_CENTER_X_LEFT = 0.191;
     private static final double CIRCLE_CENTER_X_RIGHT = 0.810;
-    private static final double CIRCLE_CENTER_X_P1 = CIRCLE_CENTER_X_RIGHT;
-    private static final double CIRCLE_CENTER_X_P2 = CIRCLE_CENTER_X_LEFT;
+    private static final double CIRCLE_CENTER_X_P1 = HeadSoccer.isLeftSide(1) ? CIRCLE_CENTER_X_LEFT : CIRCLE_CENTER_X_RIGHT;
+    private static final double CIRCLE_CENTER_X_P2 = HeadSoccer.isLeftSide(1) ? CIRCLE_CENTER_X_RIGHT : CIRCLE_CENTER_X_LEFT;
     private static final double CIRCLE_CENTER_Y = 0.490;
     private static final double FIELD_GROUP_WIDTH = 0.230;
     private static final double NAME_TOP = 0.160;
@@ -192,7 +194,8 @@ public class PlayerSelectPanel extends BackgroundPanel {
     /**
      * Coloca el nombre sobre cada aro y los botones en las esquinas inferiores (el país debajo
      * de cada aro se dibuja en {@link #paintComponent}).
-     * El jugador 1 ocupa el aro derecho y el jugador 2 (o la máquina) el izquierdo.
+     * El jugador 1 ocupa el aro izquierdo y el jugador 2 (o la máquina, con el combo de su perfil)
+     * el derecho.
      */
     @Override
     public void doLayout() {
@@ -213,21 +216,22 @@ public class PlayerSelectPanel extends BackgroundPanel {
     }
 
     /**
-     * Fondo y, dentro de cada aro, la imagen idle del personaje de ese jugador. El jugador 1 (aro
-     * derecho) se voltea para mirar hacia el centro, como empieza en la cancha.
+     * Fondo y, dentro de cada aro, la imagen idle del personaje de ese jugador. Las imágenes miran
+     * a la derecha: el del aro derecho (jugador 2) se voltea para mirar hacia el centro, como
+     * empieza en la cancha.
      */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        imgPortraitP1 = drawPortrait(g2, characterP1, imgPortraitP1, CIRCLE_CENTER_X_P1, true);
+        imgPortraitP1 = drawPortrait(g2, characterP1, imgPortraitP1, CIRCLE_CENTER_X_P1, isRightRing(CIRCLE_CENTER_X_P1));
         drawCountry(g2, countryP1, CIRCLE_CENTER_X_P1);
         if (HeadSoccer.MODALITY_PVM.equals(modality)) {
             drawMysteryCharacter(g2, CIRCLE_CENTER_X_P2);
             drawCountry(g2, null, CIRCLE_CENTER_X_P2);
         } else {
-            imgPortraitP2 = drawPortrait(g2, characterP2, imgPortraitP2, CIRCLE_CENTER_X_P2, false);
+            imgPortraitP2 = drawPortrait(g2, characterP2, imgPortraitP2, CIRCLE_CENTER_X_P2, isRightRing(CIRCLE_CENTER_X_P2));
             drawCountry(g2, countryP2, CIRCLE_CENTER_X_P2);
         }
         g2.dispose();
@@ -318,6 +322,11 @@ public class PlayerSelectPanel extends BackgroundPanel {
         int x = centeredX(getWidth(), centerX, width);
         int y = (int) Math.round(getHeight() * CIRCLE_CENTER_Y) - height / 2;
         return new Rectangle(x, y, width, height);
+    }
+
+    /** @return true para el aro derecho: su personaje se voltea para mirar hacia el centro */
+    private static boolean isRightRing(double centerFraction) {
+        return centerFraction == CIRCLE_CENTER_X_RIGHT;
     }
 
     private static int centeredX(int panelWidth, double centerFraction, int width) {

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Illusion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">Illusion.java</span></div><h1>Illusion.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.awt.Rectangle;
+
+/**
+ * Estados Unidos: Ilusión. El balón real sale recto y horizontal y, a la vez, aparecen
+ * {@value #DECOY_COUNT} balones falsos idénticos en abanico ({@link DecoyBall}); desaparecen a los
+ * {@value #DECOY_LIFETIME} s. El balón real no lleva halo, para que no se distinga.
+ * Efecto al golpear al rival: Confusión, el rival no sabe cuál es el balón real.
+ */
+public class Illusion extends Skill {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Rapidez del balón real y de los falsos (px/s). */
+    public static final float SPEED = 650.0f;
+    public static final int DECOY_COUNT = 7;
+    /** Segundos que duran los balones falsos (lo mismo que la Confusión). */
+    public static final float DECOY_LIFETIME = 2.5f;
+    /**
+     * Ángulos (grados, positivos hacia arriba) de los falsos respecto a la dirección del tiro; el
+     * real va en 0. Mezcla subidas y bajadas para que rebotando se crucen con el real.
+     */
+<span class="fc" id="L24">    private static final float[] DECOY_ANGLES = { 12, -12, 25, -25, 40, -40, 55 };</span>
+    /** Rapidez de cada falso respecto al real: parecida, para que no se distingan. */
+<span class="fc" id="L26">    private static final float[] DECOY_SPEED_FACTORS = { 1.0f, 0.95f, 1.05f, 0.9f, 1.0f, 1.08f, 0.95f };</span>
+
+    public Illusion() {
+<span class="fc" id="L29">        super(&quot;Ilusión&quot;, 30);</span>
+<span class="fc" id="L30">    }</span>
+
+    @Override
+    public String getShotDescription() {
+<span class="nc" id="L34">        return &quot;8 balones idénticos; 7 son falsos&quot;;</span>
+    }
+
+    @Override
+    public StatusEffect createEffect() {
+<span class="fc" id="L39">        return new Confusion();</span>
+    }
+
+    @Override
+    public void launch(Ball ball, int direction, Match match) {
+<span class="fc" id="L44">        liftOffGround(ball);</span>
+<span class="fc" id="L45">        ball.setVelocity(direction * SPEED, 0);</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">        if (match == null) {</span>
+<span class="nc" id="L47">            return;</span>
+        }
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        for (int i = 0; i &lt; DECOY_COUNT; i++) {</span>
+<span class="fc" id="L50">            double angle = Math.toRadians(DECOY_ANGLES[i]);</span>
+<span class="fc" id="L51">            float speed = SPEED * DECOY_SPEED_FACTORS[i];</span>
+<span class="fc" id="L52">            match.addDecoyBall(new DecoyBall(ball.getPosX(), ball.getPosY(), ball.getRadius(),</span>
+<span class="fc" id="L53">                    (float) (direction * speed * Math.cos(angle)), (float) (-speed * Math.sin(angle)),</span>
+                    DECOY_LIFETIME));
+        }
+<span class="fc" id="L56">    }</span>
+
+    @Override
+    public void updateShot(Ball ball, float dt, Rectangle field, float groundY) {
+<span class="fc" id="L60">        ball.redoStep(horizontalDirection(ball) * SPEED, 0, dt);</span>
+<span class="fc" id="L61">    }</span>
+
+    @Override
+    public boolean showsPowerHalo() {
+<span class="fc" id="L65">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

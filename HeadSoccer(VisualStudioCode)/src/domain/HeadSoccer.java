@@ -145,6 +145,8 @@ public class HeadSoccer {
     /** Evita pagar dos veces el resultado de un mismo partido. */
     private boolean resultRecorded;
     private int lastCoinsEarned;
+    /** El último partido terminado ya estaba pagado (se abrió de un archivo y se jugó otra vez). */
+    private boolean lastResultAlreadyPaid;
     /** Sorteo del personaje y el país de la máquina en Jugador vs Máquina. */
     private final Random random;
     /** Archivo de guardado de los perfiles; null = no se guarda nada (pruebas). */
@@ -491,6 +493,7 @@ public class HeadSoccer {
         }
         currentMatch.startMatch();
         resultRecorded = false;
+        lastResultAlreadyPaid = false;
         lastCoinsEarned = 0;
     }
 
@@ -754,6 +757,16 @@ public class HeadSoccer {
         return currentMatch != null && currentMatch.getPlayer(playerId).isKicking();
     }
 
+    /**
+     * Lado de la cancha de cada jugador (no depende del partido): el J1 a la izquierda y el J2 o la
+     * máquina a la derecha. La presentación lo usa para ordenar el HUD, el marcador y los aros.
+     * @param playerId 1 o 2
+     * @return true si el jugador juega en la mitad izquierda
+     */
+    public static boolean isLeftSide(int playerId) {
+        return Match.isLeftSide(playerId);
+    }
+
     /** @return true si el jugador mira hacia la derecha */
     public boolean isPlayerFacingRight(int playerId) {
         return currentMatch != null && currentMatch.getPlayer(playerId).isFacingRight();
@@ -893,9 +906,27 @@ public class HeadSoccer {
         return lastCoinsEarned;
     }
 
-    /** Paga una sola vez el resultado del partido al usuario registrado, que es el Jugador 1. */
+    /**
+     * @return true si el último partido terminado no pagó nada porque su resultado ya se había
+     *         pagado (un partido guardado que se abrió y terminó otra vez)
+     */
+    public boolean isLastResultAlreadyPaid() {
+        return lastResultAlreadyPaid;
+    }
+
+    /**
+     * Paga una sola vez el resultado del partido al usuario registrado, que es el Jugador 1. El
+     * perfil recuerda el id de cada partido pagado: si el mismo partido guardado se abre y se
+     * termina otra vez, no paga monedas, victorias ni racha.
+     */
     private void recordResultIfFinished() {
         if (resultRecorded || !currentMatch.isGameOver()) {
+            return;
+        }
+        resultRecorded = true;
+        lastResultAlreadyPaid = !activeProfile.markMatchPaid(currentMatch.getId());
+        if (lastResultAlreadyPaid) {
+            lastCoinsEarned = 0;
             return;
         }
         int winner = currentMatch.getWinnerId();
@@ -909,8 +940,66 @@ public class HeadSoccer {
             lastCoinsEarned = COINS_FOR_LOSS;
             activeProfile.recordLoss(lastCoinsEarned);
         }
-        resultRecorded = true;
         saveProfile();
+    }
+
+    // ---------- Salvar y abrir partido ----------
+
+    /**
+     * Guarda el partido en curso en un archivo, para seguirlo después con {@link #openMatch}. Solo
+     * se guarda en pausa. El archivo lleva el usuario registrado como dueño y el id del partido.
+     * @param path ruta del archivo; la elige la presentación
+     * @throws DOPOSoccerException NO_MATCH_TO_SAVE si no hay partido o ya terminó;
+     *         MATCH_NOT_PAUSED si no está en pausa; IO_ACCESS_ERROR si no se pudo escribir
+     */
+    public void saveMatch(String path) throws DOPOSoccerException {
+        if (currentMatch == null || currentMatch.isGameOver()) {
+            throw new DOPOSoccerException(DOPOSoccerException.NO_MATCH_TO_SAVE);
+        }
+        if (!currentMatch.isPaused()) {
+            throw new DOPOSoccerException(DOPOSoccerException.MATCH_NOT_PAUSED);
+        }
+        MatchStore.save(currentMatch, activeProfile.getUsername(), new File(path));
+    }
+
+    /**
+     * Abre un partido guardado: reemplaza al partido actual y queda EN PAUSA, tal como se guardó
+     * (marcador, reloj, posiciones, vida, poder, aura, efectos, tiro en vuelo, balones falsos,
+     * mecha de la bomba, muerte súbita y, contra la máquina, su cerebro con su generador). Si
+     * falla, el partido actual no cambia.
+     * @param path ruta del archivo; la elige la presentación
+     * @throws DOPOSoccerException INVALID_SAVE_FILE si el archivo no existe, está dañado o es de
+     *         otra versión; SAVE_FILE_OTHER_PROFILE si lo guardó otro usuario
+     */
+    public void openMatch(String path) throws DOPOSoccerException {
+        Match match = MatchStore.load(new File(path), activeProfile.getUsername());
+        if (match.isGameOver()) {
+            throw new DOPOSoccerException(DOPOSoccerException.INVALID_SAVE_FILE);
+        }
+        match.pauseMatch();
+        currentMatch = match;
+        resultRecorded = false;
+        lastResultAlreadyPaid = false;
+        lastCoinsEarned = 0;
+    }
+
+    /**
+     * Sale del partido en curso sin terminarlo: no hay ganador ni pago (ni monedas, ni victorias,
+     * ni cambio de racha) y el partido se descarta. Si se guardó antes, se puede seguir con
+     * {@link #openMatch}. Sin partido o con el partido terminado no hace nada.
+     */
+    public void leaveMatch() {
+        if (currentMatch != null && !currentMatch.isGameOver()) {
+            currentMatch = null;
+            resultRecorded = false;
+            lastResultAlreadyPaid = false;
+            lastCoinsEarned = 0;
+        }
+    }
+
+    /** @return modalidad del partido en curso ({@link #MODALITY_PVP} o {@link #MODALITY_PVM}), o null */
+    public String getModality() {
+        return currentMatch != null ? currentMatch.getModality() : null;
     }
 
     /** @return caja de colisión del jugador, o un rectángulo vacío si no hay partido. */

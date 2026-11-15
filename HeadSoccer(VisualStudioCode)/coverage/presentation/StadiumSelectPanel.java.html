@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StadiumSelectPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">StadiumSelectPanel.java</span></div><h1>StadiumSelectPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.GridLayout;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+
+/**
+ * Selección de estadio: último paso antes del partido. Muestra el catálogo de estadios del
+ * dominio en una cuadrícula de tarjetas; el usuario elige uno y pulsa &quot;Siguiente&quot; para pasar a los
+ * detalles del partido (balón y duración o goles), donde se crea el partido.
+ */
+public class StadiumSelectPanel extends BackgroundPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_5&quot;;
+
+    /*
+     * Área verde libre de Imagen_Capa_5 (debajo del rótulo &quot;Choose your arena&quot;), como fracción
+     * del ancho/alto de la imagen; la imagen se escala al panel, así que las fracciones se conservan.
+     */
+    private static final double GRID_LEFT = 0.075;
+    private static final double GRID_RIGHT = 0.925;
+    private static final double GRID_TOP = 0.305;
+    private static final double GRID_BOTTOM = 0.775;
+    private static final int GRID_COLUMNS = 4;
+
+
+    private final HeadSoccerGUI gui;
+    /** Configuración traída desde la selección de jugadores. */
+    private MatchSetup setup;
+    private StadiumBackground selectedStadium;
+
+    private JPanel pnlGrid;
+<span class="nc" id="L37">    private final List&lt;StadiumCard&gt; stadiumCards = new ArrayList&lt;&gt;();</span>
+    private JLabel lblSelectedStadium;
+    private JButton btnBack;
+    private JButton btnNext;
+
+    public StadiumSelectPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L43">        super(BACKGROUND_IMAGE);</span>
+<span class="nc" id="L44">        this.gui = gui;</span>
+<span class="nc" id="L45">        prepareElements();</span>
+<span class="nc" id="L46">        prepareActions();</span>
+<span class="nc" id="L47">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L50">        setLayout(null);</span>
+
+<span class="nc" id="L52">        String[] stadiumNames = gui.getDomain().getAvailableStadiumNames();</span>
+<span class="nc" id="L53">        int rows = (stadiumNames.length + GRID_COLUMNS - 1) / GRID_COLUMNS;</span>
+<span class="nc" id="L54">        pnlGrid = new JPanel(new GridLayout(rows, GRID_COLUMNS, Theme.SPACE_16, Theme.SPACE_16));</span>
+<span class="nc" id="L55">        pnlGrid.setOpaque(false);</span>
+<span class="nc bnc" id="L56" title="All 2 branches missed.">        for (String name : stadiumNames) {</span>
+<span class="nc" id="L57">            StadiumCard card = new StadiumCard(StadiumBackground.byStadiumName(name), this::selectStadium);</span>
+<span class="nc" id="L58">            stadiumCards.add(card);</span>
+<span class="nc" id="L59">            pnlGrid.add(card);</span>
+        }
+
+        // Negro sobre el césped claro de la franja inferior.
+<span class="nc" id="L63">        lblSelectedStadium = new ShadowLabel(&quot;&quot;, Theme.SUBTITLE, Theme.TEXT_BLACK, SwingConstants.CENTER);</span>
+<span class="nc" id="L64">        btnBack = ArcadeButton.navigation(&quot;RETURN&quot;);</span>
+<span class="nc" id="L65">        btnNext = ArcadeButton.navigation(&quot;NEXT&quot;);</span>
+
+<span class="nc" id="L67">        add(pnlGrid);</span>
+<span class="nc" id="L68">        add(lblSelectedStadium);</span>
+<span class="nc" id="L69">        add(btnBack);</span>
+<span class="nc" id="L70">        add(btnNext);</span>
+
+<span class="nc" id="L72">        selectStadium(stadiumCards.get(0).getStadium());</span>
+<span class="nc" id="L73">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L76">        btnBack.addActionListener(e -&gt; gui.backToPlayerSelect());</span>
+<span class="nc" id="L77">        btnNext.addActionListener(e -&gt; goToMatchSettings());</span>
+<span class="nc" id="L78">    }</span>
+
+    /** Recibe la configuración de los jugadores; conserva el estadio elegido la vez anterior. */
+    public void prepareSelection(MatchSetup setup) {
+<span class="nc" id="L82">        this.setup = setup;</span>
+<span class="nc" id="L83">    }</span>
+
+    private void selectStadium(StadiumBackground stadium) {
+<span class="nc" id="L86">        selectedStadium = stadium;</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">        for (StadiumCard card : stadiumCards) {</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">            card.setSelected(card.getStadium() == stadium);</span>
+<span class="nc" id="L89">        }</span>
+<span class="nc" id="L90">        lblSelectedStadium.setText(&quot;Estadio: &quot; + stadium.getStadiumName());</span>
+<span class="nc" id="L91">    }</span>
+
+    /** Pasa a los detalles del partido con la configuración y el estadio elegido. */
+    private void goToMatchSettings() {
+<span class="nc" id="L95">        gui.showMatchSettings(setup.withStadium(selectedStadium.getStadiumName()));</span>
+<span class="nc" id="L96">    }</span>
+
+    /** Cuadrícula en el área verde; botones en las esquinas y el estadio elegido centrado. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L101">        int w = getWidth();</span>
+<span class="nc" id="L102">        int h = getHeight();</span>
+<span class="nc" id="L103">        int gridX = (int) Math.round(w * GRID_LEFT);</span>
+<span class="nc" id="L104">        int gridY = (int) Math.round(h * GRID_TOP);</span>
+<span class="nc" id="L105">        pnlGrid.setBounds(gridX, gridY, (int) Math.round(w * GRID_RIGHT) - gridX,</span>
+<span class="nc" id="L106">                (int) Math.round(h * GRID_BOTTOM) - gridY);</span>
+
+<span class="nc" id="L108">        layoutNavButtons(btnBack, btnNext);</span>
+        // Centrado en la ventana (no entre los botones, que miden distinto).
+<span class="nc" id="L110">        int side = navButtonSpan();</span>
+<span class="nc" id="L111">        lblSelectedStadium.setBounds(side, navButtonsTop(), w - 2 * side, scaled(ArcadeButton.NAV_BUTTON_HEIGHT));</span>
+<span class="nc" id="L112">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

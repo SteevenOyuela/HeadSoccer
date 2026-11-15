@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StadiumCard.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">StadiumCard.java</span></div><h1>StadiumCard.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Cursor;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.function.Consumer;
+import javax.swing.JComponent;
+
+/**
+ * Tarjeta seleccionable de un estadio: miniatura de su imagen (gradas y cancha) con el nombre
+ * abajo. Estados: normal, hover (borde claro) y seleccionada (borde ámbar grueso).
+ */
+public class StadiumCard extends JComponent {
+
+    /** Fracción de la altura de la miniatura donde queda la línea del suelo del estadio. */
+    private static final double GROUND_IN_THUMBNAIL = 0.82;
+    private static final int NAME_STRIP_HEIGHT = 24;
+
+    private final StadiumBackground stadium;
+    private final Consumer&lt;StadiumBackground&gt; onSelect;
+    private boolean selected;
+    private boolean hovered;
+    /** Miniatura ya escalada al tamaño actual de la tarjeta; se rehace si cambia el tamaño. */
+    private BufferedImage imgThumbnail;
+
+<span class="nc" id="L35">    public StadiumCard(StadiumBackground stadium, Consumer&lt;StadiumBackground&gt; onSelect) {</span>
+<span class="nc" id="L36">        this.stadium = stadium;</span>
+<span class="nc" id="L37">        this.onSelect = onSelect;</span>
+<span class="nc" id="L38">        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));</span>
+<span class="nc" id="L39">        setToolTipText(stadium.getStadiumName());</span>
+<span class="nc" id="L40">        addMouseListener(new MouseAdapter() {</span>
+            @Override
+            public void mouseEntered(MouseEvent e) {
+<span class="nc" id="L43">                hovered = true;</span>
+<span class="nc" id="L44">                repaint();</span>
+<span class="nc" id="L45">            }</span>
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+<span class="nc" id="L49">                hovered = false;</span>
+<span class="nc" id="L50">                repaint();</span>
+<span class="nc" id="L51">            }</span>
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+<span class="nc" id="L55">                onSelect.accept(StadiumCard.this.stadium);</span>
+<span class="nc" id="L56">            }</span>
+        });
+<span class="nc" id="L58">    }</span>
+
+    public StadiumBackground getStadium() {
+<span class="nc" id="L61">        return stadium;</span>
+    }
+
+    public void setSelected(boolean selected) {
+<span class="nc" id="L65">        this.selected = selected;</span>
+<span class="nc" id="L66">        repaint();</span>
+<span class="nc" id="L67">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L71">        int w = getWidth();</span>
+<span class="nc" id="L72">        int h = getHeight();</span>
+<span class="nc bnc" id="L73" title="All 4 branches missed.">        if (w &lt;= 0 || h &lt;= 0) {</span>
+<span class="nc" id="L74">            return;</span>
+        }
+<span class="nc" id="L76">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L77">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L78">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc" id="L79">        Shape card = new RoundRectangle2D.Float(1, 1, w - 2, h - 2, Theme.RADIUS, Theme.RADIUS);</span>
+
+<span class="nc" id="L81">        g2.setColor(Theme.HUD_CARD);</span>
+<span class="nc" id="L82">        g2.fill(card);</span>
+<span class="nc" id="L83">        Shape oldClip = g2.getClip();</span>
+<span class="nc" id="L84">        g2.clip(card);</span>
+<span class="nc" id="L85">        BufferedImage thumbnail = thumbnail(w, h);</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">        if (thumbnail != null) {</span>
+<span class="nc" id="L87">            g2.drawImage(thumbnail, 0, 0, null);</span>
+        }
+<span class="nc" id="L89">        g2.setColor(Theme.HUD_CARD);</span>
+<span class="nc" id="L90">        g2.fill(new Rectangle2D.Float(0, h - NAME_STRIP_HEIGHT, w, NAME_STRIP_HEIGHT));</span>
+<span class="nc" id="L91">        g2.setClip(oldClip);</span>
+
+<span class="nc" id="L93">        g2.setFont(Theme.LABEL);</span>
+<span class="nc" id="L94">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L95">        String name = stadium.getStadiumName();</span>
+<span class="nc" id="L96">        int textX = (w - metrics.stringWidth(name)) / 2;</span>
+<span class="nc" id="L97">        int textY = h - NAME_STRIP_HEIGHT + (NAME_STRIP_HEIGHT - metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">        g2.setColor(selected ? Theme.POWER : Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L99">        g2.drawString(name, textX, textY);</span>
+
+<span class="nc bnc" id="L101" title="All 2 branches missed.">        if (selected) {</span>
+<span class="nc" id="L102">            g2.setColor(Theme.POWER);</span>
+<span class="nc" id="L103">            g2.setStroke(new BasicStroke(4));</span>
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        } else if (hovered) {</span>
+<span class="nc" id="L105">            g2.setColor(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L106">            g2.setStroke(new BasicStroke(2));</span>
+        } else {
+<span class="nc" id="L108">            g2.setColor(Theme.HUD_CARD_BORDER);</span>
+<span class="nc" id="L109">            g2.setStroke(new BasicStroke(1));</span>
+        }
+<span class="nc" id="L111">        g2.draw(card);</span>
+<span class="nc" id="L112">        g2.dispose();</span>
+<span class="nc" id="L113">    }</span>
+
+    /**
+     * Recorta de la imagen del estadio un rectángulo con la proporción de la tarjeta, centrado en
+     * x y con la línea del suelo hacia abajo (gradas arriba, cancha abajo), y lo escala una vez.
+     */
+    private BufferedImage thumbnail(int w, int h) {
+<span class="nc bnc" id="L120" title="All 6 branches missed.">        if (imgThumbnail != null &amp;&amp; imgThumbnail.getWidth() == w &amp;&amp; imgThumbnail.getHeight() == h) {</span>
+<span class="nc" id="L121">            return imgThumbnail;</span>
+        }
+<span class="nc" id="L123">        BufferedImage source = stadium.getImage();</span>
+<span class="nc bnc" id="L124" title="All 2 branches missed.">        if (source == null) {</span>
+<span class="nc" id="L125">            return null;</span>
+        }
+<span class="nc" id="L127">        int srcW = source.getWidth();</span>
+<span class="nc" id="L128">        int srcH = source.getHeight();</span>
+<span class="nc" id="L129">        double aspect = (double) h / w;</span>
+<span class="nc" id="L130">        int cropW = srcW;</span>
+<span class="nc" id="L131">        int cropH = (int) Math.round(srcW * aspect);</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        if (cropH &gt; srcH) {</span>
+<span class="nc" id="L133">            cropH = srcH;</span>
+<span class="nc" id="L134">            cropW = (int) Math.round(srcH / aspect);</span>
+        }
+<span class="nc" id="L136">        int cropX = (srcW - cropW) / 2;</span>
+<span class="nc" id="L137">        int groundRow = (int) Math.round(srcH * stadium.getGroundLine());</span>
+<span class="nc" id="L138">        int cropY = groundRow - (int) Math.round(cropH * GROUND_IN_THUMBNAIL);</span>
+<span class="nc" id="L139">        cropY = Math.max(0, Math.min(cropY, srcH - cropH));</span>
+
+<span class="nc" id="L141">        imgThumbnail = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);</span>
+<span class="nc" id="L142">        Graphics2D g2 = imgThumbnail.createGraphics();</span>
+<span class="nc" id="L143">        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);</span>
+<span class="nc" id="L144">        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);</span>
+<span class="nc" id="L145">        g2.drawImage(source, 0, 0, w, h, cropX, cropY, cropX + cropW, cropY + cropH, null);</span>
+<span class="nc" id="L146">        g2.dispose();</span>
+<span class="nc" id="L147">        return imgThumbnail;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

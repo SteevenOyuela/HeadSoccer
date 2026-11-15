@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CharacterCarousel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CharacterCarousel.java</span></div><h1>CharacterCarousel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javax.swing.AbstractAction;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.Timer;
+
+/**
+ * Carrusel circular de personajes, compartido por la Tienda y el Inventario: una tarjeta destacada
+ * en el centro (~40 % del ancho) y la anterior y la siguiente a los lados, más pequeñas (65 %),
+ * atenuadas y por detrás. Debajo, un punto por tarjeta (del color que diga cada una) y el texto
+ * &quot;3 / 6&quot;. Qué muestra cada tarjeta lo decide su clase ({@link CarouselCard}).
+ * &lt;p&gt;Rota con las flechas, las teclas ← y → (Key Bindings; Enter activa la tarjeta central), la
+ * rueda del mouse y los clics en una tarjeta lateral o en un punto. El deslizamiento dura
+ * {@value #SLIDE_MILLIS} ms con suavizado; si llega otra orden mientras se mueve, se guarda una
+ * sola y se hace al terminar. Las tarjetas muestran la imagen idle del personaje.
+ * &lt;p&gt;El índice vive en {@link CarouselModel}; aquí solo se ubica y se dibuja.
+ */
+public class CharacterCarousel extends JComponent {
+
+    private static final int SLIDE_MILLIS = 250;
+    private static final int FRAME_MILLIS = 15;
+    /** Ancho de la tarjeta central como fracción del ancho del carrusel. */
+    private static final double CENTER_WIDTH = 0.40;
+    /** Tamaño de las laterales respecto de la central. */
+    private static final double SIDE_SCALE = 0.65;
+    /** Distancia entre centros (central → lateral) como fracción del ancho de la central. */
+    private static final double SIDE_SPACING = 0.74;
+    /** Contador cuando la tarjeta central no cuenta (por ejemplo, &quot;+ Tienda&quot;). */
+    private static final String COUNTER_EXTRA = &quot;+&quot;;
+
+<span class="nc" id="L49">    private final CarouselModel model = new CarouselModel(0);</span>
+<span class="nc" id="L50">    private final List&lt;CarouselCard&gt; cards = new ArrayList&lt;&gt;();</span>
+    /** Escucha de clic que el carrusel le puso a cada tarjeta (para quitarla si sale). */
+<span class="nc" id="L52">    private final Map&lt;CarouselCard, MouseListener&gt; clickListeners = new HashMap&lt;&gt;();</span>
+    private final ArrowButton btnPrevious;
+    private final ArrowButton btnNext;
+    private final Timer slideTimer;
+    /** Desplazamiento que falta por recorrer al empezar el deslizamiento (en tarjetas). */
+    private double slideFrom;
+    /** Desplazamiento actual, de {@link #slideFrom} a 0. */
+    private double shift;
+    private long slideStart;
+    /** Una orden que llegó mientras se deslizaba; se ejecuta al terminar. */
+    private Runnable pending;
+    /** Zonas clicables de los puntos (se calculan en doLayout). */
+<span class="nc" id="L64">    private Rectangle[] dotBounds = new Rectangle[0];</span>
+    private int counterX;
+    private int counterBaseline;
+
+<span class="nc" id="L68">    public CharacterCarousel() {</span>
+<span class="nc" id="L69">        setLayout(null);</span>
+<span class="nc" id="L70">        setOpaque(false);</span>
+<span class="nc" id="L71">        btnPrevious = new ArrowButton(-1, &quot;Anterior (←)&quot;);</span>
+<span class="nc" id="L72">        btnNext = new ArrowButton(1, &quot;Siguiente (→)&quot;);</span>
+<span class="nc" id="L73">        btnPrevious.addActionListener(e -&gt; previous());</span>
+<span class="nc" id="L74">        btnNext.addActionListener(e -&gt; next());</span>
+<span class="nc" id="L75">        add(btnPrevious);</span>
+<span class="nc" id="L76">        add(btnNext);</span>
+<span class="nc" id="L77">        slideTimer = new Timer(FRAME_MILLIS, e -&gt; stepSlide());</span>
+<span class="nc" id="L78">        prepareKeyBindings();</span>
+
+<span class="nc" id="L80">        addMouseWheelListener(e -&gt; {</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">            if (e.getWheelRotation() &gt; 0) {</span>
+<span class="nc" id="L82">                next();</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">            } else if (e.getWheelRotation() &lt; 0) {</span>
+<span class="nc" id="L84">                previous();</span>
+            }
+<span class="nc" id="L86">        });</span>
+<span class="nc" id="L87">        addMouseListener(new MouseAdapter() {</span>
+            @Override
+            public void mouseClicked(MouseEvent e) {
+<span class="nc bnc" id="L90" title="All 2 branches missed.">                for (int i = 0; i &lt; dotBounds.length; i++) {</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">                    if (dotBounds[i].contains(e.getPoint())) {</span>
+<span class="nc" id="L92">                        goTo(i);</span>
+<span class="nc" id="L93">                        return;</span>
+                    }
+                }
+<span class="nc" id="L96">            }</span>
+        });
+        // Si la pantalla deja de verse a mitad del deslizamiento, se termina de una vez.
+<span class="nc" id="L99">        addHierarchyListener(e -&gt; {</span>
+<span class="nc bnc" id="L100" title="All 4 branches missed.">            if ((e.getChangeFlags() &amp; HierarchyEvent.SHOWING_CHANGED) != 0 &amp;&amp; !isShowing()) {</span>
+<span class="nc" id="L101">                finishSlide();</span>
+            }
+<span class="nc" id="L103">        });</span>
+<span class="nc" id="L104">    }</span>
+
+    /**
+     * ← → rotan y Enter activa la central, solo mientras este carrusel se ve: la acción queda
+     * deshabilitada si no, así que la tecla no se consume y le llega al carrusel de otra pantalla.
+     */
+    private void prepareKeyBindings() {
+<span class="nc" id="L111">        bindKey(KeyEvent.VK_LEFT, &quot;carruselAnterior&quot;, this::previous);</span>
+<span class="nc" id="L112">        bindKey(KeyEvent.VK_RIGHT, &quot;carruselSiguiente&quot;, this::next);</span>
+<span class="nc" id="L113">        bindKey(KeyEvent.VK_ENTER, &quot;carruselActivar&quot;, () -&gt; {</span>
+<span class="nc" id="L114">            CarouselCard current = getCurrentCard();</span>
+<span class="nc bnc" id="L115" title="All 4 branches missed.">            if (current != null &amp;&amp; !slideTimer.isRunning()) {</span>
+<span class="nc" id="L116">                current.activate();</span>
+            }
+<span class="nc" id="L118">        });</span>
+<span class="nc" id="L119">    }</span>
+
+    private void bindKey(int keyCode, String name, Runnable action) {
+<span class="nc" id="L122">        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(keyCode, 0), name);</span>
+<span class="nc" id="L123">        getActionMap().put(name, new AbstractAction() {</span>
+            @Override
+            public boolean isEnabled() {
+<span class="nc" id="L126">                return isShowing();</span>
+            }
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+<span class="nc" id="L131">                action.run();</span>
+<span class="nc" id="L132">            }</span>
+        });
+<span class="nc" id="L134">    }</span>
+
+    /**
+     * Reemplaza las tarjetas (en orden). Se pueden volver a pasar las mismas tarjetas.
+     * @param startIndex tarjeta que queda en el centro, sin animación
+     */
+    public void setCards(List&lt;? extends CarouselCard&gt; newCards, int startIndex) {
+<span class="nc bnc" id="L141" title="All 2 branches missed.">        for (CarouselCard card : cards) {</span>
+<span class="nc" id="L142">            JComponent component = card.component();</span>
+<span class="nc" id="L143">            component.removeMouseListener(clickListeners.remove(card));</span>
+<span class="nc" id="L144">            remove(component);</span>
+<span class="nc" id="L145">        }</span>
+<span class="nc" id="L146">        cards.clear();</span>
+<span class="nc bnc" id="L147" title="All 2 branches missed.">        for (CarouselCard card : newCards) {</span>
+<span class="nc" id="L148">            cards.add(card);</span>
+<span class="nc" id="L149">            JComponent component = card.component();</span>
+<span class="nc" id="L150">            add(component);</span>
+<span class="nc" id="L151">            MouseListener listener = new MouseAdapter() {</span>
+                @Override
+                public void mouseClicked(MouseEvent e) {
+<span class="nc" id="L154">                    int index = cards.indexOf(card);</span>
+<span class="nc bnc" id="L155" title="All 4 branches missed.">                    if (index &gt;= 0 &amp;&amp; index != model.current()) {</span>
+<span class="nc" id="L156">                        goTo(index);</span>
+                    }
+<span class="nc" id="L158">                }</span>
+            };
+<span class="nc" id="L160">            clickListeners.put(card, listener);</span>
+<span class="nc" id="L161">            component.addMouseListener(listener);</span>
+<span class="nc" id="L162">        }</span>
+<span class="nc" id="L163">        model.setSize(cards.size());</span>
+<span class="nc" id="L164">        showIndex(startIndex);</span>
+<span class="nc" id="L165">    }</span>
+
+    /** Muestra la tarjeta {@code index} en el centro, sin animación. */
+    public void showIndex(int index) {
+<span class="nc" id="L169">        finishSlide();</span>
+<span class="nc" id="L170">        pending = null;</span>
+<span class="nc bnc" id="L171" title="All 4 branches missed.">        if (index &gt;= 0 &amp;&amp; index &lt; model.size()) {</span>
+<span class="nc" id="L172">            model.goTo(index);</span>
+        }
+<span class="nc" id="L174">        doLayout();</span>
+<span class="nc" id="L175">        repaint();</span>
+<span class="nc" id="L176">    }</span>
+
+    public void next() {
+<span class="nc bnc" id="L179" title="All 2 branches missed.">        if (model.size() &gt; 1) {</span>
+<span class="nc" id="L180">            requestRotation(() -&gt; slideTo(model.indexAt(1)));</span>
+        }
+<span class="nc" id="L182">    }</span>
+
+    public void previous() {
+<span class="nc bnc" id="L185" title="All 2 branches missed.">        if (model.size() &gt; 1) {</span>
+<span class="nc" id="L186">            requestRotation(() -&gt; slideTo(model.indexAt(-1)));</span>
+        }
+<span class="nc" id="L188">    }</span>
+
+    /** Rota hasta la tarjeta {@code index}. */
+    public void goTo(int index) {
+<span class="nc bnc" id="L192" title="All 4 branches missed.">        if (index &gt;= 0 &amp;&amp; index &lt; model.size()) {</span>
+<span class="nc" id="L193">            requestRotation(() -&gt; slideTo(index));</span>
+        }
+<span class="nc" id="L195">    }</span>
+
+    /** @return índice de la tarjeta central */
+    public int getCurrentIndex() {
+<span class="nc" id="L199">        return model.current();</span>
+    }
+
+    /** @return tarjeta central, o null si no hay */
+    public CarouselCard getCurrentCard() {
+<span class="nc bnc" id="L204" title="All 2 branches missed.">        return cards.isEmpty() ? null : cards.get(model.current());</span>
+    }
+
+    /** Mientras se desliza, guarda una sola orden más; las demás se ignoran. */
+    private void requestRotation(Runnable rotation) {
+<span class="nc bnc" id="L209" title="All 2 branches missed.">        if (slideTimer.isRunning()) {</span>
+<span class="nc bnc" id="L210" title="All 2 branches missed.">            if (pending == null) {</span>
+<span class="nc" id="L211">                pending = rotation;</span>
+            }
+<span class="nc" id="L213">            return;</span>
+        }
+<span class="nc" id="L215">        rotation.run();</span>
+<span class="nc" id="L216">    }</span>
+
+    private void slideTo(int index) {
+<span class="nc" id="L219">        int distance = model.offsetOf(index);</span>
+<span class="nc bnc" id="L220" title="All 2 branches missed.">        if (distance == 0) {</span>
+<span class="nc" id="L221">            return;</span>
+        }
+<span class="nc" id="L223">        model.goTo(index);</span>
+<span class="nc" id="L224">        slideFrom = distance;</span>
+<span class="nc" id="L225">        shift = distance;</span>
+<span class="nc" id="L226">        slideStart = System.nanoTime();</span>
+<span class="nc bnc" id="L227" title="All 2 branches missed.">        for (CarouselCard card : cards) {</span>
+<span class="nc" id="L228">            card.setLiveResize(true);</span>
+<span class="nc" id="L229">        }</span>
+<span class="nc" id="L230">        slideTimer.start();</span>
+<span class="nc" id="L231">        doLayout();</span>
+<span class="nc" id="L232">        repaint();</span>
+<span class="nc" id="L233">    }</span>
+
+    private void stepSlide() {
+<span class="nc" id="L236">        double t = Math.min(1, (System.nanoTime() - slideStart) / (SLIDE_MILLIS * 1_000_000.0));</span>
+<span class="nc" id="L237">        double eased = 1 - Math.pow(1 - t, 3);</span>
+<span class="nc" id="L238">        shift = slideFrom * (1 - eased);</span>
+<span class="nc bnc" id="L239" title="All 2 branches missed.">        if (t &gt;= 1) {</span>
+<span class="nc" id="L240">            finishSlide();</span>
+<span class="nc" id="L241">            Runnable next = pending;</span>
+<span class="nc" id="L242">            pending = null;</span>
+<span class="nc bnc" id="L243" title="All 2 branches missed.">            if (next != null) {</span>
+<span class="nc" id="L244">                next.run();</span>
+            }
+        }
+<span class="nc" id="L247">        doLayout();</span>
+<span class="nc" id="L248">        repaint();</span>
+<span class="nc" id="L249">    }</span>
+
+    private void finishSlide() {
+<span class="nc" id="L252">        slideTimer.stop();</span>
+<span class="nc" id="L253">        shift = 0;</span>
+<span class="nc bnc" id="L254" title="All 2 branches missed.">        for (CarouselCard card : cards) {</span>
+<span class="nc" id="L255">            card.setLiveResize(false);</span>
+<span class="nc" id="L256">        }</span>
+<span class="nc" id="L257">    }</span>
+
+    /** Ubica las flechas, las tarjetas según su distancia a la central y los puntos. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L262">        int w = getWidth();</span>
+<span class="nc" id="L263">        int h = getHeight();</span>
+<span class="nc bnc" id="L264" title="All 4 branches missed.">        if (w &lt;= 0 || h &lt;= 0) {</span>
+<span class="nc" id="L265">            return;</span>
+        }
+<span class="nc" id="L267">        int dotsHeight = CharacterCard.clamp(Math.round(h * 0.08f), 18, 32);</span>
+<span class="nc" id="L268">        int cardsHeight = h - dotsHeight;</span>
+<span class="nc" id="L269">        int arrowSize = CharacterCard.clamp(Math.round(h * 0.14f), 34, 60);</span>
+<span class="nc" id="L270">        int arrowY = (cardsHeight - arrowSize) / 2;</span>
+<span class="nc" id="L271">        btnPrevious.setBounds(0, arrowY, arrowSize, arrowSize);</span>
+<span class="nc" id="L272">        btnNext.setBounds(w - arrowSize, arrowY, arrowSize, arrowSize);</span>
+<span class="nc bnc" id="L273" title="All 2 branches missed.">        btnPrevious.setVisible(model.size() &gt; 1);</span>
+<span class="nc bnc" id="L274" title="All 2 branches missed.">        btnNext.setVisible(model.size() &gt; 1);</span>
+
+<span class="nc" id="L276">        int centerW = (int) Math.round(w * CENTER_WIDTH);</span>
+<span class="nc" id="L277">        int centerH = cardsHeight;</span>
+<span class="nc" id="L278">        double spacing = centerW * SIDE_SPACING;</span>
+<span class="nc" id="L279">        boolean sliding = slideTimer.isRunning();</span>
+<span class="nc" id="L280">        List&lt;CarouselCard&gt; byDepth = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L281" title="All 2 branches missed.">        for (int i = 0; i &lt; cards.size(); i++) {</span>
+<span class="nc" id="L282">            CarouselCard card = cards.get(i);</span>
+<span class="nc" id="L283">            JComponent component = card.component();</span>
+<span class="nc" id="L284">            double distance = Math.abs(displayOffset(i));</span>
+<span class="nc bnc" id="L285" title="All 6 branches missed.">            boolean visible = sliding ? distance &lt; 2 : distance &lt;= 1;</span>
+<span class="nc" id="L286">            component.setVisible(visible);</span>
+<span class="nc bnc" id="L287" title="All 2 branches missed.">            if (!visible) {</span>
+<span class="nc" id="L288">                continue;</span>
+            }
+<span class="nc" id="L290">            double scale = 1 - (1 - SIDE_SCALE) * Math.min(distance, 1);</span>
+<span class="nc" id="L291">            int cw = (int) Math.round(centerW * scale);</span>
+<span class="nc" id="L292">            int ch = (int) Math.round(centerH * scale);</span>
+<span class="nc" id="L293">            int cx = (int) Math.round(w / 2.0 + displayOffset(i) * spacing);</span>
+<span class="nc" id="L294">            component.setBounds(cx - cw / 2, (cardsHeight - ch) / 2, cw, ch);</span>
+<span class="nc bnc" id="L295" title="All 2 branches missed.">            boolean featured = distance &lt; 0.5;</span>
+<span class="nc" id="L296">            card.setFeatured(featured);</span>
+<span class="nc bnc" id="L297" title="All 2 branches missed.">            card.setDimmed(!featured);</span>
+<span class="nc bnc" id="L298" title="All 2 branches missed.">            component.setCursor(Cursor.getPredefinedCursor(featured ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));</span>
+<span class="nc" id="L299">            component.doLayout();</span>
+<span class="nc" id="L300">            byDepth.add(card);</span>
+        }
+        // Más cerca del centro = más adelante. Las flechas quedan encima de todo.
+<span class="nc" id="L303">        int z = 0;</span>
+<span class="nc" id="L304">        setComponentZOrder(btnPrevious, z++);</span>
+<span class="nc" id="L305">        setComponentZOrder(btnNext, z++);</span>
+<span class="nc" id="L306">        byDepth.sort((a, b) -&gt; Double.compare(Math.abs(displayOffset(cards.indexOf(a))),</span>
+<span class="nc" id="L307">                Math.abs(displayOffset(cards.indexOf(b)))));</span>
+<span class="nc bnc" id="L308" title="All 2 branches missed.">        for (CarouselCard card : byDepth) {</span>
+<span class="nc" id="L309">            setComponentZOrder(card.component(), z++);</span>
+<span class="nc" id="L310">        }</span>
+<span class="nc" id="L311">        layoutDots(w, cardsHeight, dotsHeight);</span>
+<span class="nc" id="L312">    }</span>
+
+    /** @return posición de la tarjeta {@code index} respecto del centro (fraccionaria al deslizar) */
+    private double displayOffset(int index) {
+<span class="nc" id="L316">        return model.offsetOf(index) + shift;</span>
+    }
+
+    private Font counterFont() {
+<span class="nc" id="L320">        return CharacterCard.font(Font.BOLD, CharacterCard.clamp(Math.round(getHeight() * 0.05f), 11, 18));</span>
+    }
+
+    private void layoutDots(int w, int top, int height) {
+<span class="nc" id="L324">        int n = cards.size();</span>
+<span class="nc" id="L325">        int dot = CharacterCard.clamp(Math.round(height * 0.42f), 8, 14);</span>
+<span class="nc" id="L326">        int gap = dot;</span>
+<span class="nc" id="L327">        FontMetrics metrics = getFontMetrics(counterFont());</span>
+<span class="nc" id="L328">        int textGap = 2 * gap;</span>
+<span class="nc" id="L329">        int total = n * dot + Math.max(0, n - 1) * gap + textGap + metrics.stringWidth(counterText());</span>
+<span class="nc" id="L330">        int x = (w - total) / 2;</span>
+<span class="nc" id="L331">        int y = top + (height - dot) / 2;</span>
+<span class="nc bnc" id="L332" title="All 2 branches missed.">        if (dotBounds.length != n) {</span>
+<span class="nc" id="L333">            dotBounds = new Rectangle[n];</span>
+<span class="nc bnc" id="L334" title="All 2 branches missed.">            for (int i = 0; i &lt; n; i++) {</span>
+<span class="nc" id="L335">                dotBounds[i] = new Rectangle();</span>
+            }
+        }
+<span class="nc bnc" id="L338" title="All 2 branches missed.">        for (int i = 0; i &lt; n; i++) {</span>
+            // La zona clicable es un poco más grande que el punto.
+<span class="nc" id="L340">            dotBounds[i].setBounds(x - gap / 2, y - gap / 2, dot + gap, dot + gap);</span>
+<span class="nc" id="L341">            x += dot + gap;</span>
+        }
+<span class="nc" id="L343">        counterX = x - gap + textGap;</span>
+<span class="nc" id="L344">        counterBaseline = top + (height - metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc" id="L345">    }</span>
+
+    /** &quot;3 / 7&quot; sobre las tarjetas que cuentan; &quot;+&quot; si la central no cuenta. */
+    private String counterText() {
+<span class="nc" id="L349">        int counted = 0;</span>
+<span class="nc" id="L350">        int position = 0;</span>
+<span class="nc bnc" id="L351" title="All 2 branches missed.">        for (int i = 0; i &lt; cards.size(); i++) {</span>
+<span class="nc bnc" id="L352" title="All 2 branches missed.">            if (cards.get(i).countsInCounter()) {</span>
+<span class="nc" id="L353">                counted++;</span>
+<span class="nc bnc" id="L354" title="All 2 branches missed.">                if (i &lt;= model.current()) {</span>
+<span class="nc" id="L355">                    position = counted;</span>
+                }
+            }
+        }
+<span class="nc" id="L359">        CarouselCard current = getCurrentCard();</span>
+<span class="nc bnc" id="L360" title="All 4 branches missed.">        if (current != null &amp;&amp; !current.countsInCounter()) {</span>
+<span class="nc" id="L361">            return COUNTER_EXTRA + &quot; / &quot; + counted;</span>
+        }
+<span class="nc" id="L363">        return position + &quot; / &quot; + counted;</span>
+    }
+
+    /** Puntos indicadores y contador (las tarjetas y flechas se pintan como hijos). */
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L369">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L370">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L371">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc bnc" id="L372" title="All 4 branches missed.">        for (int i = 0; i &lt; dotBounds.length &amp;&amp; i &lt; cards.size(); i++) {</span>
+<span class="nc" id="L373">            Rectangle zone = dotBounds[i];</span>
+<span class="nc bnc" id="L374" title="All 2 branches missed.">            boolean current = i == model.current();</span>
+<span class="nc" id="L375">            int pad = zone.width / 4;</span>
+<span class="nc" id="L376">            int size = zone.width - 2 * pad;</span>
+<span class="nc bnc" id="L377" title="All 2 branches missed.">            int grow = current ? Math.max(2, size / 4) : 0;</span>
+<span class="nc" id="L378">            int x = zone.x + pad - grow;</span>
+<span class="nc" id="L379">            int y = zone.y + pad - grow;</span>
+<span class="nc" id="L380">            int d = size + 2 * grow;</span>
+<span class="nc" id="L381">            g2.setColor(cards.get(i).dotColor());</span>
+<span class="nc" id="L382">            g2.fillOval(x, y, d, d);</span>
+<span class="nc bnc" id="L383" title="All 2 branches missed.">            if (current) {</span>
+<span class="nc" id="L384">                g2.setColor(Theme.POWER);</span>
+<span class="nc" id="L385">                g2.drawOval(x - 1, y - 1, d + 1, d + 1);</span>
+<span class="nc" id="L386">                g2.drawOval(x - 2, y - 2, d + 3, d + 3);</span>
+            }
+        }
+<span class="nc" id="L389">        g2.setFont(counterFont());</span>
+<span class="nc" id="L390">        g2.setColor(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L391">        g2.drawString(counterText(), counterX, counterBaseline);</span>
+<span class="nc" id="L392">        g2.dispose();</span>
+<span class="nc" id="L393">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

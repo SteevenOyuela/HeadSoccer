@@ -210,8 +210,8 @@ public class HeadSoccerHealthTest {
 
     @Test
     public void shouldNotDamageOpponentWhenTheKickHitsTheBall() throws DOPOSoccerException {
-        Player kicker = playerOnGround(2, 400, new PlayerStats());
-        Player opponent = playerOnGround(1, 400 + Player.BASE_WIDTH + 4, new PlayerStats());
+        Player kicker = playerOnGround(1, 400, new PlayerStats());
+        Player opponent = playerOnGround(2, 400 + Player.BASE_WIDTH + 4, new PlayerStats());
         Soccer ball = new Soccer();
         ball.resetPosition(400 + Player.BASE_WIDTH + Soccer.RADIUS, groundY - Soccer.RADIUS);
 
@@ -227,8 +227,8 @@ public class HeadSoccerHealthTest {
         int[] kicks = { 1, 5, 10 };
         for (int kick : kicks) {
             PlayerStats kickerStats = stats(1, 1, kick, 1);
-            Player kicker = playerOnGround(2, 400, kickerStats);
-            Player opponent = playerOnGround(1, 400 + Player.BASE_WIDTH + 4, new PlayerStats());
+            Player kicker = playerOnGround(1, 400, kickerStats);
+            Player opponent = playerOnGround(2, 400 + Player.BASE_WIDTH + 4, new PlayerStats());
             Soccer farBall = new Soccer();
             farBall.resetPosition(100, groundY - Soccer.RADIUS);
 
@@ -241,8 +241,8 @@ public class HeadSoccerHealthTest {
 
     @Test
     public void shouldNotDamageOpponentOutOfReach() throws DOPOSoccerException {
-        Player kicker = playerOnGround(2, 400, new PlayerStats());
-        Player distant = playerOnGround(1, 400 + Player.BASE_WIDTH + 200, new PlayerStats());
+        Player kicker = playerOnGround(1, 400, new PlayerStats());
+        Player distant = playerOnGround(2, 400 + Player.BASE_WIDTH + 200, new PlayerStats());
 
         kicker.kick(null, distant);
 
@@ -251,8 +251,8 @@ public class HeadSoccerHealthTest {
 
     @Test
     public void shouldKnockOutOpponentWhenKicksBringHealthToZero() throws DOPOSoccerException {
-        Player kicker = playerOnGround(2, 400, stats(1, 1, 10, 1));
-        Player opponent = playerOnGround(1, 400 + Player.BASE_WIDTH + 4, new PlayerStats());
+        Player kicker = playerOnGround(1, 400, stats(1, 1, 10, 1));
+        Player opponent = playerOnGround(2, 400 + Player.BASE_WIDTH + 4, new PlayerStats());
 
         for (int i = 0; i < 5; i++) {
             kicker.kick(null, opponent);
@@ -272,7 +272,7 @@ public class HeadSoccerHealthTest {
         float[][] velocity = new float[2][];
         int[] kicks = { 1, 10 };
         for (int i = 0; i < kicks.length; i++) {
-            Player kicker = playerOnGround(2, 400, stats(1, 1, kicks[i], 1));
+            Player kicker = playerOnGround(1, 400, stats(1, 1, kicks[i], 1));
             Soccer ball = new Soccer();
             ball.resetPosition(400 + Player.BASE_WIDTH + Soccer.RADIUS, groundY - Soccer.RADIUS);
             kicker.kick(ball, null);

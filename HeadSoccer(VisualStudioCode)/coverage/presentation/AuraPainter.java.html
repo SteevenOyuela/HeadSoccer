@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuraPainter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">AuraPainter.java</span></div><h1>AuraPainter.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.Stroke;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+
+/**
+ * Aura del poder activo, distinta por país en su FORMA (no solo en el color). Se dibuja DETRÁS del
+ * personaje, alrededor de su silueta ({@code body}), en coordenadas del dominio y animada con el
+ * reloj real:
+ * &lt;ul&gt;
+ * &lt;li&gt;Colombia: destellos amarillos, azules y rojos que suben alrededor del cuerpo.&lt;/li&gt;
+ * &lt;li&gt;Corea del Sur: llama azul ondulante que rodea la silueta.&lt;/li&gt;
+ * &lt;li&gt;Camerún: crepitar eléctrico, rayitos quebrados que aparecen y desaparecen.&lt;/li&gt;
+ * &lt;li&gt;Nigeria: tres anillos verdes que giran a distintas alturas.&lt;/li&gt;
+ * &lt;li&gt;Estados Unidos: dos copias fantasma del personaje (las dibuja {@link CharacterSprite},
+ * que tiene la imagen); aquí solo un resplandor tenue.&lt;/li&gt;
+ * &lt;li&gt;Alemania: lenguas de fuego que suben, con brasas.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * No crea fuentes, gradientes ni imágenes en cada cuadro: reutiliza sus formas y los colores en
+ * caché de {@link FxPalette}. Solo se usa en el hilo de Swing.
+ */
+final class AuraPainter {
+
+    private static final int SPARKLES = 12;
+    private static final int FLAME_POINTS = 32;
+    private static final int BOLTS = 6;
+    private static final long BOLT_REFRESH_NANOS = 70_000_000L;
+    private static final int FIRE_TONGUES = 7;
+    private static final int EMBERS = 8;
+<span class="nc" id="L35">    private static final Stroke RING_STROKE = new BasicStroke(2.5f);</span>
+<span class="nc" id="L36">    private static final Stroke BOLT_GLOW = new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);</span>
+<span class="nc" id="L37">    private static final Stroke BOLT_CORE = new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);</span>
+<span class="nc" id="L38">    private static final Color WHITE = Color.WHITE;</span>
+<span class="nc" id="L39">    private static final Color FIRE_YELLOW = new Color(0xFDE047);</span>
+
+<span class="nc" id="L41">    private static final Path2D.Float PATH = new Path2D.Float();</span>
+<span class="nc" id="L42">    private static final Ellipse2D.Float ELLIPSE = new Ellipse2D.Float();</span>
+
+    private AuraPainter() {
+    }
+
+    /** Dibuja el aura del país alrededor de {@code body} (la caja de la imagen del personaje). */
+    static void draw(Graphics2D g2, PowerVisual visual, Rectangle body, long nanoTime) {
+<span class="nc" id="L49">        double t = FxPalette.seconds(nanoTime);</span>
+<span class="nc" id="L50">        Stroke oldStroke = g2.getStroke();</span>
+<span class="nc bnc" id="L51" title="All 7 branches missed.">        switch (visual) {</span>
+            case COLOMBIA:
+<span class="nc" id="L53">                drawSparkles(g2, visual, body, t);</span>
+<span class="nc" id="L54">                break;</span>
+            case SOUTH_KOREA:
+<span class="nc" id="L56">                drawBlueFlame(g2, visual, body, t);</span>
+<span class="nc" id="L57">                break;</span>
+            case CAMEROON:
+<span class="nc" id="L59">                drawCrackle(g2, visual, body, nanoTime);</span>
+<span class="nc" id="L60">                break;</span>
+            case NIGERIA:
+<span class="nc" id="L62">                drawRings(g2, visual, body, t);</span>
+<span class="nc" id="L63">                break;</span>
+            case UNITED_STATES:
+<span class="nc" id="L65">                glow(g2, visual.getPrimary(), body, 70, 1.5f);</span>
+<span class="nc" id="L66">                break;</span>
+            case GERMANY:
+<span class="nc" id="L68">                drawFire(g2, visual, body, t);</span>
+<span class="nc" id="L69">                break;</span>
+            default:
+                // País nuevo sin aura propia todavía: un resplandor de sus dos colores.
+<span class="nc" id="L72">                glow(g2, visual.getSecondary(), body, 70, 1.6f);</span>
+<span class="nc" id="L73">                glow(g2, visual.getPrimary(), body, 110, 1.3f);</span>
+        }
+<span class="nc" id="L75">        g2.setStroke(oldStroke);</span>
+<span class="nc" id="L76">    }</span>
+
+    /** Resplandor elíptico suave (fondo de algunas auras). */
+    private static void glow(Graphics2D g2, Color color, Rectangle body, int alpha, float size) {
+<span class="nc" id="L80">        float w = body.width * size;</span>
+<span class="nc" id="L81">        float h = body.height * size * 0.9f;</span>
+<span class="nc" id="L82">        g2.setColor(FxPalette.alpha(color, alpha));</span>
+<span class="nc" id="L83">        ELLIPSE.setFrame(body.getCenterX() - w / 2, body.getCenterY() - h / 2, w, h);</span>
+<span class="nc" id="L84">        g2.fill(ELLIPSE);</span>
+<span class="nc" id="L85">    }</span>
+
+    /** Colombia: destellos tricolor que nacen a los pies y suben alrededor del cuerpo. */
+    private static void drawSparkles(Graphics2D g2, PowerVisual visual, Rectangle body, double t) {
+<span class="nc" id="L89">        glow(g2, visual.getPrimary(), body, 45, 1.4f);</span>
+<span class="nc" id="L90">        float bottom = body.y + body.height;</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">        for (int i = 0; i &lt; SPARKLES; i++) {</span>
+<span class="nc" id="L92">            float phase = FxPalette.fraction(t * 0.7 + i / (double) SPARKLES);</span>
+<span class="nc" id="L93">            float side = (FxPalette.hash(i * 31 + 7) - 0.5f) * body.width * 1.5f;</span>
+<span class="nc" id="L94">            float x = (float) (body.getCenterX() + side + Math.sin(t * 3 + i) * 4);</span>
+<span class="nc" id="L95">            float y = bottom - phase * body.height * 1.3f;</span>
+<span class="nc" id="L96">            float radius = 2.5f + 4f * (1 - phase);</span>
+<span class="nc bnc" id="L97" title="All 4 branches missed.">            Color color = i % 3 == 0 ? visual.getPrimary() : i % 3 == 1 ? visual.getSecondary() : visual.getAccent();</span>
+<span class="nc" id="L98">            g2.setColor(FxPalette.alpha(color, Math.round(255 * (1 - phase))));</span>
+<span class="nc" id="L99">            ParticleSystem.fourPointStar(PATH, x, y, radius);</span>
+<span class="nc" id="L100">            g2.fill(PATH);</span>
+        }
+<span class="nc" id="L102">    }</span>
+
+    /** Corea del Sur: llama azul que rodea la silueta, con lenguas que ondulan hacia arriba. */
+    private static void drawBlueFlame(Graphics2D g2, PowerVisual visual, Rectangle body, double t) {
+<span class="nc" id="L106">        fillFlameShape(g2, body, t, 1.0f, FxPalette.alpha(visual.getPrimary(), 120));</span>
+<span class="nc" id="L107">        fillFlameShape(g2, body, t + 0.4, 0.82f, FxPalette.alpha(visual.getSecondary(), 130));</span>
+<span class="nc" id="L108">    }</span>
+
+    private static void fillFlameShape(Graphics2D g2, Rectangle body, double t, float size, Color color) {
+<span class="nc" id="L111">        float cx = (float) body.getCenterX();</span>
+<span class="nc" id="L112">        float cy = (float) body.getCenterY();</span>
+<span class="nc" id="L113">        float rx = body.width * 0.78f * size;</span>
+<span class="nc" id="L114">        float ry = body.height * 0.62f * size;</span>
+<span class="nc" id="L115">        PATH.reset();</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        for (int i = 0; i &lt; FLAME_POINTS; i++) {</span>
+<span class="nc" id="L117">            double angle = i * 2 * Math.PI / FLAME_POINTS;</span>
+<span class="nc" id="L118">            double up = Math.max(0, -Math.sin(angle));</span>
+<span class="nc" id="L119">            double wave = 1 + 0.06 * Math.sin(7 * angle - t * 6)</span>
+<span class="nc" id="L120">                    + 0.32 * up * up * (0.6 + 0.4 * Math.sin(5 * angle + t * 9));</span>
+<span class="nc" id="L121">            float x = (float) (cx + Math.cos(angle) * rx * wave);</span>
+<span class="nc" id="L122">            float y = (float) (cy + Math.sin(angle) * ry * wave);</span>
+<span class="nc bnc" id="L123" title="All 2 branches missed.">            if (i == 0) {</span>
+<span class="nc" id="L124">                PATH.moveTo(x, y);</span>
+            } else {
+<span class="nc" id="L126">                PATH.lineTo(x, y);</span>
+            }
+        }
+<span class="nc" id="L129">        PATH.closePath();</span>
+<span class="nc" id="L130">        g2.setColor(color);</span>
+<span class="nc" id="L131">        g2.fill(PATH);</span>
+<span class="nc" id="L132">    }</span>
+
+    /** Camerún: chisporroteo de rayitos quebrados alrededor del cuerpo que aparecen y desaparecen. */
+    private static void drawCrackle(Graphics2D g2, PowerVisual visual, Rectangle body, long nanoTime) {
+<span class="nc" id="L136">        glow(g2, visual.getSecondary(), body, 70, 1.5f);</span>
+<span class="nc" id="L137">        int bucket = (int) (nanoTime / BOLT_REFRESH_NANOS);</span>
+<span class="nc" id="L138">        float cx = (float) body.getCenterX();</span>
+<span class="nc" id="L139">        float cy = (float) body.getCenterY();</span>
+<span class="nc" id="L140">        float rx = body.width * 0.62f;</span>
+<span class="nc" id="L141">        float ry = body.height * 0.55f;</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        for (int b = 0; b &lt; BOLTS; b++) {</span>
+<span class="nc" id="L143">            int seed = bucket * 97 + b * 13;</span>
+<span class="nc bnc" id="L144" title="All 2 branches missed.">            if (FxPalette.hash(seed) &lt; 0.3f) {</span>
+<span class="nc" id="L145">                continue; // este rayito &quot;se apagó&quot; en este instante</span>
+            }
+<span class="nc" id="L147">            double angle = FxPalette.hash(seed + 1) * 2 * Math.PI;</span>
+<span class="nc" id="L148">            float x = (float) (cx + Math.cos(angle) * rx);</span>
+<span class="nc" id="L149">            float y = (float) (cy + Math.sin(angle) * ry);</span>
+<span class="nc" id="L150">            jaggedLine(PATH, x, y, (float) Math.cos(angle), (float) Math.sin(angle), 16, 4, seed);</span>
+<span class="nc" id="L151">            g2.setStroke(BOLT_GLOW);</span>
+<span class="nc" id="L152">            g2.setColor(FxPalette.alpha(visual.getSecondary(), 200));</span>
+<span class="nc" id="L153">            g2.draw(PATH);</span>
+<span class="nc" id="L154">            g2.setStroke(BOLT_CORE);</span>
+<span class="nc" id="L155">            g2.setColor(visual.getPrimary());</span>
+<span class="nc" id="L156">            g2.draw(PATH);</span>
+        }
+<span class="nc" id="L158">    }</span>
+
+    /**
+     * Llena {@code path} con una línea quebrada de {@code segments} tramos que sale de (x, y) en la
+     * dirección (dx, dy) y mide unos {@code length} px; los quiebres salen de {@code seed}.
+     */
+    static void jaggedLine(Path2D.Float path, float x, float y, float dx, float dy, float length, int segments,
+            int seed) {
+<span class="nc" id="L166">        path.reset();</span>
+<span class="nc" id="L167">        path.moveTo(x, y);</span>
+<span class="nc" id="L168">        float step = length / segments;</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">        for (int s = 1; s &lt;= segments; s++) {</span>
+<span class="nc" id="L170">            float side = (FxPalette.hash(seed * 7 + s) - 0.5f) * step * 1.6f;</span>
+<span class="nc" id="L171">            x += dx * step - dy * side;</span>
+<span class="nc" id="L172">            y += dy * step + dx * side;</span>
+<span class="nc" id="L173">            path.lineTo(x, y);</span>
+        }
+<span class="nc" id="L175">    }</span>
+
+    /** Nigeria: tres anillos verdes que giran, cada uno a su altura y en sentido alterno. */
+    private static void drawRings(Graphics2D g2, PowerVisual visual, Rectangle body, double t) {
+<span class="nc" id="L179">        float cx = (float) body.getCenterX();</span>
+<span class="nc" id="L180">        float rx = body.width * 0.82f;</span>
+<span class="nc" id="L181">        float ry = rx * 0.26f;</span>
+<span class="nc" id="L182">        float[] heights = { 0.25f, 0.55f, 0.85f };</span>
+<span class="nc" id="L183">        g2.setStroke(RING_STROKE);</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">        for (int r = 0; r &lt; heights.length; r++) {</span>
+<span class="nc" id="L185">            float y = body.y + body.height * heights[r];</span>
+<span class="nc" id="L186">            g2.setColor(FxPalette.alpha(visual.getPrimary(), 170));</span>
+<span class="nc" id="L187">            ELLIPSE.setFrame(cx - rx, y - ry, rx * 2, ry * 2);</span>
+<span class="nc" id="L188">            g2.draw(ELLIPSE);</span>
+<span class="nc bnc" id="L189" title="All 2 branches missed.">            double speed = (r % 2 == 0 ? 1 : -1) * (3.5 + r);</span>
+<span class="nc bnc" id="L190" title="All 2 branches missed.">            for (int k = 0; k &lt; 3; k++) {</span>
+<span class="nc" id="L191">                double angle = t * speed + k * 2 * Math.PI / 3;</span>
+<span class="nc" id="L192">                float px = (float) (cx + Math.cos(angle) * rx);</span>
+<span class="nc" id="L193">                float py = (float) (y + Math.sin(angle) * ry);</span>
+<span class="nc bnc" id="L194" title="All 2 branches missed.">                boolean front = Math.sin(angle) &gt; 0;</span>
+<span class="nc bnc" id="L195" title="All 2 branches missed.">                float dot = front ? 3.5f : 2.2f;</span>
+<span class="nc bnc" id="L196" title="All 2 branches missed.">                g2.setColor(front ? WHITE : FxPalette.alpha(visual.getPrimary(), 220));</span>
+<span class="nc" id="L197">                ELLIPSE.setFrame(px - dot, py - dot, dot * 2, dot * 2);</span>
+<span class="nc" id="L198">                g2.fill(ELLIPSE);</span>
+            }
+        }
+<span class="nc" id="L201">    }</span>
+
+    /** Alemania: lenguas de fuego que suben desde los pies y por los lados, con brasas. */
+    private static void drawFire(Graphics2D g2, PowerVisual visual, Rectangle body, double t) {
+<span class="nc" id="L205">        glow(g2, visual.getSecondary(), body, 50, 1.4f);</span>
+<span class="nc" id="L206">        float bottom = body.y + body.height;</span>
+<span class="nc bnc" id="L207" title="All 2 branches missed.">        for (int i = 0; i &lt; FIRE_TONGUES; i++) {</span>
+<span class="nc" id="L208">            float x = body.x - body.width * 0.15f + body.width * 1.3f * i / (FIRE_TONGUES - 1);</span>
+<span class="nc" id="L209">            float edge = Math.abs(i - (FIRE_TONGUES - 1) / 2f) / ((FIRE_TONGUES - 1) / 2f);</span>
+<span class="nc" id="L210">            float flicker = (float) (0.5 + 0.5 * Math.sin(t * 11 + i * 1.7));</span>
+<span class="nc" id="L211">            float height = body.height * (0.55f + 0.45f * edge) * (0.7f + 0.45f * flicker);</span>
+<span class="nc" id="L212">            float width = body.width * 0.32f;</span>
+<span class="nc" id="L213">            flameTongue(PATH, x, bottom, width, height);</span>
+<span class="nc" id="L214">            g2.setColor(FxPalette.alpha(visual.getSecondary(), 170));</span>
+<span class="nc" id="L215">            g2.fill(PATH);</span>
+<span class="nc" id="L216">            flameTongue(PATH, x, bottom, width * 0.55f, height * 0.65f);</span>
+<span class="nc" id="L217">            g2.setColor(FxPalette.alpha(visual.getPrimary(), 200));</span>
+<span class="nc" id="L218">            g2.fill(PATH);</span>
+        }
+<span class="nc bnc" id="L220" title="All 2 branches missed.">        for (int i = 0; i &lt; EMBERS; i++) {</span>
+<span class="nc" id="L221">            float phase = FxPalette.fraction(t * 0.9 + i / (double) EMBERS);</span>
+<span class="nc" id="L222">            float x = (float) (body.getCenterX() + (FxPalette.hash(i * 17 + 3) - 0.5f) * body.width * 1.4f</span>
+<span class="nc" id="L223">                    + Math.sin(t * 4 + i) * 3);</span>
+<span class="nc" id="L224">            float y = bottom - phase * body.height * 1.4f;</span>
+<span class="nc" id="L225">            float r = 2f * (1 - phase) + 1;</span>
+<span class="nc bnc" id="L226" title="All 2 branches missed.">            g2.setColor(FxPalette.alpha(i % 2 == 0 ? FIRE_YELLOW : visual.getPrimary(), Math.round(255 * (1 - phase))));</span>
+<span class="nc" id="L227">            ELLIPSE.setFrame(x - r, y - r, r * 2, r * 2);</span>
+<span class="nc" id="L228">            g2.fill(ELLIPSE);</span>
+        }
+<span class="nc" id="L230">    }</span>
+
+    /** Llena {@code path} con una lengua de fuego (gota invertida) con base en (x, baseY). */
+    static void flameTongue(Path2D.Float path, float x, float baseY, float width, float height) {
+<span class="nc" id="L234">        path.reset();</span>
+<span class="nc" id="L235">        path.moveTo(x - width / 2, baseY);</span>
+<span class="nc" id="L236">        path.quadTo(x - width / 2, baseY - height * 0.55f, x, baseY - height);</span>
+<span class="nc" id="L237">        path.quadTo(x + width / 2, baseY - height * 0.55f, x + width / 2, baseY);</span>
+<span class="nc" id="L238">        path.closePath();</span>
+<span class="nc" id="L239">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

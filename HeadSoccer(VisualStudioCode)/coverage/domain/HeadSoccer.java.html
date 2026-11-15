@@ -1,0 +1,1268 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HeadSoccer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">HeadSoccer.java</span></div><h1>HeadSoccer.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Fachada del dominio POOBSoccer. La capa de presentación solo se comunica con esta clase.
+ */
+public class HeadSoccer {
+
+    /** Modalidades disponibles. */
+    public static final String MODALITY_PVP = &quot;PvsP&quot;;
+    public static final String MODALITY_PVM = &quot;PvsM&quot;;
+
+    /** Tipos de partido. */
+    public static final String MATCH_BY_TIME = Match.BY_TIME;
+    public static final String MATCH_BY_GOALS = Match.BY_GOALS;
+    /** Valores por defecto del parámetro del partido: 1 minuto, o 3 goles para ganar. */
+    public static final int DEFAULT_MATCH_MINUTES = 1;
+    public static final int DEFAULT_GOAL_LIMIT = 3;
+    /** Metas de goles permitidas en un partido por goles. */
+<span class="fc" id="L26">    public static final int[] GOAL_LIMITS = { 3, 5, 7 };</span>
+
+    /** Perfiles de comportamiento de la máquina (Jugador vs Máquina). */
+<span class="fc" id="L29">    public static final String[] AI_PROFILES = {</span>
+        ClumsyBrain.PROFILE, OffensiveBrain.PROFILE, DefensiveBrain.PROFILE, ExpertBrain.PROFILE
+    };
+    /** Balones disponibles; el primero es el de por defecto. */
+    public static final String BALL_SOCCER = Soccer.TYPE;
+    public static final String BALL_BASKET = Basket.TYPE;
+    public static final String BALL_BOMB = Bomb.TYPE;
+<span class="fc" id="L36">    public static final String[] BALL_TYPES = { BALL_SOCCER, BALL_BASKET, BALL_BOMB };</span>
+    public static final String DEFAULT_BALL_TYPE = BALL_SOCCER;
+
+    /** Nombre que lleva la máquina en el HUD. */
+    public static final String MACHINE_NAME = &quot;Máquina&quot;;
+
+    /**
+     * Catálogo de estadios. Todos comparten la geometría de la cancha; cambia la ambientación.
+     * La presentación asocia cada nombre con su imagen de fondo.
+     */
+<span class="fc" id="L46">    public static final String[] STADIUM_NAMES = {</span>
+        &quot;Estadio Amazónico&quot;, &quot;Estadio Futuro&quot;, &quot;Estadio Super&quot;, &quot;Templo del Torneo&quot;,
+        &quot;Estadio Prehistórico&quot;, &quot;Estadio Cafetero&quot;, &quot;Estadio Marioverso&quot;, &quot;Estadio Magos&quot;
+    };
+<span class="fc" id="L50">    public static final String DEFAULT_STADIUM = STADIUM_NAMES[0];</span>
+    /** Caja de colisión de un jugador con escala 1.0, para que la vista dibuje a la misma medida. */
+    public static final int PLAYER_BASE_WIDTH = Player.BASE_WIDTH;
+    public static final int PLAYER_BASE_HEIGHT = Player.BASE_HEIGHT;
+
+    /**
+     * Catálogo de personajes. El id es interno (sin tildes ni espacios); el nombre es el que se
+     * muestra. La presentación asocia cada id con sus imágenes; el dominio no conoce rutas.
+     */
+<span class="fc" id="L59">    public static final String[] CHARACTER_IDS = {</span>
+        &quot;AlvaroUribe&quot;, &quot;Aurelio&quot;, &quot;BettyLaFea&quot;, &quot;DiomedesDiaz&quot;, &quot;ElManEsJerman&quot;,
+        &quot;Feid&quot;, &quot;LuisAlfonso&quot;, &quot;PabloEscobar&quot;, &quot;PadreDiegoJaramillo&quot;,&quot;PedroElEscamoso&quot;, &quot;PibeValderrama&quot;, &quot;RigobertoUran&quot;, &quot;Shakira&quot;, &quot;Westcol&quot;
+    };
+<span class="fc" id="L63">    public static final String[] CHARACTER_NAMES = {</span>
+        &quot;Álvaro Uribe&quot;, &quot;Aurelio&quot;, &quot;Betty La Fea&quot;, &quot;Diomedes Díaz&quot;, &quot;El Man Es German&quot;, &quot;Feid&quot;,
+        &quot;Luis Alfonso&quot;, &quot;Pablo Escobar&quot;, &quot;Padre Diego Jaramillo&quot;, &quot;Pedro El Escamoso&quot;, &quot;Pibe Valderrama&quot;, &quot;Rigoberto Urán&quot;, &quot;Shakira&quot;, &quot;Westcol&quot;
+    };
+    /** Precios de la tienda (0 = personaje base, que todo perfil tiene desde el inicio). */
+    public static final int PRICE_AURELIO = 300;
+    public static final int PRICE_LUIS_ALFONSO = 350;
+    public static final int PRICE_SHAKIRA = 400;
+    public static final int PRICE_PEDRO_EL_ESCAMOSO = 450;
+    public static final int PRICE_PADRE_DIEGO_JARAMILLO = 475;
+    public static final int PRICE_WESTCOL = 500;
+    public static final int PRICE_BETTY_LA_FEA = 535;
+    public static final int PRICE_EL_MAN_ES_JERMAN = 550;
+    public static final int PRICE_FEID = 575;
+    public static final int PRICE_DIOMEDES_DIAZ = 600;
+    public static final int PRICE_PABLO_ESCOBAR = 650;
+
+    /** Precio de cada personaje de {@link #CHARACTER_IDS}, en la misma posición. */
+<span class="fc" id="L81">    public static final int[] CHARACTER_PRICES = {</span>
+        0, PRICE_AURELIO, PRICE_BETTY_LA_FEA, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_JERMAN, PRICE_FEID,
+        PRICE_LUIS_ALFONSO, PRICE_PABLO_ESCOBAR, PRICE_PADRE_DIEGO_JARAMILLO, PRICE_PEDRO_EL_ESCAMOSO, 0, 0, PRICE_SHAKIRA, PRICE_WESTCOL
+    };
+    /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje); es base. */
+<span class="fc" id="L86">    public static final String DEFAULT_CHARACTER_ID = CHARACTER_IDS[0];</span>
+
+    /**
+     * Países disponibles, en el orden en que se muestran en los selectores. Cada país tiene su
+     * tiro de poder en {@link #COUNTRY_SKILLS}, en la misma posición (Anexo 1 más Colombia y
+     * Alemania). Para agregar un país: su nombre aquí y su {@link Skill} en la misma posición.
+     */
+<span class="fc" id="L93">    public static final String[] COUNTRIES = {</span>
+        &quot;Colombia&quot;, &quot;Corea del Sur&quot;, &quot;Camerún&quot;, &quot;Nigeria&quot;, &quot;Estados Unidos&quot;, &quot;Alemania&quot;
+    };
+    /** Tiro de poder de cada país de {@link #COUNTRIES} (instancias sin estado, compartidas). */
+<span class="fc" id="L97">    public static final Skill[] COUNTRY_SKILLS = {</span>
+        new Shrink(), new BlueAura(), new Lightning(), new Tornado(), new Illusion(), new FireBall()
+    };
+
+    /**
+     * Nombres de los efectos de los tiros de poder, para que la presentación los reconozca (por
+     * ejemplo, para elegir la pose o el tinte) sin depender de las clases de efecto.
+     */
+    public static final String EFFECT_PUSH = Push.NAME;
+    public static final String EFFECT_ELECTROCUTED = Electrocuted.NAME;
+    public static final String EFFECT_UNCONSCIOUS = Unconscious.NAME;
+    public static final String EFFECT_CONFUSION = Confusion.NAME;
+    public static final String EFFECT_SHRUNK = Shrunk.NAME;
+    public static final String EFFECT_BURNED = Burned.NAME;
+
+    /** Tipos de golpe ({@link #getLastHitKind}). */
+    public static final String HIT_KICK = Match.HIT_KICK;
+    public static final String HIT_POWER_SHOT = Match.HIT_POWER_SHOT;
+    public static final String HIT_BURN = Match.HIT_BURN;
+
+    /** Nombres y países por defecto cuando no se eligen en la selección de jugadores. */
+    public static final String DEFAULT_PLAYER1_NAME = &quot;Jugador 1&quot;;
+    public static final String DEFAULT_PLAYER2_NAME = &quot;Jugador 2&quot;;
+    public static final String DEFAULT_PLAYER1_COUNTRY = &quot;Colombia&quot;;
+    public static final String DEFAULT_PLAYER2_COUNTRY = &quot;Corea del Sur&quot;;
+
+    /** Monedas que recibe el usuario registrado (Jugador 1) según el resultado del partido. */
+    public static final int COINS_FOR_WIN = 100;
+    public static final int COINS_FOR_DRAW = 25;
+    public static final int COINS_FOR_LOSS = 25;
+
+    /** Estadísticas que el Jugador 1 mejora con monedas (arreglos paralelos, en este orden). */
+    public static final String STAT_SPEED = &quot;SPEED&quot;;
+    public static final String STAT_JUMP = &quot;JUMP&quot;;
+    public static final String STAT_KICK = &quot;KICK&quot;;
+    public static final String STAT_SURVIVAL = &quot;SURVIVAL&quot;;
+<span class="fc" id="L133">    public static final String[] STAT_IDS = { STAT_SPEED, STAT_JUMP, STAT_KICK, STAT_SURVIVAL };</span>
+<span class="fc" id="L134">    public static final String[] STAT_NAMES = { &quot;Velocidad&quot;, &quot;Salto&quot;, &quot;Patada&quot;, &quot;Vida&quot; };</span>
+    /** Nivel máximo de una estadística. */
+    public static final int STAT_MAX_LEVEL = PlayerStats.MAX_STAT;
+    /** Lo que da {@link #getUpgradePrice} cuando la estadística ya está en el máximo. */
+    public static final int UPGRADE_PRICE_MAXED = PlayerStats.UPGRADE_PRICE_MAXED;
+    /** Ganador de un partido empatado (o aún sin terminar). */
+    public static final int NO_WINNER = Match.NO_WINNER;
+
+    private Match currentMatch;
+    private Profile activeProfile;
+    private List&lt;Stadium&gt; availableStadiums;
+    /** Evita pagar dos veces el resultado de un mismo partido. */
+    private boolean resultRecorded;
+    private int lastCoinsEarned;
+    /** El último partido terminado ya estaba pagado (se abrió de un archivo y se jugó otra vez). */
+    private boolean lastResultAlreadyPaid;
+    /** Sorteo del personaje y el país de la máquina en Jugador vs Máquina. */
+    private final Random random;
+    /** Archivo de guardado de los perfiles; null = no se guarda nada (pruebas). */
+    private ProfileStore profileStore;
+
+    public HeadSoccer() {
+<span class="fc" id="L156">        this(new Random());</span>
+<span class="fc" id="L157">    }</span>
+
+    /**
+     * @param random generador con el que se sortean el personaje y el país de la máquina
+     *               (con semilla fija, el sorteo es reproducible en pruebas)
+     */
+<span class="fc" id="L163">    public HeadSoccer(Random random) {</span>
+<span class="fc" id="L164">        this.random = random;</span>
+<span class="fc" id="L165">        activeProfile = new Profile(&quot;Jugador&quot;, DEFAULT_PLAYER1_COUNTRY, 0, 0);</span>
+<span class="fc" id="L166">        availableStadiums = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        for (String name : STADIUM_NAMES) {</span>
+<span class="fc" id="L168">            availableStadiums.add(new Stadium(name, 0.85f));</span>
+        }
+<span class="fc" id="L170">        currentMatch = null;</span>
+<span class="fc" id="L171">    }</span>
+
+    /**
+     * Registra al usuario que jugará como Jugador 1 en todas las partidas. Empieza con 0 monedas
+     * y 0 victorias; durante la sesión el perfil conserva lo que gane en cada partido.
+     * @param username nombre del usuario; se recortan los espacios de los extremos
+     * @param country  país favorito; si es vacío se usa {@link #DEFAULT_PLAYER1_COUNTRY}
+     * @throws DOPOSoccerException INVALID_USERNAME si el nombre es nulo o vacío; INVALID_COUNTRY
+     *         si el país no está en {@link #COUNTRIES}
+     */
+    public void registerProfile(String username, String country) throws DOPOSoccerException {
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        if (isBlank(username)) {</span>
+<span class="fc" id="L183">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_USERNAME);</span>
+        }
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        String favoriteCountry = isBlank(country) ? DEFAULT_PLAYER1_COUNTRY : country;</span>
+<span class="fc" id="L186">        requireCountryIndex(favoriteCountry);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        Profile saved = profileStore != null ? profileStore.find(username) : null;</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        if (saved != null) {</span>
+<span class="fc" id="L189">            saved.setCountry(favoriteCountry);</span>
+<span class="fc" id="L190">            activeProfile = saved;</span>
+        } else {
+<span class="fc" id="L192">            activeProfile = new Profile(username.trim(), favoriteCountry, 0, 0);</span>
+        }
+<span class="fc" id="L194">        saveProfile();</span>
+<span class="fc" id="L195">    }</span>
+
+    /**
+     * @return true si hay un perfil guardado con ese nombre (sin distinguir mayúsculas), que
+     *         {@link #registerProfile} recuperaría; false sin archivo de guardado o con el nombre vacío
+     */
+    public boolean hasSavedProfile(String username) {
+<span class="fc bfc" id="L202" title="All 6 branches covered.">        return profileStore != null &amp;&amp; !isBlank(username) &amp;&amp; profileStore.find(username) != null;</span>
+    }
+
+    /**
+     * Activa el archivo de guardado: desde ahora, registrarse con un nombre ya guardado recupera
+     * ese perfil (monedas, victorias, estadísticas y personajes), y el perfil se guarda al
+     * registrarse, al terminar cada partido y en cada compra. Sin llamar a este método (como en
+     * las pruebas) no se lee ni se escribe ningún archivo.
+     * @param path ruta del archivo; la elige la presentación (el dominio no conoce carpetas)
+     */
+    public void useProfilesFile(String path) {
+<span class="fc" id="L213">        profileStore = new ProfileStore(new File(path));</span>
+<span class="fc" id="L214">    }</span>
+
+    /**
+     * Guarda el perfil activo si hay archivo de guardado. Un fallo de escritura no interrumpe el
+     * juego: el perfil sigue en memoria y se vuelve a intentar en el próximo guardado.
+     */
+    private void saveProfile() {
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        if (profileStore == null) {</span>
+<span class="fc" id="L222">            return;</span>
+        }
+        try {
+<span class="fc" id="L225">            profileStore.save(activeProfile);</span>
+<span class="nc" id="L226">        } catch (DOPOSoccerException e) {</span>
+            // Sin disco disponible se sigue jugando con el perfil en memoria.
+<span class="nc" id="L228">            Log.record(&quot;HeadSoccer.saveProfile&quot;, e);</span>
+<span class="fc" id="L229">        }</span>
+<span class="fc" id="L230">    }</span>
+
+    // ---------- Tienda e inventario ----------
+
+    /** @return monedas del usuario registrado (Jugador 1) */
+    public int getCoins() {
+<span class="fc" id="L236">        return activeProfile.getCoins();</span>
+    }
+
+    /**
+     * @return precio del personaje en la tienda (0 si es base)
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     */
+    public static int getCharacterPrice(String characterId) throws DOPOSoccerException {
+<span class="fc" id="L244">        return CHARACTER_PRICES[requireCharacterIndex(characterId)];</span>
+    }
+
+    /**
+     * @return true si el personaje es base (precio 0): todo perfil lo tiene desde el inicio
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     */
+    public static boolean isCharacterBase(String characterId) throws DOPOSoccerException {
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        return getCharacterPrice(characterId) == 0;</span>
+    }
+
+    /** @return ids de los personajes base, en orden de catálogo */
+    static List&lt;String&gt; getBaseCharacterIds() {
+<span class="fc" id="L257">        List&lt;String&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        for (int i = 0; i &lt; CHARACTER_IDS.length; i++) {</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">            if (CHARACTER_PRICES[i] == 0) {</span>
+<span class="fc" id="L260">                ids.add(CHARACTER_IDS[i]);</span>
+            }
+        }
+<span class="fc" id="L263">        return ids;</span>
+    }
+
+    /** @return true si el usuario registrado tiene el personaje (false si el id no existe) */
+    public boolean isCharacterOwned(String characterId) {
+<span class="fc" id="L268">        return activeProfile.ownsCharacter(characterId);</span>
+    }
+
+    /** @return ids de los personajes que se venden (precio mayor que 0), en orden de catálogo */
+    public static String[] getShopCharacterIds() {
+<span class="fc" id="L273">        List&lt;String&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        for (int i = 0; i &lt; CHARACTER_IDS.length; i++) {</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">            if (CHARACTER_PRICES[i] &gt; 0) {</span>
+<span class="fc" id="L276">                ids.add(CHARACTER_IDS[i]);</span>
+            }
+        }
+<span class="fc" id="L279">        return ids.toArray(new String[0]);</span>
+    }
+
+    /** @return ids de los personajes que tiene el usuario registrado, en orden de catálogo */
+    public String[] getOwnedCharacterIds() {
+<span class="fc" id="L284">        List&lt;String&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L285" title="All 2 branches covered.">        for (String id : CHARACTER_IDS) {</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">            if (activeProfile.ownsCharacter(id)) {</span>
+<span class="fc" id="L287">                ids.add(id);</span>
+            }
+        }
+<span class="fc" id="L290">        return ids.toArray(new String[0]);</span>
+    }
+
+    /**
+     * @return personajes que se pueden elegir en la selección: los del usuario registrado, que
+     *         valen para el Jugador 1 y también para el Jugador 2 entre dos jugadores (la máquina
+     *         los sortea entre todo el catálogo)
+     */
+    public String[] getSelectableCharacterIds() {
+<span class="fc" id="L299">        return getOwnedCharacterIds();</span>
+    }
+
+    /**
+     * Compra un personaje de la tienda con las monedas del usuario registrado y guarda el perfil.
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo;
+     *         CHARACTER_NOT_FOR_SALE si es base; CHARACTER_ALREADY_OWNED si ya lo tiene;
+     *         NOT_ENOUGH_COINS (el mensaje dice cuánto falta) si no alcanzan las monedas
+     */
+    public void buyCharacter(String characterId) throws DOPOSoccerException {
+<span class="fc" id="L309">        int price = getCharacterPrice(characterId);</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">        if (price == 0) {</span>
+<span class="fc" id="L311">            throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_NOT_FOR_SALE);</span>
+        }
+<span class="fc" id="L313">        activeProfile.buyCharacter(characterId, price);</span>
+<span class="fc" id="L314">        saveProfile();</span>
+<span class="fc" id="L315">    }</span>
+
+    // ---------- Mejora de estadísticas (Fase 6) ----------
+
+    /**
+     * @param statId uno de {@link #STAT_IDS}
+     * @return nivel actual (1 a {@value PlayerStats#MAX_STAT}) de la estadística del Jugador 1
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public int getStatLevel(String statId) throws DOPOSoccerException {
+<span class="fc" id="L325">        return activeProfile.getStats().get(requireStat(statId));</span>
+    }
+
+    /**
+     * @return precio de subir un punto la estadística, o {@link #UPGRADE_PRICE_MAXED} si ya está
+     *         en el máximo (ver {@link PlayerStats#getUpgradePrice})
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public int getUpgradePrice(String statId) throws DOPOSoccerException {
+<span class="fc" id="L334">        return activeProfile.getStats().getUpgradePrice(requireStat(statId));</span>
+    }
+
+    /**
+     * @return true si la estadística no está en el máximo y al Jugador 1 le alcanzan las monedas
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public boolean canUpgradeStat(String statId) throws DOPOSoccerException {
+<span class="fc" id="L342">        int price = getUpgradePrice(statId);</span>
+<span class="fc bfc" id="L343" title="All 4 branches covered.">        return price != UPGRADE_PRICE_MAXED &amp;&amp; activeProfile.getCoins() &gt;= price;</span>
+    }
+
+    /**
+     * Sube un punto la estadística del Jugador 1 con sus monedas y guarda el perfil. Vale para los
+     * partidos nuevos: el partido en curso conserva la copia de las estadísticas con que empezó.
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística; STAT_AT_MAX si ya está en
+     *         el máximo; NOT_ENOUGH_COINS (el mensaje dice cuánto falta) si no alcanzan las monedas
+     */
+    public void upgradeStat(String statId) throws DOPOSoccerException {
+<span class="fc" id="L353">        PlayerStats.Stat stat = requireStat(statId);</span>
+<span class="fc" id="L354">        activeProfile.upgradeStat(stat, activeProfile.getStats().getUpgradePrice(stat));</span>
+<span class="fc" id="L355">        saveProfile();</span>
+<span class="fc" id="L356">    }</span>
+
+    /**
+     * Valor que se ve en juego antes y después de la mejora: velocidad (px/s), impulso de salto,
+     * daño de patada o vida máxima, con las fórmulas de {@link PlayerStats}.
+     * @return { actual, siguiente }; en el máximo, los dos son iguales
+     * @throws DOPOSoccerException INVALID_STAT si no es una estadística
+     */
+    public int[] getStatPreview(String statId) throws DOPOSoccerException {
+<span class="fc" id="L365">        PlayerStats.Stat stat = requireStat(statId);</span>
+<span class="fc" id="L366">        PlayerStats current = activeProfile.getStats();</span>
+<span class="fc" id="L367">        PlayerStats next = current.copy();</span>
+<span class="fc bfc" id="L368" title="All 2 branches covered.">        if (next.canUpgrade(stat)) {</span>
+<span class="fc" id="L369">            next.upgrade(stat);</span>
+        }
+<span class="fc" id="L371">        return new int[] { statValue(current, stat), statValue(next, stat) };</span>
+    }
+
+    /** Valor en juego de la estadística (ver {@link #getStatPreview}). */
+    private static int statValue(PlayerStats stats, PlayerStats.Stat stat) {
+<span class="fc bfc" id="L376" title="All 4 branches covered.">        switch (stat) {</span>
+            case SPEED:
+<span class="fc" id="L378">                return Math.round(Character.BASE_SPEED * stats.getSpeedMultiplier());</span>
+            case JUMP:
+<span class="fc" id="L380">                return Math.round(Character.BASE_JUMP_FORCE * stats.getJumpMultiplier());</span>
+            case KICK:
+<span class="fc" id="L382">                return stats.getKickDamage();</span>
+            default:
+<span class="fc" id="L384">                return stats.getMaxHealth();</span>
+        }
+    }
+
+    /** @throws DOPOSoccerException INVALID_STAT si el id no está en {@link #STAT_IDS} */
+    private static PlayerStats.Stat requireStat(String statId) throws DOPOSoccerException {
+<span class="fc bfc" id="L390" title="All 2 branches covered.">        for (PlayerStats.Stat stat : PlayerStats.Stat.values()) {</span>
+<span class="fc bfc" id="L391" title="All 2 branches covered.">            if (stat.name().equals(statId)) {</span>
+<span class="fc" id="L392">                return stat;</span>
+            }
+        }
+<span class="fc" id="L395">        throw new DOPOSoccerException(DOPOSoccerException.INVALID_STAT);</span>
+    }
+
+    /**
+     * @throws DOPOSoccerException CHARACTER_NOT_OWNED si el usuario registrado no tiene el
+     *         personaje (los ids ya se validaron contra el catálogo)
+     */
+    private void requireOwnedCharacter(String characterId) throws DOPOSoccerException {
+<span class="fc bfc" id="L403" title="All 2 branches covered.">        if (!activeProfile.ownsCharacter(characterId)) {</span>
+<span class="fc" id="L404">            throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_NOT_OWNED);</span>
+        }
+<span class="fc" id="L406">    }</span>
+
+    /**
+     * Crea un partido con los valores por defecto del tipo elegido (1 minuto o 3 goles),
+     * jugadores por defecto y sin perfil de máquina.
+     * @throws DOPOSoccerException si la configuración no es válida (ver {@link #validateMatchSettings})
+     */
+    public void createNewMatch(String modality, String matchType, String stadiumName) throws DOPOSoccerException {
+<span class="fc bfc" id="L414" title="All 2 branches covered.">        int target = MATCH_BY_GOALS.equals(matchType) ? DEFAULT_GOAL_LIMIT : DEFAULT_MATCH_MINUTES;</span>
+<span class="fc" id="L415">        createNewMatch(modality, null, matchType, target, DEFAULT_PLAYER1_NAME, DEFAULT_PLAYER1_COUNTRY,</span>
+                DEFAULT_PLAYER2_NAME, DEFAULT_PLAYER2_COUNTRY, stadiumName);
+<span class="fc" id="L417">    }</span>
+
+    /**
+     * Crea e inicia un nuevo partido con toda la configuración elegida, el balón por defecto y
+     * el personaje por defecto ({@link #DEFAULT_CHARACTER_ID}) para ambos jugadores.
+     * @param aiProfile   perfil de la máquina; obligatorio solo en {@link #MODALITY_PVM}
+     * @param targetValue minutos de juego (por tiempo) o goles para ganar (por goles)
+     * @throws DOPOSoccerException si la configuración no es válida (ver {@link #validateMatchSettings}),
+     *         o CHARACTER_NOT_SELECTED si el estadio es vacío o no existe
+     */
+    public void createNewMatch(String modality, String aiProfile, String matchType, int targetValue,
+            String player1Name, String player1Country, String player2Name, String player2Country,
+            String stadiumName) throws DOPOSoccerException {
+<span class="fc" id="L430">        createNewMatch(modality, aiProfile, matchType, targetValue, player1Name, player1Country,</span>
+                player2Name, player2Country, stadiumName, DEFAULT_BALL_TYPE);
+<span class="fc" id="L432">    }</span>
+
+    /**
+     * Igual que el anterior, eligiendo además el balón del partido. Ambos jugadores usan el
+     * personaje por defecto ({@link #DEFAULT_CHARACTER_ID}).
+     * @param ballType uno de {@link #BALL_TYPES}
+     * @throws DOPOSoccerException INVALID_BALL_TYPE si el balón no es uno de {@link #BALL_TYPES},
+     *         además de los errores de configuración del partido
+     */
+    public void createNewMatch(String modality, String aiProfile, String matchType, int targetValue,
+            String player1Name, String player1Country, String player2Name, String player2Country,
+            String stadiumName, String ballType) throws DOPOSoccerException {
+<span class="fc" id="L444">        createNewMatch(modality, aiProfile, matchType, targetValue, player1Name, player1Country,</span>
+                DEFAULT_CHARACTER_ID, player2Name, player2Country, DEFAULT_CHARACTER_ID, stadiumName, ballType);
+<span class="fc" id="L446">    }</span>
+
+    /**
+     * Crea e inicia un partido con toda la configuración, incluido el personaje de cada jugador.
+     * Cada personaje toma las estadísticas de su jugador, el país que eligió y el tiro de poder
+     * de ese país ({@link #COUNTRY_SKILLS}).
+     * &lt;p&gt;En Jugador vs Máquina el usuario solo elige el perfil de la máquina: su nombre es
+     * {@link #MACHINE_NAME} y su personaje y su país se sortean entre {@link #CHARACTER_IDS} y
+     * {@link #COUNTRIES} (pueden coincidir con los del jugador 1). Los datos del jugador 2 que
+     * se reciban en esa modalidad se ignoran.
+     * @param player1CharacterId id del catálogo ({@link #CHARACTER_IDS}) del jugador 1
+     * @param player2CharacterId id del catálogo del jugador 2; ignorado contra la máquina
+     * @throws DOPOSoccerException INVALID_CHARACTER si algún id no está en el catálogo,
+     *         INVALID_COUNTRY si algún país no está en {@link #COUNTRIES}, CHARACTER_NOT_OWNED si
+     *         el J1 (o el J2 entre dos jugadores) elige un personaje que el usuario registrado no
+     *         tiene ({@link #getSelectableCharacterIds}), además de los errores
+     *         de configuración del partido y del balón
+     */
+    public void createNewMatch(String modality, String aiProfile, String matchType, int targetValue,
+            String player1Name, String player1Country, String player1CharacterId,
+            String player2Name, String player2Country, String player2CharacterId,
+            String stadiumName, String ballType) throws DOPOSoccerException {
+<span class="fc" id="L468">        validateMatchSettings(modality, aiProfile, matchType, targetValue);</span>
+<span class="fc" id="L469">        Ball ball = createBall(ballType);</span>
+<span class="pc bpc" id="L470" title="1 of 2 branches missed.">        Stadium stadium = isBlank(stadiumName) ? null : findStadium(stadiumName);</span>
+<span class="pc bpc" id="L471" title="1 of 2 branches missed.">        if (stadium == null) {</span>
+<span class="nc" id="L472">            throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_NOT_SELECTED);</span>
+        }
+<span class="fc" id="L474">        boolean againstMachine = MODALITY_PVM.equals(modality);</span>
+<span class="fc bfc" id="L475" title="All 2 branches covered.">        String machineProfile = againstMachine ? aiProfile : null;</span>
+        // Las estadísticas son del jugador: el J1 usa las de su perfil; el J2 y la máquina, las
+        // iniciales (todo en 1) por ahora.
+<span class="fc" id="L478">        Character character1 = createCharacter(player1CharacterId, player1Name, player1Country,</span>
+<span class="fc" id="L479">                activeProfile.getStats());</span>
+<span class="fc bfc" id="L480" title="All 2 branches covered.">        Character character2 = againstMachine</span>
+<span class="fc" id="L481">                ? createCharacter(randomItem(CHARACTER_IDS), MACHINE_NAME, randomItem(COUNTRIES), new PlayerStats())</span>
+<span class="fc" id="L482">                : createCharacter(player2CharacterId, player2Name, player2Country, new PlayerStats());</span>
+        // El J1 solo usa sus personajes; el J2 (entre dos jugadores) elige entre los mismos. La
+        // máquina sortea entre todo el catálogo, comprado o no.
+<span class="fc" id="L485">        requireOwnedCharacter(player1CharacterId);</span>
+<span class="fc bfc" id="L486" title="All 2 branches covered.">        if (!againstMachine) {</span>
+<span class="fc" id="L487">            requireOwnedCharacter(player2CharacterId);</span>
+        }
+<span class="fc" id="L489">        currentMatch = new Match(modality, machineProfile, matchType, targetValue, stadium, character1, character2,</span>
+                ball);
+<span class="fc bfc" id="L491" title="All 2 branches covered.">        if (againstMachine) {</span>
+<span class="fc" id="L492">            currentMatch.setMachineBrain(createMachineBrain(machineProfile, random));</span>
+        }
+<span class="fc" id="L494">        currentMatch.startMatch();</span>
+<span class="fc" id="L495">        resultRecorded = false;</span>
+<span class="fc" id="L496">        lastResultAlreadyPaid = false;</span>
+<span class="fc" id="L497">        lastCoinsEarned = 0;</span>
+<span class="fc" id="L498">    }</span>
+
+    /**
+     * Fábrica de cerebros de la máquina: uno por perfil, en el mismo orden que {@link #AI_PROFILES}.
+     * @param random generador del cerebro (el mismo de la fachada, para que todo sea reproducible)
+     * @throws DOPOSoccerException INVALID_AI_PROFILE si el perfil no es uno de {@link #AI_PROFILES}
+     */
+    public static MachineBrain createMachineBrain(String profile, Random random) throws DOPOSoccerException {
+<span class="fc bfc" id="L506" title="All 5 branches covered.">        switch (indexOf(AI_PROFILES, profile)) {</span>
+            case 0:
+<span class="fc" id="L508">                return new ClumsyBrain(random);</span>
+            case 1:
+<span class="fc" id="L510">                return new OffensiveBrain(random);</span>
+            case 2:
+<span class="fc" id="L512">                return new DefensiveBrain(random);</span>
+            case 3:
+<span class="fc" id="L514">                return new ExpertBrain(random);</span>
+            default:
+<span class="fc" id="L516">                throw new DOPOSoccerException(DOPOSoccerException.INVALID_AI_PROFILE);</span>
+        }
+    }
+
+    /**
+     * Valida la configuración de un partido sin crearlo, para avisar al usuario antes de seguir.
+     * @throws DOPOSoccerException
+     *         CHARACTER_NOT_SELECTED si la modalidad es vacía o desconocida;
+     *         INVALID_AI_PROFILE si es Jugador vs Máquina y el perfil no es uno de {@link #AI_PROFILES};
+     *         INVALID_MATCH_PARAMETER si el tipo de partido no existe o el parámetro es 0 o negativo;
+     *         INVALID_GOAL_LIMIT si es por goles y la meta no es una de {@link #GOAL_LIMITS}
+     */
+    public void validateMatchSettings(String modality, String aiProfile, String matchType, int targetValue)
+            throws DOPOSoccerException {
+<span class="fc bfc" id="L530" title="All 4 branches covered.">        if (!MODALITY_PVP.equals(modality) &amp;&amp; !MODALITY_PVM.equals(modality)) {</span>
+<span class="fc" id="L531">            throw new DOPOSoccerException(DOPOSoccerException.CHARACTER_NOT_SELECTED);</span>
+        }
+<span class="fc bfc" id="L533" title="All 4 branches covered.">        if (MODALITY_PVM.equals(modality) &amp;&amp; !contains(AI_PROFILES, aiProfile)) {</span>
+<span class="fc" id="L534">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_AI_PROFILE);</span>
+        }
+<span class="pc bpc" id="L536" title="1 of 4 branches missed.">        boolean knownType = MATCH_BY_TIME.equals(matchType) || MATCH_BY_GOALS.equals(matchType);</span>
+<span class="pc bpc" id="L537" title="2 of 4 branches missed.">        if (!knownType || targetValue &lt;= 0) {</span>
+<span class="nc" id="L538">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_MATCH_PARAMETER);</span>
+        }
+<span class="pc bpc" id="L540" title="1 of 4 branches missed.">        if (MATCH_BY_GOALS.equals(matchType) &amp;&amp; !isAllowedGoalLimit(targetValue)) {</span>
+<span class="nc" id="L541">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_GOAL_LIMIT);</span>
+        }
+<span class="fc" id="L543">    }</span>
+
+    /**
+     * @return personaje del catálogo (solo apariencia) controlado por {@code playerName}, con el
+     *         país elegido, el tiro de poder de ese país y las estadísticas de ese jugador
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo;
+     *         INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    private static Character createCharacter(String characterId, String playerName, String country,
+            PlayerStats stats) throws DOPOSoccerException {
+<span class="fc" id="L553">        requireCharacterIndex(characterId);</span>
+<span class="fc" id="L554">        Skill skill = COUNTRY_SKILLS[requireCountryIndex(country)];</span>
+<span class="fc" id="L555">        return new Character(characterId, playerName, country, stats, skill);</span>
+    }
+
+    /**
+     * @return nombre del tiro de poder del país (por ejemplo &quot;Rayo&quot; para Camerún)
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountrySkillName(String country) throws DOPOSoccerException {
+<span class="fc" id="L563">        return COUNTRY_SKILLS[requireCountryIndex(country)].getName();</span>
+    }
+
+    /**
+     * @return DañoTiro del tiro de poder del país (antes del multiplicadorKick)
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static int getCountryShotDamage(String country) throws DOPOSoccerException {
+<span class="fc" id="L571">        return COUNTRY_SKILLS[requireCountryIndex(country)].getShotDamage();</span>
+    }
+
+    /**
+     * @return cómo sale el tiro de poder del país (por ejemplo &quot;Recto, cubierto de electricidad&quot;)
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountryShotDescription(String country) throws DOPOSoccerException {
+<span class="nc" id="L579">        return COUNTRY_SKILLS[requireCountryIndex(country)].getShotDescription();</span>
+    }
+
+    /**
+     * @return nombre del efecto que causa el tiro del país (uno de los EFFECT_*)
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountryEffectName(String country) throws DOPOSoccerException {
+<span class="fc" id="L587">        return COUNTRY_SKILLS[requireCountryIndex(country)].createEffect().getName();</span>
+    }
+
+    /**
+     * @return segundos que dura el efecto del tiro del país
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static float getCountryEffectDuration(String country) throws DOPOSoccerException {
+<span class="fc" id="L595">        return COUNTRY_SKILLS[requireCountryIndex(country)].createEffect().getDuration();</span>
+    }
+
+    /**
+     * @return qué le pasa al rival golpeado por el tiro del país, en una frase corta
+     * @throws DOPOSoccerException INVALID_COUNTRY si el país no está en {@link #COUNTRIES}
+     */
+    public static String getCountryEffectDescription(String country) throws DOPOSoccerException {
+<span class="nc" id="L603">        return COUNTRY_SKILLS[requireCountryIndex(country)].createEffect().getDescription();</span>
+    }
+
+    private static int requireCountryIndex(String country) throws DOPOSoccerException {
+<span class="fc bfc" id="L607" title="All 2 branches covered.">        for (int i = 0; i &lt; COUNTRIES.length; i++) {</span>
+<span class="fc bfc" id="L608" title="All 2 branches covered.">            if (COUNTRIES[i].equals(country)) {</span>
+<span class="fc" id="L609">                return i;</span>
+            }
+        }
+<span class="fc" id="L612">        throw new DOPOSoccerException(DOPOSoccerException.INVALID_COUNTRY);</span>
+    }
+
+    /**
+     * @return nombre visible del personaje (con tildes y espacios)
+     * @throws DOPOSoccerException INVALID_CHARACTER si el id no está en el catálogo
+     */
+    public static String getCharacterName(String characterId) throws DOPOSoccerException {
+<span class="fc" id="L620">        return CHARACTER_NAMES[requireCharacterIndex(characterId)];</span>
+    }
+
+    private String randomItem(String[] values) {
+<span class="fc" id="L624">        return values[random.nextInt(values.length)];</span>
+    }
+
+    private static int requireCharacterIndex(String characterId) throws DOPOSoccerException {
+<span class="fc" id="L628">        int index = characterIndex(characterId);</span>
+<span class="fc bfc" id="L629" title="All 2 branches covered.">        if (index &lt; 0) {</span>
+<span class="fc" id="L630">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_CHARACTER);</span>
+        }
+<span class="fc" id="L632">        return index;</span>
+    }
+
+    private static int characterIndex(String characterId) {
+<span class="fc bfc" id="L636" title="All 2 branches covered.">        for (int i = 0; i &lt; CHARACTER_IDS.length; i++) {</span>
+<span class="fc bfc" id="L637" title="All 2 branches covered.">            if (CHARACTER_IDS[i].equals(characterId)) {</span>
+<span class="fc" id="L638">                return i;</span>
+            }
+        }
+<span class="fc" id="L641">        return -1;</span>
+    }
+
+    /**
+     * @return el balón del tipo pedido
+     * @throws DOPOSoccerException INVALID_BALL_TYPE si el tipo no existe
+     */
+    private static Ball createBall(String ballType) throws DOPOSoccerException {
+<span class="fc bfc" id="L649" title="All 2 branches covered.">        if (BALL_SOCCER.equals(ballType)) {</span>
+<span class="fc" id="L650">            return new Soccer();</span>
+        }
+<span class="fc bfc" id="L652" title="All 2 branches covered.">        if (BALL_BASKET.equals(ballType)) {</span>
+<span class="fc" id="L653">            return new Basket();</span>
+        }
+<span class="fc bfc" id="L655" title="All 2 branches covered.">        if (BALL_BOMB.equals(ballType)) {</span>
+<span class="fc" id="L656">            return new Bomb();</span>
+        }
+<span class="fc" id="L658">        throw new DOPOSoccerException(DOPOSoccerException.INVALID_BALL_TYPE);</span>
+    }
+
+    /** @return nombres de los estadios del catálogo, en orden */
+    public String[] getAvailableStadiumNames() {
+<span class="nc" id="L663">        String[] names = new String[availableStadiums.size()];</span>
+<span class="nc bnc" id="L664" title="All 2 branches missed.">        for (int i = 0; i &lt; names.length; i++) {</span>
+<span class="nc" id="L665">            names[i] = availableStadiums.get(i).getNombre();</span>
+        }
+<span class="nc" id="L667">        return names;</span>
+    }
+
+    /** @return nombre del estadio del partido en curso, o el estadio por defecto si no hay partido */
+    public String getCurrentStadiumName() {
+<span class="fc" id="L672">        return currentStadium().getNombre();</span>
+    }
+
+    /** @return tipo del partido en curso ({@link #MATCH_BY_TIME} o {@link #MATCH_BY_GOALS}), o null */
+    public String getMatchType() {
+<span class="pc bpc" id="L677" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getMatchType() : null;</span>
+    }
+
+    /** @return goles para ganar si el partido en curso es por goles; 0 en otro caso */
+    public int getTargetGoals() {
+<span class="nc bnc" id="L682" title="All 2 branches missed.">        return currentMatch != null ? currentMatch.getTargetGoals() : 0;</span>
+    }
+
+    /** @return perfil de la máquina del partido en curso, o null si no hay máquina */
+    public String getAIProfile() {
+<span class="nc bnc" id="L687" title="All 2 branches missed.">        return currentMatch != null ? currentMatch.getAIProfile() : null;</span>
+    }
+
+    /**
+     * Desplaza horizontalmente a un jugador.
+     * @param playerId  1 o 2
+     * @param direction -1 izquierda, 1 derecha, 0 detenerse
+     * @throws DOPOSoccerException MATCH_PAUSED si el partido está en pausa, PLAYER_STUNNED si está aturdido
+     */
+    public void movePlayer(int playerId, int direction) throws DOPOSoccerException {
+<span class="fc" id="L697">        Player player = activePlayer(playerId);</span>
+<span class="fc bfc" id="L698" title="All 2 branches covered.">        if (player != null) {</span>
+<span class="fc" id="L699">            player.move(direction);</span>
+        }
+<span class="fc" id="L701">    }</span>
+
+    /**
+     * Hace saltar a un jugador si está en el suelo.
+     * @throws DOPOSoccerException MATCH_PAUSED si el partido está en pausa, PLAYER_STUNNED si está aturdido
+     */
+    public void jumpPlayer(int playerId) throws DOPOSoccerException {
+<span class="fc" id="L708">        Player player = activePlayer(playerId);</span>
+<span class="fc bfc" id="L709" title="All 2 branches covered.">        if (player != null) {</span>
+<span class="fc" id="L710">            player.jump();</span>
+        }
+<span class="fc" id="L712">    }</span>
+
+    /**
+     * Patada del jugador hacia donde mira (ver {@link Player#kick}). No hace nada si no hay
+     * partido, si ya terminó o si al jugador lo maneja la máquina. Antes se revisa si un tiro de
+     * poder del rival ya le está pegando en el cuerpo: así la patada no borra la marca sin daño.
+     * @throws DOPOSoccerException MATCH_PAUSED si el partido está en pausa, PLAYER_STUNNED si está aturdido
+     */
+    public void playerKick(int playerId) throws DOPOSoccerException {
+<span class="fc" id="L721">        Player player = activePlayer(playerId);</span>
+<span class="fc bfc" id="L722" title="All 2 branches covered.">        if (player != null) {</span>
+<span class="fc" id="L723">            currentMatch.kickBy(playerId);</span>
+        }
+<span class="fc" id="L725">    }</span>
+
+    /**
+     * Activa el poder del jugador (ver {@link Player#activatePower}). No hace nada si no hay
+     * partido, si ya terminó o si al jugador lo maneja la máquina.
+     * @throws DOPOSoccerException MATCH_PAUSED si el partido está en pausa; PLAYER_STUNNED,
+     *         POWER_ALREADY_ACTIVE o POWER_NOT_READY según el estado del jugador
+     */
+    public void activatePower(int playerId) throws DOPOSoccerException {
+<span class="fc" id="L734">        Player player = activePlayer(playerId);</span>
+<span class="fc bfc" id="L735" title="All 2 branches covered.">        if (player != null) {</span>
+<span class="fc" id="L736">            player.activatePower();</span>
+        }
+<span class="fc" id="L738">    }</span>
+
+    /** @return caja del balón, o un rectángulo vacío si no hay partido */
+    public Rectangle getBallBounds() {
+<span class="pc bpc" id="L742" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getBall().getBounds() : new Rectangle();</span>
+    }
+
+    /** @return tipo del balón del partido en curso (uno de {@link #BALL_TYPES}), o null */
+    public String getBallType() {
+<span class="pc bpc" id="L747" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getBall().getType() : null;</span>
+    }
+
+    /** @return segundos que faltan para que explote la bomba, o -1 si el balón no es una bomba */
+    public float getBallFuseTime() {
+<span class="pc bpc" id="L752" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getBall().getFuseTimeRemaining() : -1.0f;</span>
+    }
+
+    /** @return true justo después de que el jugador patea (para la animación del guayo) */
+    public boolean isPlayerKicking(int playerId) {
+<span class="pc bpc" id="L757" title="1 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.getPlayer(playerId).isKicking();</span>
+    }
+
+    /**
+     * Lado de la cancha de cada jugador (no depende del partido): el J1 a la izquierda y el J2 o la
+     * máquina a la derecha. La presentación lo usa para ordenar el HUD, el marcador y los aros.
+     * @param playerId 1 o 2
+     * @return true si el jugador juega en la mitad izquierda
+     */
+    public static boolean isLeftSide(int playerId) {
+<span class="fc" id="L767">        return Match.isLeftSide(playerId);</span>
+    }
+
+    /** @return true si el jugador mira hacia la derecha */
+    public boolean isPlayerFacingRight(int playerId) {
+<span class="pc bpc" id="L772" title="1 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.getPlayer(playerId).isFacingRight();</span>
+    }
+
+    /** @return jugador que anotó el último gol mientras dura su aviso; 0 si no hay aviso */
+    public int getCelebratingScorer() {
+<span class="pc bpc" id="L777" title="2 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.getGoalCelebrationRemaining() &gt; 0</span>
+<span class="pc" id="L778">                ? currentMatch.getLastScorerId() : 0;</span>
+    }
+
+    /**
+     * @return fracción (1 → 0) que queda del destello de la última explosión; 0 si no hay destello
+     */
+    public float getExplosionFlash() {
+<span class="nc bnc" id="L785" title="All 2 branches missed.">        return currentMatch != null ? currentMatch.getExplosionFlashRemaining() / Match.EXPLOSION_FLASH_TIME : 0;</span>
+    }
+
+    /** @return centro de la última explosión de la bomba */
+    public Point getExplosionCenter() {
+<span class="nc bnc" id="L790" title="All 2 branches missed.">        return currentMatch != null</span>
+<span class="nc" id="L791">                ? new Point(Math.round(currentMatch.getExplosionX()), Math.round(currentMatch.getExplosionY()))</span>
+<span class="nc" id="L792">                : new Point();</span>
+    }
+
+    /** @return radio de impacto de la bomba (para dibujar la explosión) */
+    public float getBombImpactRadius() {
+<span class="nc" id="L797">        return Bomb.IMPACT_RADIUS;</span>
+    }
+
+    /**
+     * Avanza la lógica del partido en curso {@code dt} segundos. Si con eso el partido termina
+     * (se acaba el tiempo o alguien llega a la meta), registra el resultado en el perfil.
+     */
+    public void updateMatchLogic(float dt) {
+<span class="fc bfc" id="L805" title="All 2 branches covered.">        if (currentMatch != null) {</span>
+<span class="fc" id="L806">            currentMatch.updateLogic(dt);</span>
+<span class="fc" id="L807">            recordResultIfFinished();</span>
+        }
+<span class="fc" id="L809">    }</span>
+
+    /**
+     * El jugador indicado se rinde: el partido termina, gana el rival y el resultado se registra
+     * en el perfil del usuario.
+     * @throws DOPOSoccerException SURRENDER_NOT_ALLOWED si no hay partido, si ya terminó o si
+     *         quien se rinde es la máquina
+     */
+    public void surrender(int playerId) throws DOPOSoccerException {
+<span class="pc bpc" id="L818" title="1 of 4 branches missed.">        if (currentMatch == null || isMachineControlled(playerId)) {</span>
+<span class="fc" id="L819">            throw new DOPOSoccerException(DOPOSoccerException.SURRENDER_NOT_ALLOWED);</span>
+        }
+<span class="fc" id="L821">        currentMatch.surrender(playerId);</span>
+<span class="fc" id="L822">        recordResultIfFinished();</span>
+<span class="fc" id="L823">    }</span>
+
+    /**
+     * @return true si al jugador lo maneja la máquina (el jugador 2 en Jugador vs Máquina);
+     *         el teclado no lo controla
+     */
+    public boolean isMachineControlled(int playerId) {
+<span class="pc bpc" id="L830" title="1 of 6 branches missed.">        return currentMatch != null &amp;&amp; MODALITY_PVM.equals(currentMatch.getModality())</span>
+                &amp;&amp; playerId == Match.MACHINE_PLAYER_ID;
+    }
+
+    /** @return perfil de la máquina (uno de {@link #AI_PROFILES}), o null sin partido o entre dos jugadores */
+    public String getMachineProfile() {
+<span class="fc bfc" id="L836" title="All 2 branches covered.">        MachineBrain brain = currentMatch != null ? currentMatch.getMachineBrain() : null;</span>
+<span class="fc bfc" id="L837" title="All 2 branches covered.">        return brain != null ? brain.getProfileName() : null;</span>
+    }
+
+    /**
+     * Pausa el partido en curso: el reloj, los jugadores y el balón se congelan y las acciones de
+     * los jugadores lanzan MATCH_PAUSED. Sin partido o con el partido terminado no hace nada.
+     */
+    public void pauseMatch() {
+<span class="fc bfc" id="L845" title="All 2 branches covered.">        if (currentMatch != null) {</span>
+<span class="fc" id="L846">            currentMatch.pauseMatch();</span>
+        }
+<span class="fc" id="L848">    }</span>
+
+    /** Reanuda el partido en pausa. */
+    public void resumeMatch() {
+<span class="pc bpc" id="L852" title="1 of 2 branches missed.">        if (currentMatch != null) {</span>
+<span class="fc" id="L853">            currentMatch.resumeMatch();</span>
+        }
+<span class="fc" id="L855">    }</span>
+
+    /** Pausa o reanuda el partido en curso (lo usa el botón Pausa / Reanudar). */
+    public void togglePause() {
+<span class="pc bpc" id="L859" title="1 of 2 branches missed.">        if (currentMatch != null) {</span>
+<span class="fc" id="L860">            currentMatch.togglePause();</span>
+        }
+<span class="fc" id="L862">    }</span>
+
+    /** @return true si hay un partido en pausa */
+    public boolean isMatchPaused() {
+<span class="fc bfc" id="L866" title="All 4 branches covered.">        return currentMatch != null &amp;&amp; currentMatch.isPaused();</span>
+    }
+
+    /**
+     * @return avance (0 → 1) de la celebración del último gol mientras dura; 0 si no hay celebración
+     */
+    public float getGoalCelebrationProgress() {
+<span class="pc bpc" id="L873" title="1 of 4 branches missed.">        if (currentMatch == null || currentMatch.getGoalCelebrationRemaining() &lt;= 0) {</span>
+<span class="fc" id="L874">            return 0;</span>
+        }
+<span class="fc" id="L876">        return 1 - currentMatch.getGoalCelebrationRemaining() / Match.GOAL_CELEBRATION_TIME;</span>
+    }
+
+    /** @return true si hay un partido y está en muerte súbita */
+    public boolean isSuddenDeath() {
+<span class="fc bfc" id="L881" title="All 4 branches covered.">        return currentMatch != null &amp;&amp; currentMatch.isSuddenDeath();</span>
+    }
+
+    /**
+     * @return avance (0 → 1) del aviso de muerte súbita mientras dura; 0 si no hay aviso
+     */
+    public float getSuddenDeathAnnounceProgress() {
+<span class="fc bfc" id="L888" title="All 4 branches covered.">        if (currentMatch == null || currentMatch.getSuddenDeathAnnounceRemaining() &lt;= 0) {</span>
+<span class="fc" id="L889">            return 0;</span>
+        }
+<span class="fc" id="L891">        return 1 - currentMatch.getSuddenDeathAnnounceRemaining() / Match.SUDDEN_DEATH_ANNOUNCE_TIME;</span>
+    }
+
+    /** @return true si hay un partido y ya terminó */
+    public boolean isMatchOver() {
+<span class="pc bpc" id="L896" title="1 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.isGameOver();</span>
+    }
+
+    /** @return 1 o 2 si el partido terminó con ganador; {@link #NO_WINNER} si empató o sigue en juego */
+    public int getWinnerId() {
+<span class="pc bpc" id="L901" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getWinnerId() : NO_WINNER;</span>
+    }
+
+    /** @return monedas que ganó el usuario en el último partido terminado (0 si aún no termina) */
+    public int getLastCoinsEarned() {
+<span class="fc" id="L906">        return lastCoinsEarned;</span>
+    }
+
+    /**
+     * @return true si el último partido terminado no pagó nada porque su resultado ya se había
+     *         pagado (un partido guardado que se abrió y terminó otra vez)
+     */
+    public boolean isLastResultAlreadyPaid() {
+<span class="fc" id="L914">        return lastResultAlreadyPaid;</span>
+    }
+
+    /**
+     * Paga una sola vez el resultado del partido al usuario registrado, que es el Jugador 1. El
+     * perfil recuerda el id de cada partido pagado: si el mismo partido guardado se abre y se
+     * termina otra vez, no paga monedas, victorias ni racha.
+     */
+    private void recordResultIfFinished() {
+<span class="fc bfc" id="L923" title="All 4 branches covered.">        if (resultRecorded || !currentMatch.isGameOver()) {</span>
+<span class="fc" id="L924">            return;</span>
+        }
+<span class="fc" id="L926">        resultRecorded = true;</span>
+<span class="fc bfc" id="L927" title="All 2 branches covered.">        lastResultAlreadyPaid = !activeProfile.markMatchPaid(currentMatch.getId());</span>
+<span class="fc bfc" id="L928" title="All 2 branches covered.">        if (lastResultAlreadyPaid) {</span>
+<span class="fc" id="L929">            lastCoinsEarned = 0;</span>
+<span class="fc" id="L930">            return;</span>
+        }
+<span class="fc" id="L932">        int winner = currentMatch.getWinnerId();</span>
+<span class="fc bfc" id="L933" title="All 2 branches covered.">        if (winner == 1) {</span>
+<span class="fc" id="L934">            lastCoinsEarned = COINS_FOR_WIN;</span>
+<span class="fc" id="L935">            activeProfile.recordWin(lastCoinsEarned);</span>
+<span class="pc bpc" id="L936" title="1 of 2 branches missed.">        } else if (winner == NO_WINNER) {</span>
+<span class="nc" id="L937">            lastCoinsEarned = COINS_FOR_DRAW;</span>
+<span class="nc" id="L938">            activeProfile.recordDraw(lastCoinsEarned);</span>
+        } else {
+<span class="fc" id="L940">            lastCoinsEarned = COINS_FOR_LOSS;</span>
+<span class="fc" id="L941">            activeProfile.recordLoss(lastCoinsEarned);</span>
+        }
+<span class="fc" id="L943">        saveProfile();</span>
+<span class="fc" id="L944">    }</span>
+
+    // ---------- Salvar y abrir partido ----------
+
+    /**
+     * Guarda el partido en curso en un archivo, para seguirlo después con {@link #openMatch}. Solo
+     * se guarda en pausa. El archivo lleva el usuario registrado como dueño y el id del partido.
+     * @param path ruta del archivo; la elige la presentación
+     * @throws DOPOSoccerException NO_MATCH_TO_SAVE si no hay partido o ya terminó;
+     *         MATCH_NOT_PAUSED si no está en pausa; IO_ACCESS_ERROR si no se pudo escribir
+     */
+    public void saveMatch(String path) throws DOPOSoccerException {
+<span class="fc bfc" id="L956" title="All 4 branches covered.">        if (currentMatch == null || currentMatch.isGameOver()) {</span>
+<span class="fc" id="L957">            throw new DOPOSoccerException(DOPOSoccerException.NO_MATCH_TO_SAVE);</span>
+        }
+<span class="fc bfc" id="L959" title="All 2 branches covered.">        if (!currentMatch.isPaused()) {</span>
+<span class="fc" id="L960">            throw new DOPOSoccerException(DOPOSoccerException.MATCH_NOT_PAUSED);</span>
+        }
+<span class="fc" id="L962">        MatchStore.save(currentMatch, activeProfile.getUsername(), new File(path));</span>
+<span class="fc" id="L963">    }</span>
+
+    /**
+     * Abre un partido guardado: reemplaza al partido actual y queda EN PAUSA, tal como se guardó
+     * (marcador, reloj, posiciones, vida, poder, aura, efectos, tiro en vuelo, balones falsos,
+     * mecha de la bomba, muerte súbita y, contra la máquina, su cerebro con su generador). Si
+     * falla, el partido actual no cambia.
+     * @param path ruta del archivo; la elige la presentación
+     * @throws DOPOSoccerException INVALID_SAVE_FILE si el archivo no existe, está dañado o es de
+     *         otra versión; SAVE_FILE_OTHER_PROFILE si lo guardó otro usuario
+     */
+    public void openMatch(String path) throws DOPOSoccerException {
+<span class="fc" id="L975">        Match match = MatchStore.load(new File(path), activeProfile.getUsername());</span>
+<span class="pc bpc" id="L976" title="1 of 2 branches missed.">        if (match.isGameOver()) {</span>
+<span class="nc" id="L977">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_SAVE_FILE);</span>
+        }
+<span class="fc" id="L979">        match.pauseMatch();</span>
+<span class="fc" id="L980">        currentMatch = match;</span>
+<span class="fc" id="L981">        resultRecorded = false;</span>
+<span class="fc" id="L982">        lastResultAlreadyPaid = false;</span>
+<span class="fc" id="L983">        lastCoinsEarned = 0;</span>
+<span class="fc" id="L984">    }</span>
+
+    /**
+     * Sale del partido en curso sin terminarlo: no hay ganador ni pago (ni monedas, ni victorias,
+     * ni cambio de racha) y el partido se descarta. Si se guardó antes, se puede seguir con
+     * {@link #openMatch}. Sin partido o con el partido terminado no hace nada.
+     */
+    public void leaveMatch() {
+<span class="fc bfc" id="L992" title="All 4 branches covered.">        if (currentMatch != null &amp;&amp; !currentMatch.isGameOver()) {</span>
+<span class="fc" id="L993">            currentMatch = null;</span>
+<span class="fc" id="L994">            resultRecorded = false;</span>
+<span class="fc" id="L995">            lastResultAlreadyPaid = false;</span>
+<span class="fc" id="L996">            lastCoinsEarned = 0;</span>
+        }
+<span class="fc" id="L998">    }</span>
+
+    /** @return modalidad del partido en curso ({@link #MODALITY_PVP} o {@link #MODALITY_PVM}), o null */
+    public String getModality() {
+<span class="pc bpc" id="L1002" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getModality() : null;</span>
+    }
+
+    /** @return caja de colisión del jugador, o un rectángulo vacío si no hay partido. */
+    public Rectangle getPlayerBounds(int playerId) {
+<span class="fc bfc" id="L1007" title="All 2 branches covered.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getBounds() : new Rectangle();</span>
+    }
+
+    public String getPlayerName(int playerId) {
+<span class="pc bpc" id="L1011" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getCharacter().getName() : &quot;&quot;;</span>
+    }
+
+    public String getPlayerCountry(int playerId) {
+<span class="pc bpc" id="L1015" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getCharacter().getCountry() : &quot;&quot;;</span>
+    }
+
+    /** @return vida actual del jugador, o 0 si no hay partido */
+    public int getPlayerHealth(int playerId) {
+<span class="pc bpc" id="L1020" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getCharacter().getCurrentHealth() : 0;</span>
+    }
+
+    /** @return vida máxima del jugador (según su Survival), o la vida base si no hay partido */
+    public int getPlayerMaxHealth(int playerId) {
+<span class="pc bpc" id="L1025" title="1 of 2 branches missed.">        return currentMatch != null</span>
+<span class="fc" id="L1026">                ? currentMatch.getPlayer(playerId).getCharacter().getMaxHealth()</span>
+<span class="nc" id="L1027">                : PlayerStats.BASE_HEALTH;</span>
+    }
+
+    /** @return true mientras el jugador está aturdido porque su vida llegó a 0 */
+    public boolean isPlayerKnockedOut(int playerId) {
+<span class="pc bpc" id="L1032" title="2 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.getPlayer(playerId).getCharacter().isKnockedOut();</span>
+    }
+
+    /**
+     * @return copia de las estadísticas del jugador en el partido: { speed, jump, kick, survival };
+     *         las iniciales (todo en 1) si no hay partido
+     */
+    public int[] getPlayerStats(int playerId) {
+<span class="pc bpc" id="L1040" title="1 of 2 branches missed.">        return currentMatch != null</span>
+<span class="fc" id="L1041">                ? currentMatch.getPlayer(playerId).getCharacter().getStats().toArray()</span>
+<span class="nc" id="L1042">                : new PlayerStats().toArray();</span>
+    }
+
+    /** @return id del catálogo del personaje del jugador, o null si no hay partido */
+    public String getPlayerCharacterId(int playerId) {
+<span class="pc bpc" id="L1047" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getCharacter().getCharacterId() : null;</span>
+    }
+
+    /** @return true si el jugador está apoyado en el suelo (false si no hay partido) */
+    public boolean isPlayerGrounded(int playerId) {
+<span class="pc bpc" id="L1052" title="1 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.getPlayer(playerId).isGrounded();</span>
+    }
+
+    /** @return velocidad horizontal del jugador en px/s (negativa hacia la izquierda); 0 sin partido */
+    public float getPlayerVelocityX(int playerId) {
+<span class="pc bpc" id="L1057" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getVelocityX() : 0;</span>
+    }
+
+    public float getPlayerScale(int playerId) {
+<span class="nc bnc" id="L1061" title="All 2 branches missed.">        return currentMatch != null</span>
+<span class="nc" id="L1062">                ? currentMatch.getPlayer(playerId).getCharacter().getScaleFactor()</span>
+<span class="nc" id="L1063">                : Character.NORMAL_SCALE;</span>
+    }
+
+    public boolean isPlayerStunned(int playerId) {
+<span class="pc bpc" id="L1067" title="3 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.getPlayer(playerId).getCharacter().isStunned();</span>
+    }
+
+    /** @return barra de poder del jugador (0 a 100), o 0 si no hay partido */
+    public float getPlayerPower(int playerId) {
+<span class="fc bfc" id="L1072" title="All 2 branches covered.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getPowerBar() : 0;</span>
+    }
+
+    /** @return true si la barra de poder del jugador está llena */
+    public boolean isPlayerPowerReady(int playerId) {
+<span class="pc bpc" id="L1077" title="1 of 4 branches missed.">        return currentMatch != null &amp;&amp; currentMatch.getPlayer(playerId).isPowerReady();</span>
+    }
+
+    /** @return true si el jugador tiene el poder activado (aura) y aún no lo ha usado */
+    public boolean playerHasAura(int playerId) {
+<span class="fc bfc" id="L1082" title="All 4 branches covered.">        return currentMatch != null &amp;&amp; currentMatch.getPlayer(playerId).hasAura();</span>
+    }
+
+    /** @return true si el balón lleva un tiro de poder */
+    public boolean isBallPowerShot() {
+<span class="fc bfc" id="L1087" title="All 4 branches covered.">        return currentMatch != null &amp;&amp; currentMatch.getBall().hasPowerShot();</span>
+    }
+
+    /** @return dueño (1 o 2) del tiro de poder que lleva el balón, o 0 si no lleva ninguno */
+    public int getBallPowerShotOwner() {
+<span class="pc bpc" id="L1092" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getBall().getPowerShotOwnerId() : 0;</span>
+    }
+
+    /**
+     * @return true si el balón lleva un tiro de poder que muestra el halo dorado (todos menos
+     *         Ilusión, para que el real no se distinga de los falsos)
+     */
+    public boolean isBallPowerHaloVisible() {
+<span class="pc bpc" id="L1100" title="1 of 4 branches missed.">        if (currentMatch == null || !currentMatch.getBall().hasPowerShot()) {</span>
+<span class="fc" id="L1101">            return false;</span>
+        }
+<span class="fc" id="L1103">        Skill shot = currentMatch.getBall().getPowerShotSkill();</span>
+<span class="pc bpc" id="L1104" title="1 of 4 branches missed.">        return shot == null || shot.showsPowerHalo();</span>
+    }
+
+    /** @return cajas de los balones falsos de Ilusión que hay en la cancha (vacía si no hay) */
+    public List&lt;Rectangle&gt; getDecoyBallBounds() {
+<span class="fc" id="L1109">        List&lt;Rectangle&gt; bounds = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L1110" title="All 2 branches covered.">        if (currentMatch != null) {</span>
+<span class="fc bfc" id="L1111" title="All 2 branches covered.">            for (DecoyBall decoy : currentMatch.getDecoyBalls()) {</span>
+<span class="fc" id="L1112">                bounds.add(decoy.getBounds());</span>
+<span class="fc" id="L1113">            }</span>
+        }
+<span class="fc" id="L1115">        return bounds;</span>
+    }
+
+    /** @return contador de golpes con daño del partido: sube con cada golpe (0 sin partido) */
+    public int getLastHitSequence() {
+<span class="pc bpc" id="L1120" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getLastHitSequence() : 0;</span>
+    }
+
+    /** @return jugador (1 o 2) que recibió el último golpe, o 0 */
+    public int getLastHitTargetId() {
+<span class="pc bpc" id="L1125" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getLastHitTargetId() : 0;</span>
+    }
+
+    /** @return daño del último golpe, o 0 */
+    public int getLastHitDamage() {
+<span class="pc bpc" id="L1130" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getLastHitDamage() : 0;</span>
+    }
+
+    /** @return tipo del último golpe (HIT_KICK, HIT_POWER_SHOT o HIT_BURN), o null */
+    public String getLastHitKind() {
+<span class="pc bpc" id="L1135" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getLastHitKind() : null;</span>
+    }
+
+    /** @return nombre del tiro de poder que lleva el balón, o null si no lleva ninguno */
+    public String getBallPowerShotSkillName() {
+<span class="fc bfc" id="L1140" title="All 4 branches covered.">        if (currentMatch == null || !currentMatch.getBall().hasPowerShot()) {</span>
+<span class="fc" id="L1141">            return null;</span>
+        }
+<span class="fc" id="L1143">        Skill shot = currentMatch.getBall().getPowerShotSkill();</span>
+<span class="pc bpc" id="L1144" title="1 of 2 branches missed.">        return shot != null ? shot.getName() : null;</span>
+    }
+
+    /** @return nombre del efecto que sufre el jugador (uno de los EFFECT_*), o null si ninguno */
+    public String getPlayerEffectName(int playerId) {
+<span class="fc" id="L1149">        StatusEffect effect = activeEffect(playerId);</span>
+<span class="fc bfc" id="L1150" title="All 2 branches covered.">        return effect != null ? effect.getName() : null;</span>
+    }
+
+    /** @return segundos que le quedan al efecto del jugador, o 0 si no tiene */
+    public float getPlayerEffectRemaining(int playerId) {
+<span class="fc" id="L1155">        StatusEffect effect = activeEffect(playerId);</span>
+<span class="fc bfc" id="L1156" title="All 2 branches covered.">        return effect != null ? effect.getRemaining() : 0;</span>
+    }
+
+    /** @return true si el jugador sufre el efecto de un tiro de poder */
+    public boolean isPlayerUnderEffect(int playerId) {
+<span class="fc bfc" id="L1161" title="All 2 branches covered.">        return activeEffect(playerId) != null;</span>
+    }
+
+    private StatusEffect activeEffect(int playerId) {
+<span class="fc bfc" id="L1165" title="All 2 branches covered.">        return currentMatch != null ? currentMatch.getPlayer(playerId).getActiveEffect() : null;</span>
+    }
+
+    /** @return nombre del tiro de poder del jugador (el de su país), o &quot;&quot; si no hay partido */
+    public String getPlayerSkillName(int playerId) {
+<span class="fc bfc" id="L1170" title="All 2 branches covered.">        if (currentMatch == null) {</span>
+<span class="fc" id="L1171">            return &quot;&quot;;</span>
+        }
+<span class="fc" id="L1173">        Skill skill = currentMatch.getPlayer(playerId).getCharacter().getSkill();</span>
+<span class="pc bpc" id="L1174" title="1 of 2 branches missed.">        return skill != null ? skill.getName() : &quot;&quot;;</span>
+    }
+
+    /**
+     * @return el jugador del partido en curso que el teclado puede mover, o null si no hay partido,
+     *         si ya terminó o si a ese jugador lo maneja la máquina
+     */
+    private Player activePlayer(int playerId) throws DOPOSoccerException {
+<span class="pc bpc" id="L1182" title="1 of 6 branches missed.">        if (currentMatch == null || currentMatch.isGameOver() || isMachineControlled(playerId)) {</span>
+<span class="fc" id="L1183">            return null;</span>
+        }
+<span class="fc bfc" id="L1185" title="All 2 branches covered.">        if (currentMatch.getEstado() == Match.PAUSADA) {</span>
+<span class="fc" id="L1186">            throw new DOPOSoccerException(DOPOSoccerException.MATCH_PAUSED);</span>
+        }
+<span class="fc" id="L1188">        return currentMatch.getPlayer(playerId);</span>
+    }
+
+    public Match getCurrentMatch() {
+<span class="fc" id="L1192">        return currentMatch;</span>
+    }
+
+    public Profile getActiveProfile() {
+<span class="fc" id="L1196">        return activeProfile;</span>
+    }
+
+    /** @return marcador con formato &quot;x - y&quot; */
+    public String getScoreText() {
+<span class="pc bpc" id="L1201" title="1 of 2 branches missed.">        if (currentMatch == null) {</span>
+<span class="nc" id="L1202">            return &quot;0 - 0&quot;;</span>
+        }
+<span class="fc" id="L1204">        ScoreBoard sb = currentMatch.getScoreBoard();</span>
+<span class="fc" id="L1205">        return sb.getScorePlayer1() + &quot; - &quot; + sb.getScorePlayer2();</span>
+    }
+
+    /** @return tiempo restante con formato mm:ss */
+    public String getFormattedTime() {
+<span class="pc bpc" id="L1210" title="1 of 2 branches missed.">        if (currentMatch == null) {</span>
+<span class="nc" id="L1211">            return new Timer().getFormattedTime();</span>
+        }
+<span class="fc" id="L1213">        return currentMatch.getTimer().getFormattedTime();</span>
+    }
+
+    public Rectangle getStadiumBounds() {
+<span class="fc" id="L1217">        return currentStadium().getLimitesCancha();</span>
+    }
+
+    public Rectangle getLeftGoalBounds() {
+<span class="fc" id="L1221">        return currentStadium().getIzq().getCoordenadasColision();</span>
+    }
+
+    public Rectangle getRightGoalBounds() {
+<span class="fc" id="L1225">        return currentStadium().getDer().getCoordenadasColision();</span>
+    }
+
+    private Stadium currentStadium() {
+<span class="pc bpc" id="L1229" title="1 of 2 branches missed.">        return currentMatch != null ? currentMatch.getStadium() : availableStadiums.get(0);</span>
+    }
+
+    private Stadium findStadium(String name) {
+<span class="pc bpc" id="L1233" title="1 of 2 branches missed.">        for (Stadium s : availableStadiums) {</span>
+<span class="fc bfc" id="L1234" title="All 2 branches covered.">            if (s.getNombre().equals(name)) {</span>
+<span class="fc" id="L1235">                return s;</span>
+            }
+<span class="fc" id="L1237">        }</span>
+<span class="nc" id="L1238">        return null;</span>
+    }
+
+    private static boolean isAllowedGoalLimit(int goals) {
+<span class="pc bpc" id="L1242" title="1 of 2 branches missed.">        for (int allowed : GOAL_LIMITS) {</span>
+<span class="pc bpc" id="L1243" title="1 of 2 branches missed.">            if (allowed == goals) {</span>
+<span class="fc" id="L1244">                return true;</span>
+            }
+        }
+<span class="nc" id="L1247">        return false;</span>
+    }
+
+    private static boolean contains(String[] values, String value) {
+<span class="fc bfc" id="L1251" title="All 2 branches covered.">        return indexOf(values, value) &gt;= 0;</span>
+    }
+
+    /** @return posición de {@code value} en {@code values}, o −1 si no está (o es null) */
+    private static int indexOf(String[] values, String value) {
+<span class="fc bfc" id="L1256" title="All 2 branches covered.">        for (int i = 0; i &lt; values.length; i++) {</span>
+<span class="fc bfc" id="L1257" title="All 2 branches covered.">            if (values[i].equals(value)) {</span>
+<span class="fc" id="L1258">                return i;</span>
+            }
+        }
+<span class="fc" id="L1261">        return -1;</span>
+    }
+
+    private static boolean isBlank(String s) {
+<span class="fc bfc" id="L1265" title="All 4 branches covered.">        return s == null || s.trim().isEmpty();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,9 +1,13 @@
 package domain;
 
+import java.io.Serializable;
+
 /**
  * Reloj del partido (cuenta regresiva en segundos).
  */
-public class Timer {
+public class Timer implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     public static final int DEFAULT_DURATION = 60;
 

@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlayerStats.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">PlayerStats.java</span></div><h1>PlayerStats.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.io.Serializable;
+
+/**
+ * Estadísticas de un jugador: Speed, Jump, Kick y Survival. Son del JUGADOR, no del personaje:
+ * aplican a cualquier personaje que use. Todas empiezan en {@value #MIN_STAT} y pueden subir hasta
+ * {@value #MAX_STAT}; cada punto por encima de 1 suma un {@value #STAT_STEP} (10 %) sobre el valor
+ * base de la estadística (enunciado, sección Estadísticas y Anexo 2).
+ */
+public class PlayerStats implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final int MIN_STAT = 1;
+    public static final int MAX_STAT = 10;
+    /** Incremento por cada punto de estadística por encima de 1 (10 %). */
+    public static final float STAT_STEP = 0.10f;
+    /** Vida máxima con Survival 1. */
+    public static final int BASE_HEALTH = 100;
+    /** Daño de una patada normal con Kick 1. */
+    public static final int KICK_BASE_DAMAGE = 10;
+
+    /** Precio de subir una estadística del nivel 1 al 2. */
+    public static final int UPGRADE_BASE_PRICE = 500;
+    /** Cada nivel cuesta este factor por el precio del anterior (500, 1000, 2000…). */
+    public static final int UPGRADE_PRICE_FACTOR = 2;
+    /** Precio de una estadística que ya está en {@value #MAX_STAT}: no se puede mejorar. */
+    public static final int UPGRADE_PRICE_MAXED = -1;
+
+    /** Estadísticas que se pueden mejorar con monedas (Fase 6). */
+<span class="fc" id="L32">    public enum Stat {</span>
+<span class="fc" id="L33">        SPEED, JUMP, KICK, SURVIVAL</span>
+    }
+
+    private int speed;
+    private int jump;
+    private int kick;
+    private int survival;
+
+    /** Estadísticas iniciales: todas en {@value #MIN_STAT}. */
+<span class="fc" id="L42">    public PlayerStats() {</span>
+<span class="fc" id="L43">        speed = MIN_STAT;</span>
+<span class="fc" id="L44">        jump = MIN_STAT;</span>
+<span class="fc" id="L45">        kick = MIN_STAT;</span>
+<span class="fc" id="L46">        survival = MIN_STAT;</span>
+<span class="fc" id="L47">    }</span>
+
+    /**
+     * @throws DOPOSoccerException INVALID_STAT_RANGE si alguna está fuera de
+     *         [{@value #MIN_STAT}, {@value #MAX_STAT}]
+     */
+<span class="fc" id="L53">    public PlayerStats(int speed, int jump, int kick, int survival) throws DOPOSoccerException {</span>
+<span class="fc bfc" id="L54" title="All 8 branches covered.">        if (!isValid(speed) || !isValid(jump) || !isValid(kick) || !isValid(survival)) {</span>
+<span class="fc" id="L55">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_STAT_RANGE);</span>
+        }
+<span class="fc" id="L57">        this.speed = speed;</span>
+<span class="fc" id="L58">        this.jump = jump;</span>
+<span class="fc" id="L59">        this.kick = kick;</span>
+<span class="fc" id="L60">        this.survival = survival;</span>
+<span class="fc" id="L61">    }</span>
+
+    /** @return una copia independiente (para que un partido no vea mejoras hechas a mitad de juego) */
+    public PlayerStats copy() {
+<span class="fc" id="L65">        PlayerStats copy = new PlayerStats();</span>
+<span class="fc" id="L66">        copy.speed = speed;</span>
+<span class="fc" id="L67">        copy.jump = jump;</span>
+<span class="fc" id="L68">        copy.kick = kick;</span>
+<span class="fc" id="L69">        copy.survival = survival;</span>
+<span class="fc" id="L70">        return copy;</span>
+    }
+
+    /** vidaMax = 100 × (1 + 0,10 × (Survival − 1)): 100, 110, …, 190 (Tabla 2). */
+    public int getMaxHealth() {
+<span class="fc" id="L75">        return Math.round(BASE_HEALTH * multiplier(survival));</span>
+    }
+
+    /** multiplicadorKick = 1 + 0,10 × (Kick − 1): 1.0 … 1.9 (Tabla 3). */
+    public float getKickMultiplier() {
+<span class="fc" id="L80">        return multiplier(kick);</span>
+    }
+
+    /** Daño de una patada normal: 10 × multiplicadorKick, redondeado (Tabla 3: 10 … 19). */
+    public int getKickDamage() {
+<span class="fc" id="L85">        return Math.round(KICK_BASE_DAMAGE * getKickMultiplier());</span>
+    }
+
+    /** Multiplicador de la velocidad de desplazamiento: 1 + 0,10 × (Speed − 1). */
+    public float getSpeedMultiplier() {
+<span class="fc" id="L90">        return multiplier(speed);</span>
+    }
+
+    /**
+     * Multiplicador del impulso de salto: √(1 + 0,10 × (Jump − 1)).
+     * &lt;p&gt;El enunciado define Jump como la ALTURA del salto (+10 % por punto). Con gravedad
+     * constante, la altura máxima es v² / (2g): crece con el cuadrado de la velocidad vertical
+     * inicial. Para que la altura suba un 10 % por punto, el impulso se multiplica por la raíz
+     * cuadrada de ese factor.
+     */
+    public float getJumpMultiplier() {
+<span class="fc" id="L101">        return (float) Math.sqrt(multiplier(jump));</span>
+    }
+
+    /** @return true si la estadística aún no llega a {@value #MAX_STAT} */
+    public boolean canUpgrade(Stat stat) {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        return get(stat) &lt; MAX_STAT;</span>
+    }
+
+    /**
+     * Precio de subir un punto la estadística, por estadística: del nivel N al N+1 cuesta
+     * {@value #UPGRADE_BASE_PRICE} × {@value #UPGRADE_PRICE_FACTOR}^(N−1) (1→2: 500, 2→3: 1000,
+     * 3→4: 2000…), y cada estadística lleva su propia cuenta. Es el único lugar donde se calcula
+     * el precio: para pasar a una cuenta global (todas las mejoras compradas) basta con cambiar
+     * el exponente aquí.
+     * @return el precio, o {@value #UPGRADE_PRICE_MAXED} si ya está en {@value #MAX_STAT}
+     */
+    public int getUpgradePrice(Stat stat) {
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (!canUpgrade(stat)) {</span>
+<span class="fc" id="L119">            return UPGRADE_PRICE_MAXED;</span>
+        }
+<span class="fc" id="L121">        int price = UPGRADE_BASE_PRICE;</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        for (int level = MIN_STAT; level &lt; get(stat); level++) {</span>
+<span class="fc" id="L123">            price *= UPGRADE_PRICE_FACTOR;</span>
+        }
+<span class="fc" id="L125">        return price;</span>
+    }
+
+    /**
+     * Sube un punto la estadística (el precio lo cobra {@link Profile#upgradeStat}).
+     * @throws DOPOSoccerException INVALID_STAT_RANGE si ya está en {@value #MAX_STAT}
+     */
+    public void upgrade(Stat stat) throws DOPOSoccerException {
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        if (!canUpgrade(stat)) {</span>
+<span class="fc" id="L134">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_STAT_RANGE);</span>
+        }
+<span class="fc bfc" id="L136" title="All 4 branches covered.">        switch (stat) {</span>
+            case SPEED:
+<span class="fc" id="L138">                speed++;</span>
+<span class="fc" id="L139">                break;</span>
+            case JUMP:
+<span class="fc" id="L141">                jump++;</span>
+<span class="fc" id="L142">                break;</span>
+            case KICK:
+<span class="fc" id="L144">                kick++;</span>
+<span class="fc" id="L145">                break;</span>
+            default:
+<span class="fc" id="L147">                survival++;</span>
+        }
+<span class="fc" id="L149">    }</span>
+
+    /** @return el valor (1..10) de la estadística */
+    public int get(Stat stat) {
+<span class="fc bfc" id="L153" title="All 4 branches covered.">        switch (stat) {</span>
+            case SPEED:
+<span class="fc" id="L155">                return speed;</span>
+            case JUMP:
+<span class="fc" id="L157">                return jump;</span>
+            case KICK:
+<span class="fc" id="L159">                return kick;</span>
+            default:
+<span class="fc" id="L161">                return survival;</span>
+        }
+    }
+
+    /** @return { speed, jump, kick, survival } */
+    public int[] toArray() {
+<span class="fc" id="L167">        return new int[] { speed, jump, kick, survival };</span>
+    }
+
+    public int getSpeed() {
+<span class="fc" id="L171">        return speed;</span>
+    }
+
+    public int getJump() {
+<span class="fc" id="L175">        return jump;</span>
+    }
+
+    public int getKick() {
+<span class="fc" id="L179">        return kick;</span>
+    }
+
+    public int getSurvival() {
+<span class="fc" id="L183">        return survival;</span>
+    }
+
+    private static boolean isValid(int stat) {
+<span class="fc bfc" id="L187" title="All 4 branches covered.">        return stat &gt;= MIN_STAT &amp;&amp; stat &lt;= MAX_STAT;</span>
+    }
+
+    /** 1 + 0,10 × (estadística − 1). */
+    private static float multiplier(int stat) {
+<span class="fc" id="L192">        return 1 + STAT_STEP * (stat - MIN_STAT);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

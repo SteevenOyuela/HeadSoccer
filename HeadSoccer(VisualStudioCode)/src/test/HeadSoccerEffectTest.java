@@ -83,8 +83,8 @@ public class HeadSoccerEffectTest {
     private Player hit(Match match, int shooterId) {
         Player rival = match.getPlayer(shooterId == 1 ? 2 : 1);
         Rectangle body = rival.getBounds();
-        // El J2 tira hacia la derecha (llega por la izquierda del rival); el J1, al revés.
-        float x = shooterId == 2 ? body.x + 8 : body.x + body.width - 8;
+        // El J1 tira hacia la derecha (llega por la izquierda del rival); el J2, al revés.
+        float x = shooterId == 1 ? body.x + 8 : body.x + body.width - 8;
         match.getBall().resetPosition(x, (float) body.getCenterY());
         match.getBall().markPowerShot(shooterId, match.getPlayer(shooterId).getCharacter().getSkill());
         match.updateLogic(DT);
@@ -188,7 +188,7 @@ public class HeadSoccerEffectTest {
     // ---------- Cada efecto ----------
 
     @Test
-    public void shouldPushPlayerOneTowardsItsOwnGoalOnTheRight() throws DOPOSoccerException {
+    public void shouldPushPlayerOneTowardsItsOwnGoalOnTheLeft() throws DOPOSoccerException {
         Match match = match("Colombia", "Corea del Sur");
         Player rival = match.getPlayer(1);
         float startX = rival.getPosX();
@@ -196,7 +196,7 @@ public class HeadSoccerEffectTest {
 
         assertEquals("Empuje", rival.getActiveEffect().getName());
         advance(match, 0.4f);
-        assertTrue("El J1 defiende el arco derecho: va hacia +x", rival.getPosX() > startX + 60);
+        assertTrue("El J1 defiende el arco izquierdo: va hacia −x", rival.getPosX() < startX - 60);
         assertMoveJumpKickBlocked(rival);
 
         advance(match, 1.15f);
@@ -206,21 +206,22 @@ public class HeadSoccerEffectTest {
     }
 
     @Test
-    public void shouldPushPlayerTwoTowardsItsOwnGoalOnTheLeft() throws DOPOSoccerException {
+    public void shouldPushPlayerTwoTowardsItsOwnGoalOnTheRight() throws DOPOSoccerException {
         Match match = match("Corea del Sur", "Colombia");
         Player rival = match.getPlayer(2);
         float startX = rival.getPosX();
         hit(match, 1);
 
         advance(match, 0.4f);
-        assertTrue("El J2 defiende el arco izquierdo: va hacia −x", rival.getPosX() < startX - 60);
+        assertTrue("El J2 defiende el arco derecho: va hacia +x", rival.getPosX() > startX + 60);
         assertMoveJumpKickBlocked(rival);
     }
 
     @Test
     public void shouldPushSmoothlyInsteadOfStoppingDead() throws DOPOSoccerException {
-        Match match = match("Colombia", "Corea del Sur");
-        Player rival = hit(match, 2);
+        // El J2 empujado hacia su arco (el derecho): velocidad positiva.
+        Match match = match("Corea del Sur", "Colombia");
+        Player rival = hit(match, 1);
         advance(match, 0.3f);
         float early = rival.getVelocityX();
         advance(match, 0.6f);
@@ -392,16 +393,16 @@ public class HeadSoccerEffectTest {
     @Test
     public void shouldNotApplyAnEffectWhenThePowerShotScoresWithoutTouchingTheRival()
             throws DOPOSoccerException {
-        Match match = match("Colombia", "Corea del Sur");
-        Player rival = match.getPlayer(1);
+        Match match = match("Corea del Sur", "Colombia");
+        Player rival = match.getPlayer(2);
         rival.resetPosition(300, groundY - rival.getHeight());
         Rectangle rightGoal = stadium.getDer().getCoordenadasColision();
         match.getBall().resetPosition(rightGoal.x - Soccer.RADIUS - 4, groundY - 40);
-        match.getBall().markPowerShot(2, match.getPlayer(2).getCharacter().getSkill());
-        for (int i = 0; i < 10 && match.getScoreBoard().getScorePlayer2() == 0; i++) {
+        match.getBall().markPowerShot(1, match.getPlayer(1).getCharacter().getSkill());
+        for (int i = 0; i < 10 && match.getScoreBoard().getScorePlayer1() == 0; i++) {
             match.updateLogic(DT);
         }
-        assertEquals(1, match.getScoreBoard().getScorePlayer2());
+        assertEquals(1, match.getScoreBoard().getScorePlayer1());
         assertNull(rival.getActiveEffect());
     }
 

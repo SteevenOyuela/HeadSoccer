@@ -1,11 +1,11 @@
 package presentation;
 
+import domain.Log;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
-import domain.Log;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -24,14 +24,17 @@ import javax.imageio.stream.ImageInputStream;
  */
 public final class ImageLoader {
 
+    /** Carpeta que agrupa todos los recursos gráficos del juego. */
+    public static final String RESOURCES_FOLDER = "Resources/";
+
     /** Carpeta donde están las imágenes de las capas (fondos de cada pantalla y estadios). */
-    public static final String IMAGE_FOLDER = "layerResources/";
+    public static final String IMAGE_FOLDER = RESOURCES_FOLDER + "layerResources/";
     /** Carpeta con una subcarpeta de imágenes por personaje. */
-    public static final String CHARACTER_FOLDER = "characterResources/";
+    public static final String CHARACTER_FOLDER = RESOURCES_FOLDER + "characterResources/";
     /** Carpeta con los íconos de los tiros de poder (uno por país). */
-    public static final String ICON_FOLDER = "iconsResources/";
+    public static final String ICON_FOLDER = RESOURCES_FOLDER + "iconsResources/";
     /** Carpeta con las banderas de los países (una por país, "bandera<País>.jpg"). */
-    public static final String FLAG_FOLDER = "flagResources/";
+    public static final String FLAG_FOLDER = RESOURCES_FOLDER + "flagResources/";
 
     /** Ancho máximo con el que se conserva un fondo en memoria. */
     private static final int MAX_WIDTH = 2048;

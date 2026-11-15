@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CharacterSelectPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CharacterSelectPanel.java</span></div><h1>CharacterSelectPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.HeadSoccer;
+import java.awt.GridLayout;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+
+/**
+ * Selección de personaje, por turnos en la misma pantalla: primero el Jugador 1 y luego el
+ * Jugador 2. En el turno del Jugador 2 la tarjeta que eligió el Jugador 1 queda marcada &quot;J1&quot; y no
+ * se puede elegir, para que ambos no se vean iguales en la cancha. Al confirmar el segundo turno
+ * se pasa a la selección de país. Contra la máquina solo hay un turno (el del Jugador 1):
+ * el dominio sortea el personaje de la máquina.
+ * &lt;p&gt;Solo se muestran los personajes del Jugador 1 ({@link HeadSoccer#getSelectableCharacterIds()}),
+ * que también son los que puede usar el Jugador 2. Si quedan personajes por comprar, al final hay
+ * un espacio &quot;+ Tienda&quot; que abre la tienda; al volver se conserva lo elegido.
+ */
+public class CharacterSelectPanel extends BackgroundPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_4&quot;;
+
+    /*
+     * Zonas medidas sobre Imagen_Capa_4 como fracción del ancho/alto de la imagen (la imagen se
+     * escala al panel, así que las fracciones se conservan): la cuadrícula va en el área verde,
+     * debajo del rótulo &quot;CHOOSE YOUR PLAYER&quot;, y el turno en la barra oscura inferior.
+     */
+    private static final double GRID_LEFT = 0.07;
+    private static final double GRID_RIGHT = 0.93;
+    private static final double GRID_TOP = 0.31;
+    private static final double GRID_BOTTOM = 0.77;
+    private static final int GRID_COLUMNS = 5;
+    private static final int GRID_ROWS = 2;
+    private static final int GRID_GAP = 12;
+    private static final double TURN_LEFT = 0.345;
+    private static final double TURN_RIGHT = 0.66;
+    private static final double TURN_TOP = 0.81;
+    private static final double TURN_BOTTOM = 0.865;
+
+    private static final String LOCK_LABEL_P1 = &quot;J1&quot;;
+
+    private final HeadSoccerGUI gui;
+    /** Configuración elegida en el menú; se pasa tal cual a la selección de jugadores. */
+<span class="nc" id="L49">    private String modality = HeadSoccer.MODALITY_PVP;</span>
+    /** 1 o 2: jugador que está eligiendo. */
+<span class="nc" id="L51">    private int turn = 1;</span>
+    private CharacterSkin characterP1;
+    private CharacterSkin characterP2;
+
+    private JPanel pnlGrid;
+    /** Tarjeta de cada personaje del catálogo (se muestran solo las del Jugador 1). */
+<span class="nc" id="L57">    private final Map&lt;CharacterSkin, CharacterCard&gt; allCards = new LinkedHashMap&lt;&gt;();</span>
+    /** Tarjetas que están en la cuadrícula ahora, en orden de catálogo. */
+<span class="nc" id="L59">    private final List&lt;CharacterCard&gt; cards = new ArrayList&lt;&gt;();</span>
+    private ShopSlotCard shopSlot;
+    private JLabel lblTurn;
+    private JButton btnBack;
+    private JButton btnNext;
+
+    public CharacterSelectPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L66">        super(BACKGROUND_IMAGE);</span>
+<span class="nc" id="L67">        this.gui = gui;</span>
+<span class="nc" id="L68">        prepareElements();</span>
+<span class="nc" id="L69">        prepareActions();</span>
+<span class="nc" id="L70">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L73">        setLayout(null);</span>
+
+<span class="nc" id="L75">        pnlGrid = new JPanel(new GridLayout(GRID_ROWS, GRID_COLUMNS, GRID_GAP, GRID_GAP));</span>
+<span class="nc" id="L76">        pnlGrid.setOpaque(false);</span>
+<span class="nc bnc" id="L77" title="All 2 branches missed.">        for (CharacterSkin skin : CharacterSkin.values()) {</span>
+<span class="nc" id="L78">            allCards.put(skin, new CharacterCard(skin, this::selectCharacter));</span>
+        }
+<span class="nc" id="L80">        shopSlot = new ShopSlotCard(() -&gt; gui.showShop(HeadSoccerGUI.CHARACTER_SELECT));</span>
+
+<span class="nc" id="L82">        lblTurn = new ShadowLabel(&quot;&quot;, Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.CENTER);</span>
+<span class="nc" id="L83">        btnBack = ArcadeButton.navigation(&quot;RETURN&quot;);</span>
+<span class="nc" id="L84">        btnNext = ArcadeButton.navigation(&quot;NEXT&quot;);</span>
+
+<span class="nc" id="L86">        add(pnlGrid);</span>
+<span class="nc" id="L87">        add(lblTurn);</span>
+<span class="nc" id="L88">        add(btnBack);</span>
+<span class="nc" id="L89">        add(btnNext);</span>
+
+        // Las imágenes idle se cargan en segundo plano; las tarjetas se repintan al terminar.
+<span class="nc" id="L92">        CharacterImages.preloadPortraits(pnlGrid::repaint);</span>
+<span class="nc" id="L93">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L96">        btnBack.addActionListener(e -&gt; goBack());</span>
+<span class="nc" id="L97">        btnNext.addActionListener(e -&gt; confirmTurn());</span>
+<span class="nc" id="L98">    }</span>
+
+    /**
+     * Empieza la selección en el turno del Jugador 1 con la modalidad del menú. Conserva los
+     * personajes elegidos la vez anterior.
+     */
+    public void prepareSelection(String modality) {
+<span class="nc" id="L105">        this.modality = modality;</span>
+<span class="nc" id="L106">        rebuildGrid();</span>
+<span class="nc" id="L107">        showTurn(1);</span>
+<span class="nc" id="L108">    }</span>
+
+    /** Vuelve de la tienda al mismo turno, con lo elegido y los personajes recién comprados. */
+    public void resumeCurrentTurn() {
+<span class="nc" id="L112">        rebuildGrid();</span>
+<span class="nc" id="L113">        showTurn(turn);</span>
+<span class="nc" id="L114">    }</span>
+
+    /**
+     * Pone en la cuadrícula los personajes del Jugador 1 en orden de catálogo y, si aún quedan
+     * por comprar, el espacio &quot;+ Tienda&quot; al final; el resto de los espacios queda vacío.
+     */
+    private void rebuildGrid() {
+<span class="nc" id="L121">        pnlGrid.removeAll();</span>
+<span class="nc" id="L122">        cards.clear();</span>
+<span class="nc" id="L123">        String[] selectable = gui.getDomain().getSelectableCharacterIds();</span>
+<span class="nc bnc" id="L124" title="All 2 branches missed.">        for (String id : selectable) {</span>
+<span class="nc" id="L125">            CharacterCard card = allCards.get(CharacterSkin.byId(id));</span>
+<span class="nc bnc" id="L126" title="All 2 branches missed.">            if (card != null) {</span>
+<span class="nc" id="L127">                cards.add(card);</span>
+<span class="nc" id="L128">                pnlGrid.add(card);</span>
+            }
+        }
+<span class="nc" id="L131">        int used = cards.size();</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        if (selectable.length &lt; HeadSoccer.CHARACTER_IDS.length) {</span>
+<span class="nc" id="L133">            pnlGrid.add(shopSlot);</span>
+<span class="nc" id="L134">            used++;</span>
+        }
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        for (int i = used; i &lt; GRID_ROWS * GRID_COLUMNS; i++) {</span>
+<span class="nc" id="L137">            JPanel empty = new JPanel();</span>
+<span class="nc" id="L138">            empty.setOpaque(false);</span>
+<span class="nc" id="L139">            pnlGrid.add(empty);</span>
+        }
+<span class="nc" id="L141">        pnlGrid.revalidate();</span>
+<span class="nc" id="L142">        pnlGrid.repaint();</span>
+<span class="nc" id="L143">    }</span>
+
+    /**
+     * Vuelve desde la selección de jugadores al último turno (el del Jugador 2, o el único turno
+     * contra la máquina), sin perder lo elegido.
+     */
+    public void resumeLastTurn() {
+<span class="nc" id="L150">        rebuildGrid();</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">        showTurn(isAgainstMachine() ? 1 : 2);</span>
+<span class="nc" id="L152">    }</span>
+
+    private boolean isAgainstMachine() {
+<span class="nc" id="L155">        return HeadSoccer.MODALITY_PVM.equals(modality);</span>
+    }
+
+    /** &quot;Volver&quot;: del turno 2 al turno 1; del turno 1 al menú (deteniendo el partido si quedó activo). */
+    private void goBack() {
+<span class="nc bnc" id="L160" title="All 2 branches missed.">        if (turn == 2) {</span>
+<span class="nc" id="L161">            showTurn(1);</span>
+        } else {
+<span class="nc" id="L163">            gui.stopMatchLoop();</span>
+<span class="nc" id="L164">            gui.showScreen(HeadSoccerGUI.MENU);</span>
+        }
+<span class="nc" id="L166">    }</span>
+
+    /**
+     * Confirma el turno: entre dos jugadores, el Jugador 1 pasa el turno y el Jugador 2 pasa a la
+     * selección de jugadores; contra la máquina, el Jugador 1 pasa directamente (sin personaje
+     * para la máquina, que lo sortea el dominio).
+     */
+    private void confirmTurn() {
+<span class="nc bnc" id="L174" title="All 2 branches missed.">        if (isAgainstMachine()) {</span>
+<span class="nc" id="L175">            CharacterImages.preloadFrames(characterP1);</span>
+<span class="nc" id="L176">            gui.showCountrySelect(modality, characterP1.getCharacterId(), null);</span>
+<span class="nc" id="L177">            return;</span>
+        }
+<span class="nc bnc" id="L179" title="All 2 branches missed.">        if (turn == 1) {</span>
+<span class="nc" id="L180">            showTurn(2);</span>
+<span class="nc" id="L181">            return;</span>
+        }
+<span class="nc" id="L183">        CharacterImages.preloadFrames(characterP1, characterP2);</span>
+<span class="nc" id="L184">        gui.showCountrySelect(modality, characterP1.getCharacterId(), characterP2.getCharacterId());</span>
+<span class="nc" id="L185">    }</span>
+
+    /**
+     * Muestra el turno: texto de la barra, botón Siguiente/Confirmar, tarjeta bloqueada &quot;J1&quot; en el
+     * segundo turno y la tarjeta elegida (si no hay una válida, la primera disponible).
+     */
+    private void showTurn(int newTurn) {
+<span class="nc" id="L192">        turn = newTurn;</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">        if (turn == 1) {</span>
+<span class="nc" id="L194">            lblTurn.setText(&quot;Jugador 1: elige tu personaje&quot;);</span>
+<span class="nc" id="L195">            lblTurn.setForeground(Theme.PLAYER_ONE);</span>
+<span class="nc" id="L196">            btnNext.setText(&quot;NEXT&quot;);</span>
+<span class="nc bnc" id="L197" title="All 2 branches missed.">            btnNext.setToolTipText(isAgainstMachine() ? &quot;Confirmar y continuar&quot; : &quot;Siguiente turno&quot;);</span>
+        } else {
+<span class="nc" id="L199">            lblTurn.setText(&quot;Jugador 2: elige tu personaje&quot;);</span>
+<span class="nc" id="L200">            lblTurn.setForeground(Theme.PLAYER_TWO);</span>
+<span class="nc" id="L201">            btnNext.setText(&quot;NEXT&quot;);</span>
+<span class="nc" id="L202">            btnNext.setToolTipText(&quot;Confirmar y continuar&quot;);</span>
+        }
+<span class="nc bnc" id="L204" title="All 2 branches missed.">        for (CharacterCard card : cards) {</span>
+<span class="nc bnc" id="L205" title="All 4 branches missed.">            card.setLocked(turn == 2 &amp;&amp; card.getSkin() == characterP1 ? LOCK_LABEL_P1 : null);</span>
+<span class="nc" id="L206">        }</span>
+<span class="nc bnc" id="L207" title="All 2 branches missed.">        CharacterSkin current = turn == 1 ? characterP1 : characterP2;</span>
+<span class="nc bnc" id="L208" title="All 8 branches missed.">        if (current == null || !isShown(current) || (turn == 2 &amp;&amp; current == characterP1)) {</span>
+<span class="nc" id="L209">            current = firstAvailable();</span>
+        }
+<span class="nc" id="L211">        selectCharacter(current);</span>
+<span class="nc" id="L212">    }</span>
+
+    private boolean isShown(CharacterSkin skin) {
+<span class="nc bnc" id="L215" title="All 2 branches missed.">        for (CharacterCard card : cards) {</span>
+<span class="nc bnc" id="L216" title="All 2 branches missed.">            if (card.getSkin() == skin) {</span>
+<span class="nc" id="L217">                return true;</span>
+            }
+<span class="nc" id="L219">        }</span>
+<span class="nc" id="L220">        return false;</span>
+    }
+
+    private CharacterSkin firstAvailable() {
+<span class="nc bnc" id="L224" title="All 2 branches missed.">        for (CharacterCard card : cards) {</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">            if (!card.isLocked()) {</span>
+<span class="nc" id="L226">                return card.getSkin();</span>
+            }
+<span class="nc" id="L228">        }</span>
+<span class="nc" id="L229">        return cards.get(0).getSkin();</span>
+    }
+
+    /** Marca la tarjeta del personaje como elegida por el jugador del turno. */
+    private void selectCharacter(CharacterSkin skin) {
+<span class="nc bnc" id="L234" title="All 2 branches missed.">        if (turn == 1) {</span>
+<span class="nc" id="L235">            characterP1 = skin;</span>
+        } else {
+<span class="nc" id="L237">            characterP2 = skin;</span>
+        }
+<span class="nc bnc" id="L239" title="All 2 branches missed.">        for (CharacterCard card : cards) {</span>
+<span class="nc bnc" id="L240" title="All 2 branches missed.">            card.setSelected(card.getSkin() == skin);</span>
+<span class="nc" id="L241">        }</span>
+<span class="nc" id="L242">    }</span>
+
+    /** Cuadrícula en el área verde, turno en la barra oscura y botones en las esquinas inferiores. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L247">        int w = getWidth();</span>
+<span class="nc" id="L248">        int h = getHeight();</span>
+<span class="nc" id="L249">        int gridX = (int) Math.round(w * GRID_LEFT);</span>
+<span class="nc" id="L250">        int gridY = (int) Math.round(h * GRID_TOP);</span>
+<span class="nc" id="L251">        GridLayout grid = (GridLayout) pnlGrid.getLayout();</span>
+<span class="nc" id="L252">        grid.setHgap(scaled(GRID_GAP));</span>
+<span class="nc" id="L253">        grid.setVgap(scaled(GRID_GAP));</span>
+<span class="nc" id="L254">        pnlGrid.setBounds(gridX, gridY, (int) Math.round(w * GRID_RIGHT) - gridX,</span>
+<span class="nc" id="L255">                (int) Math.round(h * GRID_BOTTOM) - gridY);</span>
+
+<span class="nc" id="L257">        int turnX = (int) Math.round(w * TURN_LEFT);</span>
+<span class="nc" id="L258">        int turnY = (int) Math.round(h * TURN_TOP);</span>
+<span class="nc" id="L259">        lblTurn.setBounds(turnX, turnY, (int) Math.round(w * TURN_RIGHT) - turnX,</span>
+<span class="nc" id="L260">                (int) Math.round(h * TURN_BOTTOM) - turnY);</span>
+
+<span class="nc" id="L262">        layoutNavButtons(btnBack, btnNext);</span>
+<span class="nc" id="L263">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

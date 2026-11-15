@@ -11,6 +11,7 @@ import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -38,6 +39,12 @@ public class HeadSoccerGUI extends JFrame {
      * con la misma regla que {@link #PROFILES_FILE}.
      */
     public static final String LOG_FILE = "logs/headsoccer.log";
+
+    /**
+     * Carpeta donde empiezan los diálogos de guardar y abrir partido ({@link MatchFileChooser}),
+     * dentro de la carpeta del proyecto con la misma regla que {@link #PROFILES_FILE}.
+     */
+    public static final String SAVED_MATCHES_DIR = "savedMatches";
 
     /** Evita apilar un diálogo de error por cuadro si el mismo fallo se repite en el Timer. */
     private static volatile boolean showingUnexpectedError;
@@ -272,11 +279,43 @@ public class HeadSoccerGUI extends JFrame {
         pnlMatch.stopMatchLoop();
     }
 
-    /** Muestra el partido recién creado en el dominio (con el estadio elegido) y arranca el bucle. */
+    /**
+     * Muestra el partido actual del dominio (recién creado o recién abierto de un archivo) y
+     * arranca el bucle.
+     */
     public void showMatch() {
         refresh();
         showScreen(MATCH);
         pnlMatch.startMatchLoop();
+    }
+
+    /**
+     * Abre un partido guardado (desde el menú o desde la pausa del partido): elige el archivo,
+     * confirma si se va a perder un partido en curso y, si el dominio lo acepta, muestra el
+     * partido EN PAUSA, reconstruido con lo que diga la fachada (personajes, estadio, balón,
+     * nombres y HUD). Si el dominio lo rechaza, muestra su mensaje y no cambia de pantalla.
+     * @param parent componente sobre el que se centran los diálogos
+     */
+    public void openSavedMatch(Component parent) {
+        File file = MatchFileChooser.chooseOpenFile(parent);
+        if (file == null) {
+            return;
+        }
+        if (domain.getCurrentMatch() != null && !domain.isMatchOver()) {
+            int option = JOptionPane.showConfirmDialog(parent,
+                    "Se perderá el partido actual. ¿Abrir el archivo?", "Abrir partido",
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (option != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+        try {
+            domain.openMatch(file.getPath());
+        } catch (DOPOSoccerException e) {
+            JOptionPane.showMessageDialog(parent, e.getMessage(), "Abrir partido", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        showMatch();
     }
 
     /** Al terminar un partido: vuelve al menú con las monedas y victorias del perfil ya actualizadas. */

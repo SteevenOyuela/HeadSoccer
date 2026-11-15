@@ -8,7 +8,8 @@ import javax.swing.JButton;
  * (nombre, monedas, victorias y racha); debajo, centrados, los dos modos de juego ("Jugador vs
  * Jugador" y "Jugador vs Máquina", que llevan a la selección de personaje) y, en una segunda
  * fila, Tienda, Inventario y Mejoras. El tipo de partido se elige al final, en los detalles del
- * partido. "Exit" va fuera del panel, en la esquina inferior derecha.
+ * partido. "Exit" va fuera del panel, en la esquina inferior derecha, y "Abrir partido" (seguir
+ * un partido guardado) en la esquina inferior izquierda, sobre el césped de la imagen.
  */
 public class MenuPanel extends BackgroundPanel {
 
@@ -41,6 +42,8 @@ public class MenuPanel extends BackgroundPanel {
     private static final int BUTTON_GAP = Theme.SPACE_16;
     private static final int EXIT_BUTTON_WIDTH = 136;
     private static final int EXIT_BUTTON_HEIGHT = 50;
+    /** "Abrir partido", fuera del panel, simétrico a "Exit" pero más ancho por su texto. */
+    private static final int OPEN_MATCH_BUTTON_WIDTH = 200;
 
     private final HeadSoccerGUI gui;
 
@@ -51,6 +54,7 @@ public class MenuPanel extends BackgroundPanel {
     private JButton btnInventory;
     private JButton btnUpgrade;
     private JButton btnExit;
+    private JButton btnOpenMatch;
 
     public MenuPanel(HeadSoccerGUI gui) {
         super(BACKGROUND_IMAGE);
@@ -69,6 +73,8 @@ public class MenuPanel extends BackgroundPanel {
         btnUpgrade = new ArcadeButton("Mejoras");
         // Fuera del recuadro azul, anclado a la esquina inferior derecha (ver doLayout).
         btnExit = new ArcadeButton("Exit");
+        btnOpenMatch = new ArcadeButton("Abrir partido");
+        btnOpenMatch.setToolTipText("Seguir un partido guardado (" + MatchFileChooser.EXTENSION + ")");
 
         add(pnlProfileInfo);
         add(btnPlayerVsPlayer);
@@ -77,6 +83,7 @@ public class MenuPanel extends BackgroundPanel {
         add(btnInventory);
         add(btnUpgrade);
         add(btnExit);
+        add(btnOpenMatch);
     }
 
     public void prepareActions() {
@@ -86,6 +93,7 @@ public class MenuPanel extends BackgroundPanel {
         btnInventory.addActionListener(e -> gui.showInventory());
         btnUpgrade.addActionListener(e -> gui.showUpgrade(HeadSoccerGUI.MENU));
         btnExit.addActionListener(e -> gui.requestExit());
+        btnOpenMatch.addActionListener(e -> gui.openSavedMatch(this));
     }
 
     /**
@@ -122,7 +130,10 @@ public class MenuPanel extends BackgroundPanel {
         int exitWidth = scaled(EXIT_BUTTON_WIDTH);
         int exitHeight = scaled(EXIT_BUTTON_HEIGHT);
         btnExit.setBounds(getWidth() - margin - exitWidth, getHeight() - margin - exitHeight, exitWidth, exitHeight);
-        scaleButtonText(btnPlayerVsPlayer, btnPlayerVsMachine, btnShop, btnInventory, btnUpgrade, btnExit);
+        // Fuera del panel, en la esquina inferior izquierda (césped libre de la imagen).
+        btnOpenMatch.setBounds(margin, getHeight() - margin - exitHeight, scaled(OPEN_MATCH_BUTTON_WIDTH), exitHeight);
+        scaleButtonText(btnPlayerVsPlayer, btnPlayerVsMachine, btnShop, btnInventory, btnUpgrade, btnExit,
+                btnOpenMatch);
     }
 
     /** Reparte el ancho entre los botones de una fila, con {@code gap} entre ellos. */

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MagentaKey.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">MagentaKey.java</span></div><h1>MagentaKey.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.image.BufferedImage;
+
+/**
+ * Quita el fondo magenta (#FF00FF) de las imágenes del juego. El JPG altera el magenta, así que se
+ * mide el &quot;exceso de magenta&quot; de cada píxel: {@code spill = min(R, B) − G}. En un color neutro
+ * mezclado con magenta en proporción m, spill ≈ 255·m; la piel, el pelo y los guayos tienen
+ * spill ≤ 0.
+ * &lt;ul&gt;
+ * &lt;li&gt;spill ≤ {@value #SPILL_OPAQUE}: píxel del dibujo, intacto.&lt;/li&gt;
+ * &lt;li&gt;spill ≥ {@value #SPILL_TRANSPARENT} (o R, B altos y G bajo): fondo, transparente.&lt;/li&gt;
+ * &lt;li&gt;entre ambos (borde): alfa gradual y se &quot;desmezcla&quot; el magenta del color, para que no quede
+ * halo rosado.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Dos formas de aplicarlo:
+ * &lt;ul&gt;
+ * &lt;li&gt;{@link #removeAll}: en toda la imagen (personajes, que no tienen colores magentas).&lt;/li&gt;
+ * &lt;li&gt;{@link #removeConnectedToBorder}: solo en el magenta CONECTADO con los bordes de la imagen
+ * (relleno por inundación). Lo usan los íconos de los poderes: el de Rayo tiene mucho violeta,
+ * que el filtro global borraría; el contorno oscuro grueso de cada ícono detiene el relleno.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public final class MagentaKey {
+
+    static final int SPILL_OPAQUE = 50;
+    static final int SPILL_TRANSPARENT = 170;
+    private static final int KEY_MIN_RED_BLUE = 180;
+    private static final int KEY_MAX_GREEN = 90;
+
+    private MagentaKey() {
+    }
+
+    /** @return copia ARGB de la imagen sin el magenta (en toda la imagen) */
+    public static BufferedImage removeAll(BufferedImage source) {
+<span class="fc" id="L36">        int w = source.getWidth();</span>
+<span class="fc" id="L37">        int h = source.getHeight();</span>
+<span class="fc" id="L38">        int[] pixels = source.getRGB(0, 0, w, h, null, 0, w);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        for (int i = 0; i &lt; pixels.length; i++) {</span>
+<span class="fc" id="L40">            pixels[i] = keyPixel(pixels[i]);</span>
+        }
+<span class="fc" id="L42">        return toImage(pixels, w, h);</span>
+    }
+
+    /**
+     * @return copia ARGB en la que solo el magenta conectado con los 4 bordes se vuelve
+     *         transparente (con el mismo borde gradual); el resto queda opaco e intacto
+     */
+    public static BufferedImage removeConnectedToBorder(BufferedImage source) {
+<span class="fc" id="L50">        int w = source.getWidth();</span>
+<span class="fc" id="L51">        int h = source.getHeight();</span>
+<span class="fc" id="L52">        int[] pixels = source.getRGB(0, 0, w, h, null, 0, w);</span>
+<span class="fc" id="L53">        boolean[] background = new boolean[pixels.length];</span>
+<span class="fc" id="L54">        int[] queue = new int[pixels.length];</span>
+<span class="fc" id="L55">        int head = 0;</span>
+<span class="fc" id="L56">        int tail = 0;</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        for (int x = 0; x &lt; w; x++) {</span>
+<span class="fc" id="L58">            tail = seed(pixels, background, queue, tail, x);</span>
+<span class="fc" id="L59">            tail = seed(pixels, background, queue, tail, (h - 1) * w + x);</span>
+        }
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        for (int y = 0; y &lt; h; y++) {</span>
+<span class="fc" id="L62">            tail = seed(pixels, background, queue, tail, y * w);</span>
+<span class="fc" id="L63">            tail = seed(pixels, background, queue, tail, y * w + w - 1);</span>
+        }
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        while (head &lt; tail) {</span>
+<span class="fc" id="L66">            int index = queue[head++];</span>
+<span class="fc" id="L67">            int x = index % w;</span>
+<span class="fc" id="L68">            int y = index / w;</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (x &gt; 0) {</span>
+<span class="fc" id="L70">                tail = seed(pixels, background, queue, tail, index - 1);</span>
+            }
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            if (x &lt; w - 1) {</span>
+<span class="fc" id="L73">                tail = seed(pixels, background, queue, tail, index + 1);</span>
+            }
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            if (y &gt; 0) {</span>
+<span class="fc" id="L76">                tail = seed(pixels, background, queue, tail, index - w);</span>
+            }
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (y &lt; h - 1) {</span>
+<span class="fc" id="L79">                tail = seed(pixels, background, queue, tail, index + w);</span>
+            }
+<span class="fc" id="L81">        }</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (int i = 0; i &lt; pixels.length; i++) {</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            pixels[i] = background[i] ? keyPixel(pixels[i]) : 0xFF000000 | pixels[i];</span>
+        }
+<span class="fc" id="L85">        return toImage(pixels, w, h);</span>
+    }
+
+    /** Marca el píxel como fondo y lo encola si tiene magenta (tolerancia del JPG). */
+    private static int seed(int[] pixels, boolean[] background, int[] queue, int tail, int index) {
+<span class="fc bfc" id="L90" title="All 4 branches covered.">        if (!background[index] &amp;&amp; spill(pixels[index]) &gt; SPILL_OPAQUE) {</span>
+<span class="fc" id="L91">            background[index] = true;</span>
+<span class="fc" id="L92">            queue[tail++] = index;</span>
+        }
+<span class="fc" id="L94">        return tail;</span>
+    }
+
+    /** @return exceso de magenta del píxel: {@code min(R, B) − G} */
+    static int spill(int rgb) {
+<span class="fc" id="L99">        int r = (rgb &gt;&gt; 16) &amp; 0xFF;</span>
+<span class="fc" id="L100">        int g = (rgb &gt;&gt; 8) &amp; 0xFF;</span>
+<span class="fc" id="L101">        int b = rgb &amp; 0xFF;</span>
+<span class="fc" id="L102">        return Math.min(r, b) - g;</span>
+    }
+
+    /** @return el píxel sin magenta: intacto, transparente o, en el borde, con alfa gradual y desmezclado */
+    static int keyPixel(int rgb) {
+<span class="fc" id="L107">        int r = (rgb &gt;&gt; 16) &amp; 0xFF;</span>
+<span class="fc" id="L108">        int g = (rgb &gt;&gt; 8) &amp; 0xFF;</span>
+<span class="fc" id="L109">        int b = rgb &amp; 0xFF;</span>
+<span class="fc" id="L110">        int spill = Math.min(r, b) - g;</span>
+<span class="fc bfc" id="L111" title="All 6 branches covered.">        boolean nearMagenta = r &gt; KEY_MIN_RED_BLUE &amp;&amp; b &gt; KEY_MIN_RED_BLUE &amp;&amp; g &lt; KEY_MAX_GREEN;</span>
+<span class="pc bpc" id="L112" title="1 of 4 branches missed.">        if (nearMagenta || spill &gt;= SPILL_TRANSPARENT) {</span>
+<span class="fc" id="L113">            return 0;</span>
+        }
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        if (spill &lt;= SPILL_OPAQUE) {</span>
+<span class="fc" id="L116">            return 0xFF000000 | (r &lt;&lt; 16) | (g &lt;&lt; 8) | b;</span>
+        }
+        // Borde: el píxel es color·(1-m) + magenta·m. Se despeja el color y el alfa baja.
+<span class="fc" id="L119">        float m = spill / 255f;</span>
+<span class="fc" id="L120">        int alpha = Math.round(255f * (SPILL_TRANSPARENT - spill) / (SPILL_TRANSPARENT - SPILL_OPAQUE));</span>
+<span class="fc" id="L121">        r = unmix(r, m, 255);</span>
+<span class="fc" id="L122">        g = unmix(g, m, 0);</span>
+<span class="fc" id="L123">        b = unmix(b, m, 255);</span>
+<span class="fc" id="L124">        return (alpha &lt;&lt; 24) | (r &lt;&lt; 16) | (g &lt;&lt; 8) | b;</span>
+    }
+
+    private static int unmix(int channel, float magentaShare, int magentaChannel) {
+<span class="fc" id="L128">        float value = (channel - magentaShare * magentaChannel) / (1 - magentaShare);</span>
+<span class="fc" id="L129">        return Math.max(0, Math.min(255, Math.round(value)));</span>
+    }
+
+    private static BufferedImage toImage(int[] pixels, int w, int h) {
+<span class="fc" id="L133">        BufferedImage result = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);</span>
+<span class="fc" id="L134">        result.setRGB(0, 0, w, h, pixels, 0, w);</span>
+<span class="fc" id="L135">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

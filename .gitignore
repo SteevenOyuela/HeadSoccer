@@ -1,12 +1,3 @@
-# Claude Code: copias de trabajo (worktrees) y ajustes personales
-**/.claude/worktrees/
-**/.claude/settings.local.json
-CLAUDE.local.md
-
-# Compilación y cobertura (bin/ sigue versionado a propósito)
-out/
-*.exec
-
 # Editor
 .vscode/
 
@@ -23,8 +14,6 @@ output/
 
 # Carpeta "C:\Users\JOSE\OneDrive\Desktop\4. ECI (Sistemas)\4. Git-Hub, HeadSoccer\HeadSoccer\lib"
 lib/
-# Datos de guardado de los perfiles (monedas y personajes de cada usuario)
-profilesData/
-perfiles.dat
+
 # Registro de errores para los programadores (domain.Log)
 HeadSoccer(VisualStudioCode)/logs/

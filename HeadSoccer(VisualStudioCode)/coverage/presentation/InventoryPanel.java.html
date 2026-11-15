@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InventoryPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">InventoryPanel.java</span></div><h1>InventoryPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import domain.Log;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Inventario: arriba &quot;Personajes: N / total&quot; y, debajo, el mismo carrusel de la tienda
+ * ({@link CharacterCarousel}) con los personajes que tiene el Jugador 1
+ * ({@link HeadSoccer#getOwnedCharacterIds()}), en orden de catálogo. Cada tarjeta
+ * ({@link InventoryCharacterCard}) lleva &quot;Base&quot; o &quot;Comprado&quot; y cómo se obtuvo. Si faltan
+ * personajes por comprar, el último elemento es &quot;+ Tienda&quot; ({@link ShopSlotCard}).
+ * &lt;p&gt;Arranca en el primer personaje, o en el recién comprado al volver de la tienda.
+ * &quot;Volver&quot; regresa al menú e &quot;Ir a la tienda&quot; abre la tienda (que vuelve aquí).
+ */
+public class InventoryPanel extends CharacterGalleryPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_7&quot;;
+
+    /** Una tarjeta por personaje, creada la primera vez que se muestra. */
+<span class="nc" id="L25">    private final Map&lt;String, InventoryCharacterCard&gt; cards = new HashMap&lt;&gt;();</span>
+    private final ShopSlotCard shopSlot;
+    private final CharacterCarousel carousel;
+    /** Personajes que había la vez anterior, para arrancar en el recién comprado. */
+    private String[] previousOwned;
+    /** Usuario de {@link #previousOwned}: con otro usuario se arranca en el primero. */
+    private String previousUser;
+
+    public InventoryPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L34">        super(gui, BACKGROUND_IMAGE, &quot;RETURN&quot;, &quot;SHOP&quot;);</span>
+<span class="nc" id="L35">        shopSlot = new ShopSlotCard(ShopSlotCard.LONG_TEXT, this::openShop);</span>
+<span class="nc" id="L36">        carousel = new CharacterCarousel();</span>
+<span class="nc" id="L37">        setContent(carousel);</span>
+<span class="nc" id="L38">    }</span>
+
+    /** Muestra los personajes que tiene el perfil en este momento. */
+    public void prepareInventory() {
+<span class="nc" id="L42">        String[] owned = gui.getDomain().getOwnedCharacterIds();</span>
+<span class="nc" id="L43">        String user = gui.getDomain().getActiveProfile().getUsername();</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        if (!user.equals(previousUser)) {</span>
+<span class="nc" id="L45">            previousOwned = null;</span>
+<span class="nc" id="L46">            previousUser = user;</span>
+        }
+<span class="nc" id="L48">        int total = HeadSoccer.CHARACTER_IDS.length;</span>
+<span class="nc" id="L49">        setHeader(&quot;Personajes: &quot; + owned.length + &quot; / &quot; + total, null);</span>
+<span class="nc" id="L50">        List&lt;CarouselCard&gt; items = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">        for (String id : InventoryCarouselItems.build(owned, total)) {</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">            if (InventoryCarouselItems.SHOP_SLOT.equals(id)) {</span>
+<span class="nc" id="L53">                items.add(shopSlot);</span>
+<span class="nc" id="L54">                continue;</span>
+            }
+<span class="nc" id="L56">            CharacterSkin skin = CharacterSkin.byId(id);</span>
+<span class="nc bnc" id="L57" title="All 2 branches missed.">            if (skin != null) {</span>
+<span class="nc" id="L58">                items.add(cards.computeIfAbsent(id, k -&gt; new InventoryCharacterCard(skin, priceOf(k))));</span>
+            }
+<span class="nc" id="L60">        }</span>
+<span class="nc" id="L61">        carousel.setCards(items, InventoryCarouselItems.initialIndex(previousOwned, owned));</span>
+<span class="nc" id="L62">        previousOwned = owned;</span>
+<span class="nc" id="L63">    }</span>
+
+    private static int priceOf(String characterId) {
+        try {
+<span class="nc" id="L67">            return HeadSoccer.getCharacterPrice(characterId);</span>
+<span class="nc" id="L68">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L69">            Log.record(&quot;InventoryPanel.priceOf (&quot; + characterId + &quot;)&quot;, e);</span>
+<span class="nc" id="L70">            return 0;</span>
+        }
+    }
+
+    private void openShop() {
+<span class="nc" id="L75">        gui.showShop(HeadSoccerGUI.INVENTORY);</span>
+<span class="nc" id="L76">    }</span>
+
+    @Override
+    protected void onLeftButton() {
+<span class="nc" id="L80">        gui.showScreen(HeadSoccerGUI.MENU);</span>
+<span class="nc" id="L81">    }</span>
+
+    @Override
+    protected void onRightButton() {
+<span class="nc" id="L85">        openShop();</span>
+<span class="nc" id="L86">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -52,7 +52,7 @@ public class HeadSoccerSkillTest {
 
     // ---------- Ayudas ----------
 
-    /** Partido Jugador vs Jugador entre los dos países (el J1 juega a la derecha y el J2 a la izquierda). */
+    /** Partido Jugador vs Jugador entre los dos países (el J1 juega a la izquierda y el J2 a la derecha). */
     private Match match(String country1, PlayerStats stats1, String country2, PlayerStats stats2)
             throws DOPOSoccerException {
         Character c1 = new Character("Uno", country1, stats1, skillOf(country1));
@@ -209,13 +209,13 @@ public class HeadSoccerSkillTest {
 
     @Test
     public void shouldReproduceTheExampleOfTheStatementWhenTheShotHitsTheRival() throws DOPOSoccerException {
-        // Tiradora de Camerún (J2) con Kick 5 contra un rival (J1) con Survival 3: 60 × 1,4 = 84 → 120 − 84 = 36.
-        Match match = match("Colombia", new PlayerStats(1, 1, 1, 3), "Camerún", new PlayerStats(1, 1, 5, 1));
-        Player rival = match.getPlayer(1);
+        // Tiradora de Camerún (J1) con Kick 5 contra un rival (J2) con Survival 3: 60 × 1,4 = 84 → 120 − 84 = 36.
+        Match match = match("Camerún", new PlayerStats(1, 1, 5, 1), "Colombia", new PlayerStats(1, 1, 1, 3));
+        Player rival = match.getPlayer(2);
         assertEquals(120, rival.getCharacter().getCurrentHealth());
         Rectangle body = rival.getBounds();
-        // En el lado del cuerpo por el que llega el tiro (el J2 tira hacia la derecha).
-        markedBallAt(match, 2, body.x + 8, (float) body.getCenterY());
+        // En el lado del cuerpo por el que llega el tiro (el J1 tira hacia la derecha).
+        markedBallAt(match, 1, body.x + 8, (float) body.getCenterY());
 
         match.updateLogic(DT);
 
@@ -225,7 +225,7 @@ public class HeadSoccerSkillTest {
         assertEquals(Lightning.SPEED / 2, Math.abs(match.getBall().getVelocityX()), 1f);
         assertEquals("Electrocutado", rival.getActiveEffect().getName());
         assertEquals(3f, rival.getActiveEffect().getRemaining(), DELTA);
-        assertNull("El tirador no sufre su propio efecto", match.getPlayer(2).getActiveEffect());
+        assertNull("El tirador no sufre su propio efecto", match.getPlayer(1).getActiveEffect());
     }
 
     @Test
@@ -242,17 +242,17 @@ public class HeadSoccerSkillTest {
 
     @Test
     public void shouldCountTheGoalWithoutDamageWhenTheShotDoesNotTouchTheRival() throws DOPOSoccerException {
-        Match match = match("Colombia", "Corea del Sur");
-        Player rival = match.getPlayer(1);
+        Match match = match("Corea del Sur", "Colombia");
+        Player rival = match.getPlayer(2);
         moveAway(rival, 300);
         Rectangle rightGoal = stadium.getDer().getCoordenadasColision();
-        markedBallAt(match, 2, rightGoal.x - Soccer.RADIUS - 4, groundY - 40);
+        markedBallAt(match, 1, rightGoal.x - Soccer.RADIUS - 4, groundY - 40);
 
-        for (int i = 0; i < 10 && match.getScoreBoard().getScorePlayer2() == 0; i++) {
+        for (int i = 0; i < 10 && match.getScoreBoard().getScorePlayer1() == 0; i++) {
             match.updateLogic(DT);
         }
 
-        assertEquals("El gol cuenta", 1, match.getScoreBoard().getScorePlayer2());
+        assertEquals("El gol cuenta", 1, match.getScoreBoard().getScorePlayer1());
         assertEquals("Sin daño", 100, rival.getCharacter().getCurrentHealth());
         assertFalse(match.getBall().hasPowerShot());
         assertNull("Sin efecto", rival.getActiveEffect());
@@ -298,16 +298,16 @@ public class HeadSoccerSkillTest {
         game.createNewMatch(HeadSoccer.MODALITY_PVP, HeadSoccer.MATCH_BY_TIME, HeadSoccer.DEFAULT_STADIUM);
         game.updateMatchLogic(DT);
         Match match = game.getCurrentMatch();
-        Player rival = match.getPlayer(1);
-        // El J1 mira a la izquierda: el balón queda delante de su pie, sin tocar su cuerpo.
+        Player rival = match.getPlayer(2);
+        // El J2 mira a la izquierda: el balón queda delante de su pie, sin tocar su cuerpo.
         float footY = rival.getPosY() + rival.getHeight() - (rival.getHeight() - rival.getWidth()) / 2;
-        markedBallAt(match, 2, rival.getPosX() - Soccer.RADIUS - 10, footY);
+        markedBallAt(match, 1, rival.getPosX() - Soccer.RADIUS - 10, footY);
 
-        game.playerKick(1);
+        game.playerKick(2);
         game.updateMatchLogic(DT);
 
         assertFalse("El toque del rival borra la marca", game.isBallPowerShot());
-        assertEquals(100, game.getPlayerHealth(1));
+        assertEquals(100, game.getPlayerHealth(2));
         assertTrue("La patada lo desvía hacia la izquierda", match.getBall().getVelocityX() < 0);
     }
 
@@ -463,14 +463,14 @@ public class HeadSoccerSkillTest {
 
     @Test
     public void shouldLaunchTheShotInTheMatchWhenTheBallIsKickedWithAura() throws DOPOSoccerException {
-        Match match = match("Colombia", "Corea del Sur");
-        Player shooter = match.getPlayer(2);
+        Match match = match("Corea del Sur", "Colombia");
+        Player shooter = match.getPlayer(1);
         shooter.addPowerBonus(Player.MAX_POWER);
         shooter.activatePower();
         Ball ball = match.getBall();
         ball.resetPosition(shooter.getPosX() + shooter.getWidth() + Soccer.RADIUS, groundY - Soccer.RADIUS);
 
-        shooter.kick(ball, match.getPlayer(1));
+        shooter.kick(ball, match.getPlayer(2));
         match.updateLogic(DT);
 
         assertTrue(ball.hasPowerShot());

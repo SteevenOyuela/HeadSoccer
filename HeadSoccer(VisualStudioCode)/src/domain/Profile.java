@@ -1,5 +1,7 @@
 package domain;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -26,6 +28,12 @@ public class Profile implements Serializable {
     private PlayerStats stats;
     /** Ids de los personajes que tiene: los base desde el inicio, más los comprados. */
     private Set<String> ownedCharacters;
+    /**
+     * Ids de los partidos cuyo resultado ya se pagó ({@link Match#getId}): abrir dos veces el
+     * mismo partido guardado no paga dos veces. Los perfiles guardados antes de este campo lo
+     * traen en null; {@link #readObject} lo deja vacío.
+     */
+    private Set<String> paidMatchIds;
 
     public Profile(String username, int coins, int wins) {
         this(username, DEFAULT_COUNTRY, coins, wins);
@@ -39,6 +47,29 @@ public class Profile implements Serializable {
         this.winStreak = 0;
         this.stats = new PlayerStats();
         this.ownedCharacters = new LinkedHashSet<>(HeadSoccer.getBaseCharacterIds());
+        this.paidMatchIds = new LinkedHashSet<>();
+    }
+
+    /** Lee el perfil del archivo; uno guardado antes de {@link #paidMatchIds} empieza sin partidos pagados. */
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        if (paidMatchIds == null) {
+            paidMatchIds = new LinkedHashSet<>();
+        }
+    }
+
+    /**
+     * Marca el partido como pagado.
+     * @param matchId id del partido ({@link Match#getId})
+     * @return true si es la primera vez (hay que pagarlo); false si ya se había pagado
+     */
+    public boolean markMatchPaid(String matchId) {
+        return paidMatchIds.add(matchId);
+    }
+
+    /** @return true si el resultado de ese partido ya se pagó a este perfil */
+    public boolean isMatchPaid(String matchId) {
+        return paidMatchIds.contains(matchId);
     }
 
     /** Suma una victoria (total y racha) y las monedas ganadas. */

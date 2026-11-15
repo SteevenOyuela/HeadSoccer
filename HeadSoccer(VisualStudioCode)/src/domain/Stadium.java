@@ -1,11 +1,14 @@
 package domain;
 
 import java.awt.Rectangle;
+import java.io.Serializable;
 
 /**
  * Escenario de juego: cancha en vista lateral 2D con sus dos porterías.
  */
-public class Stadium {
+public class Stadium implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     public static final int FIELD_X = 40;
     public static final int FIELD_Y = 120;
