@@ -26,7 +26,9 @@ public class HeadSoccer {
     public static final int[] GOAL_LIMITS = { 3, 5, 7 };
 
     /** Perfiles de comportamiento de la máquina (Jugador vs Máquina). */
-    public static final String[] AI_PROFILES = { "Torpe", "Ofensiva", "Defensiva", "Experta" };
+    public static final String[] AI_PROFILES = {
+        ClumsyBrain.PROFILE, OffensiveBrain.PROFILE, DefensiveBrain.PROFILE, ExpertBrain.PROFILE
+    };
     /** Balones disponibles; el primero es el de por defecto. */
     public static final String BALL_SOCCER = Soccer.TYPE;
     public static final String BALL_BASKET = Basket.TYPE;
@@ -221,6 +223,7 @@ public class HeadSoccer {
             profileStore.save(activeProfile);
         } catch (DOPOSoccerException e) {
             // Sin disco disponible se sigue jugando con el perfil en memoria.
+            Log.record("HeadSoccer.saveProfile", e);
         }
     }
 
@@ -483,9 +486,32 @@ public class HeadSoccer {
         }
         currentMatch = new Match(modality, machineProfile, matchType, targetValue, stadium, character1, character2,
                 ball);
+        if (againstMachine) {
+            currentMatch.setMachineBrain(createMachineBrain(machineProfile, random));
+        }
         currentMatch.startMatch();
         resultRecorded = false;
         lastCoinsEarned = 0;
+    }
+
+    /**
+     * Fábrica de cerebros de la máquina: uno por perfil, en el mismo orden que {@link #AI_PROFILES}.
+     * @param random generador del cerebro (el mismo de la fachada, para que todo sea reproducible)
+     * @throws DOPOSoccerException INVALID_AI_PROFILE si el perfil no es uno de {@link #AI_PROFILES}
+     */
+    public static MachineBrain createMachineBrain(String profile, Random random) throws DOPOSoccerException {
+        switch (indexOf(AI_PROFILES, profile)) {
+            case 0:
+                return new ClumsyBrain(random);
+            case 1:
+                return new OffensiveBrain(random);
+            case 2:
+                return new DefensiveBrain(random);
+            case 3:
+                return new ExpertBrain(random);
+            default:
+                throw new DOPOSoccerException(DOPOSoccerException.INVALID_AI_PROFILE);
+        }
     }
 
     /**
@@ -691,10 +717,7 @@ public class HeadSoccer {
     public void playerKick(int playerId) throws DOPOSoccerException {
         Player player = activePlayer(playerId);
         if (player != null) {
-            currentMatch.applyPowerShotImpact();
-            int rivalId = playerId == 1 ? 2 : 1;
-            int damage = player.kick(currentMatch.getBall(), currentMatch.getPlayer(rivalId));
-            currentMatch.recordHit(rivalId, damage, Match.HIT_KICK);
+            currentMatch.kickBy(playerId);
         }
     }
 
@@ -791,7 +814,14 @@ public class HeadSoccer {
      *         el teclado no lo controla
      */
     public boolean isMachineControlled(int playerId) {
-        return currentMatch != null && MODALITY_PVM.equals(currentMatch.getModality()) && playerId == 2;
+        return currentMatch != null && MODALITY_PVM.equals(currentMatch.getModality())
+                && playerId == Match.MACHINE_PLAYER_ID;
+    }
+
+    /** @return perfil de la máquina (uno de {@link #AI_PROFILES}), o null sin partido o entre dos jugadores */
+    public String getMachineProfile() {
+        MachineBrain brain = currentMatch != null ? currentMatch.getMachineBrain() : null;
+        return brain != null ? brain.getProfileName() : null;
     }
 
     /**
@@ -1129,12 +1159,17 @@ public class HeadSoccer {
     }
 
     private static boolean contains(String[] values, String value) {
-        for (String candidate : values) {
-            if (candidate.equals(value)) {
-                return true;
+        return indexOf(values, value) >= 0;
+    }
+
+    /** @return posición de {@code value} en {@code values}, o −1 si no está (o es null) */
+    private static int indexOf(String[] values, String value) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(value)) {
+                return i;
             }
         }
-        return false;
+        return -1;
     }
 
     private static boolean isBlank(String s) {

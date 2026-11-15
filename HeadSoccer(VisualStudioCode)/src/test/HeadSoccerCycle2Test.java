@@ -221,11 +221,15 @@ public class HeadSoccerCycle2Test {
 
     @Test
     public void shouldIgnoreKeyboardInputForMachinePlayerWhenPlayingAgainstMachine() throws DOPOSoccerException {
-        HeadSoccer game = new HeadSoccer();
-        game.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
-                "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Corea del Sur", HeadSoccer.DEFAULT_STADIUM);
-        game.updateMatchLogic(DT);
-        Rectangle machineStart = game.getPlayerBounds(2);
+        // La máquina se mueve sola (según su perfil): se compara con un partido gemelo, con la misma
+        // semilla, en el que nadie toca las teclas de la máquina.
+        HeadSoccer game = new HeadSoccer(new java.util.Random(11));
+        HeadSoccer twin = new HeadSoccer(new java.util.Random(11));
+        for (HeadSoccer g : new HeadSoccer[] { game, twin }) {
+            g.createNewMatch(HeadSoccer.MODALITY_PVM, "Torpe", HeadSoccer.MATCH_BY_TIME, 1,
+                    "Andrés", "Colombia", HeadSoccer.MACHINE_NAME, "Corea del Sur", HeadSoccer.DEFAULT_STADIUM);
+            g.updateMatchLogic(DT);
+        }
         int humanStart = game.getPlayerBounds(1).x;
 
         for (int i = 0; i < 10; i++) {
@@ -233,11 +237,13 @@ public class HeadSoccerCycle2Test {
             game.jumpPlayer(2);
             game.movePlayer(1, -1);
             game.updateMatchLogic(DT);
+            twin.movePlayer(1, -1);
+            twin.updateMatchLogic(DT);
         }
 
         assertTrue(game.isMachineControlled(2));
         assertFalse(game.isMachineControlled(1));
-        assertEquals(machineStart, game.getPlayerBounds(2));
+        assertEquals(twin.getPlayerBounds(2), game.getPlayerBounds(2));
         assertTrue(game.getPlayerBounds(1).x < humanStart);
     }
 

@@ -2,6 +2,7 @@ package presentation;
 
 import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import domain.Log;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -65,6 +66,7 @@ public class InventoryPanel extends CharacterGalleryPanel {
         try {
             return HeadSoccer.getCharacterPrice(characterId);
         } catch (DOPOSoccerException e) {
+            Log.record("InventoryPanel.priceOf (" + characterId + ")", e);
             return 0;
         }
     }

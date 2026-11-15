@@ -2,6 +2,7 @@ package presentation;
 
 import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import domain.Log;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -70,6 +71,7 @@ public class CountryCard extends JComponent {
                     + formatSeconds(HeadSoccer.getCountryEffectDuration(country)) + " s";
             description = HeadSoccer.getCountryEffectDescription(country);
         } catch (DOPOSoccerException e) {
+            Log.record("CountryCard (" + country + ")", e);
             shot = "";
             effect = "";
             description = "";

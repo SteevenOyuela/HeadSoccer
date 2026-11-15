@@ -12,6 +12,7 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
@@ -152,6 +153,55 @@ public class CharacterCard extends JComponent {
         repaint();
     }
 
+    /**
+     * Gancho: si dibujar la etiqueta de {@link #setTag}. Una subclase que muestre la misma
+     * información como sello de imagen la oculta (y la usa de respaldo si falta la imagen).
+     */
+    protected boolean showTag() {
+        return true;
+    }
+
+    /** Texto con el que se mide el ancho de todos los sellos (el más largo: "ADQUIRIDO"). */
+    private static final String STAMP_REFERENCE_TEXT = "ADQUIRIDO";
+    /** Inclinación de los sellos (las imágenes vienen rectas). */
+    protected static final double STAMP_ANGLE_DEGREES = -14;
+    /** Las imágenes de los sellos traen margen propio: se dibujan un poco más anchas que el recuadro en código. */
+    private static final float STAMP_IMAGE_WIDTH_FACTOR = 1.15f;
+
+    /** Fuente del sello dibujado en código, proporcional al retrato (para que no lo tape del todo). */
+    protected Font stampFont(Rectangle portraitBox) {
+        int size = Math.round(Math.min(portraitBox.width * 0.11f, portraitBox.height * 0.17f));
+        return font(Font.BOLD, clamp(size, 10, 28));
+    }
+
+    /**
+     * Dibuja un sello de imagen centrado en el retrato, girado {@value #STAMP_ANGLE_DEGREES}° y con la
+     * escala dada (el rebote de la tienda; 1 si no hay). Todos los sellos miden lo mismo de ancho: el
+     * del recuadro en código con el texto "ADQUIRIDO" × {@value #STAMP_IMAGE_WIDTH_FACTOR}; el alto sale
+     * de la proporción de la imagen. Mientras el carrusel anima se escala al dibujar.
+     */
+    protected void paintStampImage(Graphics2D g2, Rectangle portraitBox, StampImage stamp, double scale) {
+        FontMetrics metrics = g2.getFontMetrics(stampFont(portraitBox));
+        int boxWidth = metrics.stringWidth(STAMP_REFERENCE_TEXT) + 2 * Theme.SPACE_8;
+        int width = Math.min(portraitBox.width, Math.round(boxWidth * STAMP_IMAGE_WIDTH_FACTOR));
+        int height = (int) Math.round(width * stamp.aspect());
+        // La escala del dispositivo se mide antes de girar (después, getScaleX incluiría el coseno).
+        double deviceScale = Math.max(1, g2.getTransform().getScaleX());
+        AffineTransform previous = g2.getTransform();
+        double cx = portraitBox.getCenterX();
+        double cy = portraitBox.getCenterY();
+        g2.rotate(Math.toRadians(STAMP_ANGLE_DEGREES), cx, cy);
+        if (scale != 1) {
+            g2.translate(cx, cy);
+            g2.scale(scale, scale);
+            g2.translate(-cx, -cy);
+        }
+        int x = (int) Math.round(cx - width / 2.0);
+        int y = (int) Math.round(cy - height / 2.0);
+        stamp.paint(g2, x, y, width, height, deviceScale, liveResize);
+        g2.setTransform(previous);
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         int w = getWidth();
@@ -179,7 +229,7 @@ public class CharacterCard extends JComponent {
         if (footer > 0) {
             paintFooter(g2, new Rectangle(padding, nameTop + nameHeight, w - 2 * padding, footer));
         }
-        if (tagText != null) {
+        if (tagText != null && showTag()) {
             drawPill(g2, tagText, tagColor, Theme.TEXT_ON_LIGHT, padding, padding, badgeFont());
         }
         if (dimmed) {

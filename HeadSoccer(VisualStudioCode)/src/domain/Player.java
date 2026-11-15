@@ -280,17 +280,10 @@ public class Player {
         }
         kickCooldown = KICK_COOLDOWN;
         int direction = facingRight ? 1 : -1;
-        float footX = facingRight ? posX + getWidth() : posX;
-        float footY = posY + getHeight() - (getHeight() - getWidth()) / 2;
-        if (ball != null) {
-            float dx = ball.posX - footX;
-            float dy = ball.posY - footY;
-            float reach = KICK_REACH + ball.radius;
-            if (dx * dx + dy * dy <= reach * reach) {
-                ball.applyForce(direction * KICK_FORCE_X, -KICK_FORCE_Y);
-                touchBall(ball);
-                return 0;
-            }
+        if (ball != null && canReachBall(ball, direction)) {
+            ball.applyForce(direction * KICK_FORCE_X, -KICK_FORCE_Y);
+            touchBall(ball);
+            return 0;
         }
         if (opponent != null && isInKickContact(opponent, direction)) {
             return opponent.getCharacter().takeDamage(character.getStats().getKickDamage());
@@ -392,6 +385,25 @@ public class Player {
             velocityY = 0;
         }
         isGrounded = false;
+    }
+
+    /**
+     * @param direction 1 si patea hacia la derecha, -1 hacia la izquierda
+     * @return true si el balón está al alcance del pie ({@link #KICK_REACH} más su radio). Es la
+     *         regla de {@link #kick}; la máquina la usa para saber cuándo patear.
+     */
+    boolean canReachBall(Ball ball, int direction) {
+        float footX = direction > 0 ? posX + getWidth() : posX;
+        float footY = posY + getHeight() - (getHeight() - getWidth()) / 2;
+        float dx = ball.posX - footX;
+        float dy = ball.posY - footY;
+        float reach = KICK_REACH + ball.radius;
+        return dx * dx + dy * dy <= reach * reach;
+    }
+
+    /** @return true si ya pasó la pausa entre patadas ({@link #KICK_COOLDOWN}) */
+    boolean isKickReady() {
+        return kickCooldown <= 0;
     }
 
     /** El rival está a distancia de contacto cuerpo a cuerpo, delante del pie. */

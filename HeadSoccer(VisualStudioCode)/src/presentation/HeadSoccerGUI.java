@@ -1,6 +1,8 @@
 package presentation;
 
+import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import domain.Log;
 import domain.Profile;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -30,6 +32,15 @@ public class HeadSoccerGUI extends JFrame {
      * ({@link ImageLoader#projectFile}), en su propia carpeta de datos.
      */
     public static final String PROFILES_FILE = "profilesData/perfiles.dat";
+
+    /**
+     * Registro de errores para los programadores ({@link Log}), dentro de la carpeta del proyecto
+     * con la misma regla que {@link #PROFILES_FILE}.
+     */
+    public static final String LOG_FILE = "logs/headsoccer.log";
+
+    /** Evita apilar un diálogo de error por cuadro si el mismo fallo se repite en el Timer. */
+    private static volatile boolean showingUnexpectedError;
 
     public static final String START = "START";
     public static final String REGISTER = "REGISTER";
@@ -78,6 +89,8 @@ public class HeadSoccerGUI extends JFrame {
         domain = new HeadSoccer();
         // La imagen de la moneda se usa en el menú, la tienda, el inventario y las mejoras.
         CoinIcon.preload();
+        // Los sellos de la tienda y el inventario, para que la primera vez no se trabe.
+        StampImage.preloadAll();
         // Las monedas y los personajes comprados se guardan entre sesiones.
         domain.useProfilesFile(ImageLoader.projectFile(PROFILES_FILE).getPath());
 
@@ -128,6 +141,7 @@ public class HeadSoccerGUI extends JFrame {
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (option == JOptionPane.YES_OPTION) {
             dispose();
+            Log.close();
             System.exit(0);
         }
     }
@@ -296,7 +310,36 @@ public class HeadSoccerGUI extends JFrame {
         return domain;
     }
 
+    /**
+     * Manejador de las excepciones que nadie atrapó, en cualquier hilo (incluidos el de Swing y el
+     * Timer del partido, que corre en él): deja el detalle en el log y muestra al usuario solo
+     * {@link DOPOSoccerException#UNEXPECTED_ERROR}.
+     */
+    private static void handleUncaught(Thread thread, Throwable error) {
+        Log.record("Error inesperado (hilo " + thread.getName() + ")", error);
+        if (showingUnexpectedError) {
+            return;
+        }
+        showingUnexpectedError = true;
+        Runnable dialog = () -> {
+            try {
+                JOptionPane.showMessageDialog(null, DOPOSoccerException.UNEXPECTED_ERROR, "Error",
+                        JOptionPane.ERROR_MESSAGE);
+            } finally {
+                showingUnexpectedError = false;
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            dialog.run();
+        } else {
+            SwingUtilities.invokeLater(dialog);
+        }
+    }
+
     public static void main(String[] args) {
+        // Antes que todo lo demás, para que quede registrado cualquier fallo del arranque.
+        Log.useLogFile(ImageLoader.projectFile(LOG_FILE).getPath());
+        Thread.setDefaultUncaughtExceptionHandler(HeadSoccerGUI::handleUncaught);
         SwingUtilities.invokeLater(() -> {
             HeadSoccerGUI gui = new HeadSoccerGUI();
             gui.refresh();

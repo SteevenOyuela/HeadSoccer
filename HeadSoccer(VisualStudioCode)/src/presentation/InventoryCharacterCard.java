@@ -7,9 +7,12 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 
 /**
- * Tarjeta del inventario: la de {@link CharacterCard} (retrato, nombre y la etiqueta "Base" o
- * "Comprado") más, en la central, una línea con cómo se obtuvo: "Adquirido por N" con
- * {@link CoinIcon} si se compró, o "Personaje inicial" si es base. No tiene botón.
+ * Tarjeta del inventario: la de {@link CharacterCard} (retrato y nombre) más, en la central, una
+ * línea con cómo se obtuvo: "Adquirido por N" con {@link CoinIcon} si se compró, o "Personaje
+ * inicial" si es base. No tiene botón.
+ * <p>Sobre el retrato va el sello de imagen {@link StampImage#BASE} o {@link StampImage#BOUGHT},
+ * inclinado como el "ADQUIRIDO" de la tienda (central y laterales). Si falta el archivo, se ve en
+ * su lugar la etiqueta "Base" o "Comprado" de {@link #setTag}.
  */
 public class InventoryCharacterCard extends CharacterCard implements CarouselCard {
 
@@ -29,6 +32,25 @@ public class InventoryCharacterCard extends CharacterCard implements CarouselCar
 
     private boolean isBase() {
         return price == 0;
+    }
+
+    private StampImage stamp() {
+        return isBase() ? StampImage.BASE : StampImage.BOUGHT;
+    }
+
+    /** La etiqueta "Base"/"Comprado" solo se ve si falta la imagen del sello (respaldo). */
+    @Override
+    protected boolean showTag() {
+        return !stamp().isAvailable();
+    }
+
+    /** Sello "BASE" o "COMPRADO" inclinado sobre el retrato, si existe su imagen. */
+    @Override
+    protected void paintOverlay(Graphics2D g2, Rectangle portraitBox) {
+        StampImage stamp = stamp();
+        if (stamp.isAvailable()) {
+            paintStampImage(g2, portraitBox, stamp, 1);
+        }
     }
 
     /** Punto verde si se compró; neutro si es base. */

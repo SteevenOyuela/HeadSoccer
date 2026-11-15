@@ -5,7 +5,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import domain.Log;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
@@ -40,6 +44,9 @@ public final class ImageLoader {
     private static final String[] EXTENSIONS = { ".jpg", ".png", ".jpeg" };
     /** Carpeta del proyecto dentro del repositorio; las de imágenes viven dentro de ella. */
     private static final String PROJECT_FOLDER = "HeadSoccer(VisualStudioCode)/";
+
+    /** Imágenes ilegibles que ya se registraron (la carga puede repetirse desde varios hilos). */
+    private static final Set<String> WARNED_IMAGES = Collections.synchronizedSet(new HashSet<>());
 
     private ImageLoader() {
     }
@@ -93,7 +100,15 @@ public final class ImageLoader {
      * @return la imagen, o {@code null} si no se encuentra o no se puede leer.
      */
     public static BufferedImage loadIcon(String baseName) {
-        return find(baseName, ICON_MAX_WIDTH, new String[] { "/" + ICON_FOLDER }, fileFolders(ICON_FOLDER));
+        return loadIcon(baseName, ICON_MAX_WIDTH);
+    }
+
+    /**
+     * Igual que {@link #loadIcon(String)}, pero reducida a unos {@code maxWidth} px: para imágenes de
+     * {@value #ICON_FOLDER} que se ven más grandes que un ícono (por ejemplo, el sello "ADQUIRIDO").
+     */
+    public static BufferedImage loadIcon(String baseName, int maxWidth) {
+        return find(baseName, maxWidth, new String[] { "/" + ICON_FOLDER }, fileFolders(ICON_FOLDER));
     }
 
     /**
@@ -137,7 +152,7 @@ public final class ImageLoader {
             for (String folder : fileFolders) {
                 File file = new File(folder + fileName);
                 if (file.isFile()) {
-                    BufferedImage image = read(file, maxWidth);
+                    BufferedImage image = read(file, file.getPath(), maxWidth);
                     if (image != null) {
                         return image;
                     }
@@ -149,19 +164,22 @@ public final class ImageLoader {
 
     private static BufferedImage readFromUrl(URL url, int maxWidth) {
         try (InputStream in = url.openStream()) {
-            return read(in, maxWidth);
+            return read(in, url.toString(), maxWidth);
         } catch (IOException e) {
+            warnUnreadable(url.toString(), e);
             return null;
         }
     }
 
-    private static BufferedImage read(Object source, int maxWidth) {
+    private static BufferedImage read(Object source, String name, int maxWidth) {
         try (ImageInputStream in = ImageIO.createImageInputStream(source)) {
             if (in == null) {
+                warnUnreadable(name, null);
                 return null;
             }
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
+                warnUnreadable(name, null);
                 return null;
             }
             ImageReader reader = readers.next();
@@ -175,7 +193,20 @@ public final class ImageLoader {
                 reader.dispose();
             }
         } catch (IOException e) {
+            warnUnreadable(name, e);
             return null;
+        }
+    }
+
+    /**
+     * Deja en el registro de errores una imagen que existe pero no se pudo leer (dañada o con un
+     * formato desconocido), una sola vez por archivo. Es un aviso, no un error del programa: el
+     * juego usa su respaldo. Que una imagen no exista no se registra (muchas son opcionales).
+     */
+    private static void warnUnreadable(String name, IOException cause) {
+        if (WARNED_IMAGES.add(name)) {
+            Log.warning("ImageLoader.read", "No se pudo leer la imagen " + name
+                    + (cause == null ? " (formato desconocido o archivo dañado)" : ": " + cause));
         }
     }
 }

@@ -19,6 +19,8 @@ import java.util.Map;
 class ProfileStore {
 
     private final File file;
+    /** Fecha y tamaño del archivo dañado que ya se registró, para no repetirlo en cada lectura. */
+    private String loggedDamagedState;
 
     ProfileStore(File file) {
         this.file = file;
@@ -43,6 +45,7 @@ class ProfileStore {
         try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(file))) {
             out.writeObject(profiles);
         } catch (IOException e) {
+            Log.record("ProfileStore.save", e);
             throw new DOPOSoccerException(DOPOSoccerException.IO_ACCESS_ERROR, e);
         }
     }
@@ -55,6 +58,13 @@ class ProfileStore {
         try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(file))) {
             return (Map<String, Profile>) in.readObject();
         } catch (IOException | ClassNotFoundException | ClassCastException e) {
+            // Se lee en cada consulta (por ejemplo al escribir el nombre en el registro): el mismo
+            // archivo dañado se registra una sola vez.
+            String state = file.lastModified() + ":" + file.length();
+            if (!state.equals(loggedDamagedState)) {
+                loggedDamagedState = state;
+                Log.record("ProfileStore.load", e);
+            }
             return new HashMap<>();
         }
     }

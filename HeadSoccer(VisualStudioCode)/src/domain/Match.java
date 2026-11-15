@@ -41,11 +41,15 @@ public class Match {
     public static final float EXPLOSION_FLASH_TIME = 0.5f;
     /** Segundos que se muestra el aviso de muerte súbita (el juego queda quieto mientras tanto). */
     public static final float SUDDEN_DEATH_ANNOUNCE_TIME = 1.5f;
+    /** En Jugador vs Máquina, la máquina es el jugador 2 (juega a la izquierda). */
+    public static final int MACHINE_PLAYER_ID = 2;
 
     private int estado;
     private boolean isGameOver;
     private String modality;
     private String aiProfile;
+    /** Cerebro de la máquina según su perfil; null entre dos jugadores. */
+    private MachineBrain machineBrain;
     private String matchType;
     /** Minutos de juego (partido por tiempo) o goles para ganar (partido por goles). */
     private int targetValue;
@@ -196,6 +200,11 @@ public class Match {
             suddenDeathAnnounceRemaining = Math.max(0, suddenDeathAnnounceRemaining - dt);
             return;
         }
+        // La máquina decide antes de la física: sus órdenes se aplican en este mismo cuadro, como
+        // las teclas que la interfaz aplica antes de avanzar la lógica.
+        if (machineBrain != null) {
+            machineBrain.update(this, dt);
+        }
         for (Player player : new Player[] { player1, player2 }) {
             player.getCharacter().updateTimers(dt);
             player.updatePhysics(dt, GRAVITY, groundY, field.x, field.x + field.width);
@@ -206,7 +215,6 @@ public class Match {
             player.updateEffect(dt, this);
         }
         separatePlayers(dt, field);
-        activateMachinePower();
         updateBall(dt, field, groundY);
         updateDecoyBalls(dt, field);
         if (isTimeMatch() && !suddenDeath) {
@@ -273,21 +281,6 @@ public class Match {
         suddenDeathAnnounceRemaining = SUDDEN_DEATH_ANNOUNCE_TIME;
         ball.clearPowerShot();
         kickoff();
-    }
-
-    /**
-     * La máquina (jugador 2 en Jugador vs Máquina) activa su poder en cuanto su barra se llena.
-     * Provisional: el ciclo de IA decidirá cuándo hacerlo según el perfil de la máquina.
-     */
-    private void activateMachinePower() {
-        if (!HeadSoccer.MODALITY_PVM.equals(modality) || !player2.isPowerReady() || player2.hasAura()) {
-            return;
-        }
-        try {
-            player2.activatePower();
-        } catch (DOPOSoccerException e) {
-            // Aturdida: lo intenta de nuevo en el siguiente paso.
-        }
     }
 
     /**
@@ -373,6 +366,23 @@ public class Match {
         ball.setVelocity(-ball.getVelocityX() / 2, ball.getVelocityY());
         ball.clearPowerShot();
         return true;
+    }
+
+    /**
+     * Patada del jugador indicado, igual para el teclado (desde la fachada) y para la máquina:
+     * primero se revisa el impacto de un tiro de poder que ya le estaba pegando (para que la
+     * patada no borre su marca), luego patea ({@link Player#kick}) y se registra el daño al rival.
+     * @param playerId 1 o 2
+     * @return daño que la patada le hizo al rival (0 si no lo tocó)
+     * @throws DOPOSoccerException PLAYER_STUNNED o ACTION_BLOCKED_BY_EFFECT (ver {@link Player#kick})
+     */
+    public int kickBy(int playerId) throws DOPOSoccerException {
+        Player kicker = getPlayer(playerId);
+        int rivalId = playerId == 1 ? 2 : 1;
+        applyPowerShotImpact();
+        int damage = kicker.kick(ball, getPlayer(rivalId));
+        recordHit(rivalId, damage, HIT_KICK);
+        return damage;
     }
 
     /** @return true si el círculo del balón toca el rectángulo */
@@ -597,6 +607,16 @@ public class Match {
     /** @return perfil de la máquina, o null si el partido es Jugador vs Jugador */
     public String getAIProfile() {
         return aiProfile;
+    }
+
+    /** @return cerebro de la máquina, o null si el partido es Jugador vs Jugador */
+    public MachineBrain getMachineBrain() {
+        return machineBrain;
+    }
+
+    /** Le da a la máquina su cerebro (lo crea la fachada según el perfil). */
+    void setMachineBrain(MachineBrain machineBrain) {
+        this.machineBrain = machineBrain;
     }
 
     public String getMatchType() {

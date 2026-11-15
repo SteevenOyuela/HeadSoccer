@@ -2,6 +2,7 @@ package presentation;
 
 import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import domain.Log;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.ArrayList;
@@ -129,6 +130,7 @@ public class UpgradePanel extends BackgroundPanel {
                         coins, preview[0], preview[1]);
             } catch (DOPOSoccerException e) {
                 // Los ids vienen del catálogo del dominio: siempre son válidos.
+                Log.record("UpgradePanel (" + stat + ")", e);
             }
         }
         revalidate();

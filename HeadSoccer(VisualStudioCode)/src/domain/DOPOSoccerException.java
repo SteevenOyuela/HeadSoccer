@@ -83,6 +83,11 @@ public class DOPOSoccerException extends Exception {
     public static final String CLASS_REFLECTION_ERROR =
             "No se pudo instanciar dinámicamente la clase de dominio especificada.";
 
+    // ---------- Errores inesperados ----------
+    /** Texto genérico para el usuario; el detalle técnico queda en el registro de errores ({@link Log}). */
+    public static final String UNEXPECTED_ERROR =
+            "Ocurrió un error inesperado. Los detalles quedaron en el registro de errores.";
+
     /**
      * Crea la excepción con uno de los mensajes constantes de la clase.
      * @param message mensaje descriptivo del error

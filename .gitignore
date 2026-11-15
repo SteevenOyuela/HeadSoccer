@@ -26,3 +26,5 @@ lib/
 # Datos de guardado de los perfiles (monedas y personajes de cada usuario)
 profilesData/
 perfiles.dat
+# Registro de errores para los programadores (domain.Log)
+HeadSoccer(VisualStudioCode)/logs/
