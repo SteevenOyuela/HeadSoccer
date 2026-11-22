@@ -27,6 +27,8 @@ import java.util.Random;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import persistence.FileMatchRepository;
+import persistence.FileProfileRepository;
 
 /**
  * Salvar y abrir el estado de un partido (enunciado: "Permitir salvar y abrir el estado de un
@@ -57,6 +59,7 @@ public class HeadSoccerSaveTest {
 
     private static HeadSoccer facade(long seed, String user) throws DOPOSoccerException {
         HeadSoccer game = new HeadSoccer(new Random(seed));
+        game.useMatchRepository(new FileMatchRepository());
         game.registerProfile(user, "Camerún");
         return game;
     }
@@ -374,7 +377,8 @@ public class HeadSoccerSaveTest {
     public void shouldRememberPaidMatchesInProfilesFile() throws DOPOSoccerException {
         String profiles = new File(folder, "perfiles.dat").getPath();
         HeadSoccer game = new HeadSoccer(new Random(9));
-        game.useProfilesFile(profiles);
+        game.useProfileRepository(new FileProfileRepository(profiles));
+        game.useMatchRepository(new FileMatchRepository());
         game.registerProfile(USER, "Colombia");
         createPvp(game, 2, HeadSoccer.BALL_SOCCER);
         game.pauseMatch();
@@ -383,7 +387,8 @@ public class HeadSoccerSaveTest {
         game.surrender(2);
 
         HeadSoccer nextSession = new HeadSoccer(new Random(9));
-        nextSession.useProfilesFile(profiles);
+        nextSession.useProfileRepository(new FileProfileRepository(profiles));
+        nextSession.useMatchRepository(new FileMatchRepository());
         nextSession.registerProfile(USER, "Colombia");
         nextSession.openMatch(saveFile.getPath());
         nextSession.resumeMatch();
@@ -408,7 +413,7 @@ public class HeadSoccerSaveTest {
         }
 
         HeadSoccer game = new HeadSoccer(new Random(10));
-        game.useProfilesFile(profiles.getPath());
+        game.useProfileRepository(new FileProfileRepository(profiles.getPath()));
         assertTrue(game.hasSavedProfile(USER));
         game.registerProfile(USER, "Colombia");
         assertEquals(250, game.getCoins());

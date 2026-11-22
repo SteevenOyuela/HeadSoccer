@@ -25,7 +25,7 @@ import javax.imageio.stream.ImageInputStream;
 public final class ImageLoader {
 
     /** Carpeta que agrupa todos los recursos gráficos del juego. */
-    public static final String RESOURCES_FOLDER = "Resources/";
+    public static final String RESOURCES_FOLDER = "resources/";
 
     /** Carpeta donde están las imágenes de las capas (fondos de cada pantalla y estadios). */
     public static final String IMAGE_FOLDER = RESOURCES_FOLDER + "layerResources/";

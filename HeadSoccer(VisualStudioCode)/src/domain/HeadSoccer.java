@@ -2,7 +2,6 @@ package domain;
 
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -57,7 +56,7 @@ public class HeadSoccer {
      * muestra. La presentación asocia cada id con sus imágenes; el dominio no conoce rutas.
      */
     public static final String[] CHARACTER_IDS = {
-        "AlvaroUribe", "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsJerman",
+        "AlvaroUribe", "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsGerman",
         "Feid", "LuisAlfonso", "PabloEscobar", "PadreDiegoJaramillo","PedroElEscamoso", "PibeValderrama", "RigobertoUran", "Shakira", "Westcol"
     };
     public static final String[] CHARACTER_NAMES = {
@@ -72,14 +71,14 @@ public class HeadSoccer {
     public static final int PRICE_PADRE_DIEGO_JARAMILLO = 475;
     public static final int PRICE_WESTCOL = 500;
     public static final int PRICE_BETTY_LA_FEA = 535;
-    public static final int PRICE_EL_MAN_ES_JERMAN = 550;
+    public static final int PRICE_EL_MAN_ES_GERMAN = 550;
     public static final int PRICE_FEID = 575;
     public static final int PRICE_DIOMEDES_DIAZ = 600;
     public static final int PRICE_PABLO_ESCOBAR = 650;
 
     /** Precio de cada personaje de {@link #CHARACTER_IDS}, en la misma posición. */
     public static final int[] CHARACTER_PRICES = {
-        0, PRICE_AURELIO, PRICE_BETTY_LA_FEA, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_JERMAN, PRICE_FEID,
+        0, PRICE_AURELIO, PRICE_BETTY_LA_FEA, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_GERMAN, PRICE_FEID,
         PRICE_LUIS_ALFONSO, PRICE_PABLO_ESCOBAR, PRICE_PADRE_DIEGO_JARAMILLO, PRICE_PEDRO_EL_ESCAMOSO, 0, 0, PRICE_SHAKIRA, PRICE_WESTCOL
     };
     /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje); es base. */
@@ -149,8 +148,10 @@ public class HeadSoccer {
     private boolean lastResultAlreadyPaid;
     /** Sorteo del personaje y el país de la máquina en Jugador vs Máquina. */
     private final Random random;
-    /** Archivo de guardado de los perfiles; null = no se guarda nada (pruebas). */
-    private ProfileStore profileStore;
+    /** Dónde se guardan los perfiles; null = no se guarda nada (pruebas). */
+    private ProfileRepository profileRepository;
+    /** Dónde se guardan los partidos; null = no se pueden salvar ni abrir partidos. */
+    private MatchRepository matchRepository;
 
     public HeadSoccer() {
         this(new Random());
@@ -184,7 +185,7 @@ public class HeadSoccer {
         }
         String favoriteCountry = isBlank(country) ? DEFAULT_PLAYER1_COUNTRY : country;
         requireCountryIndex(favoriteCountry);
-        Profile saved = profileStore != null ? profileStore.find(username) : null;
+        Profile saved = profileRepository != null ? profileRepository.find(username) : null;
         if (saved != null) {
             saved.setCountry(favoriteCountry);
             activeProfile = saved;
@@ -196,33 +197,41 @@ public class HeadSoccer {
 
     /**
      * @return true si hay un perfil guardado con ese nombre (sin distinguir mayúsculas), que
-     *         {@link #registerProfile} recuperaría; false sin archivo de guardado o con el nombre vacío
+     *         {@link #registerProfile} recuperaría; false sin repositorio de perfiles o con el nombre vacío
      */
     public boolean hasSavedProfile(String username) {
-        return profileStore != null && !isBlank(username) && profileStore.find(username) != null;
+        return profileRepository != null && !isBlank(username) && profileRepository.find(username) != null;
     }
 
     /**
-     * Activa el archivo de guardado: desde ahora, registrarse con un nombre ya guardado recupera
-     * ese perfil (monedas, victorias, estadísticas y personajes), y el perfil se guarda al
-     * registrarse, al terminar cada partido y en cada compra. Sin llamar a este método (como en
-     * las pruebas) no se lee ni se escribe ningún archivo.
-     * @param path ruta del archivo; la elige la presentación (el dominio no conoce carpetas)
+     * Activa el guardado permanente de los perfiles: desde ahora, registrarse con un nombre ya
+     * guardado recupera ese perfil (monedas, victorias, estadísticas y personajes), y el perfil se
+     * guarda al registrarse, al terminar cada partido, en cada compra y en cada mejora. Sin llamar
+     * a este método (como en las pruebas) no se lee ni se escribe nada.
+     * @param repository dónde guardar; lo elige la presentación (el dominio no conoce archivos)
      */
-    public void useProfilesFile(String path) {
-        profileStore = new ProfileStore(new File(path));
+    public void useProfileRepository(ProfileRepository repository) {
+        profileRepository = repository;
     }
 
     /**
-     * Guarda el perfil activo si hay archivo de guardado. Un fallo de escritura no interrumpe el
-     * juego: el perfil sigue en memoria y se vuelve a intentar en el próximo guardado.
+     * Activa salvar y abrir partidos ({@link #saveMatch} y {@link #openMatch}).
+     * @param repository dónde guardar; lo elige la presentación (el dominio no conoce archivos)
+     */
+    public void useMatchRepository(MatchRepository repository) {
+        matchRepository = repository;
+    }
+
+    /**
+     * Guarda el perfil activo si hay repositorio de perfiles. Un fallo de escritura no interrumpe
+     * el juego: el perfil sigue en memoria y se vuelve a intentar en el próximo guardado.
      */
     private void saveProfile() {
-        if (profileStore == null) {
+        if (profileRepository == null) {
             return;
         }
         try {
-            profileStore.save(activeProfile);
+            profileRepository.save(activeProfile);
         } catch (DOPOSoccerException e) {
             // Sin disco disponible se sigue jugando con el perfil en memoria.
             Log.record("HeadSoccer.saveProfile", e);
@@ -948,9 +957,10 @@ public class HeadSoccer {
     /**
      * Guarda el partido en curso en un archivo, para seguirlo después con {@link #openMatch}. Solo
      * se guarda en pausa. El archivo lleva el usuario registrado como dueño y el id del partido.
-     * @param path ruta del archivo; la elige la presentación
+     * @param path dónde guardarlo (la ruta del archivo); la elige la presentación
      * @throws DOPOSoccerException NO_MATCH_TO_SAVE si no hay partido o ya terminó;
-     *         MATCH_NOT_PAUSED si no está en pausa; IO_ACCESS_ERROR si no se pudo escribir
+     *         MATCH_NOT_PAUSED si no está en pausa; IO_ACCESS_ERROR si no se pudo escribir o si
+     *         no hay repositorio de partidos ({@link #useMatchRepository})
      */
     public void saveMatch(String path) throws DOPOSoccerException {
         if (currentMatch == null || currentMatch.isGameOver()) {
@@ -959,7 +969,7 @@ public class HeadSoccer {
         if (!currentMatch.isPaused()) {
             throw new DOPOSoccerException(DOPOSoccerException.MATCH_NOT_PAUSED);
         }
-        MatchStore.save(currentMatch, activeProfile.getUsername(), new File(path));
+        requireMatchRepository().save(new SavedMatch(activeProfile.getUsername(), currentMatch), path);
     }
 
     /**
@@ -967,12 +977,13 @@ public class HeadSoccer {
      * (marcador, reloj, posiciones, vida, poder, aura, efectos, tiro en vuelo, balones falsos,
      * mecha de la bomba, muerte súbita y, contra la máquina, su cerebro con su generador). Si
      * falla, el partido actual no cambia.
-     * @param path ruta del archivo; la elige la presentación
+     * @param path dónde está guardado (la ruta del archivo); la elige la presentación
      * @throws DOPOSoccerException INVALID_SAVE_FILE si el archivo no existe, está dañado o es de
-     *         otra versión; SAVE_FILE_OTHER_PROFILE si lo guardó otro usuario
+     *         otra versión; SAVE_FILE_OTHER_PROFILE si lo guardó otro usuario; IO_ACCESS_ERROR si
+     *         no hay repositorio de partidos ({@link #useMatchRepository})
      */
     public void openMatch(String path) throws DOPOSoccerException {
-        Match match = MatchStore.load(new File(path), activeProfile.getUsername());
+        Match match = requireMatchRepository().load(path).matchFor(activeProfile.getUsername(), path);
         if (match.isGameOver()) {
             throw new DOPOSoccerException(DOPOSoccerException.INVALID_SAVE_FILE);
         }
@@ -981,6 +992,14 @@ public class HeadSoccer {
         resultRecorded = false;
         lastResultAlreadyPaid = false;
         lastCoinsEarned = 0;
+    }
+
+    /** @throws DOPOSoccerException IO_ACCESS_ERROR si no hay repositorio de partidos */
+    private MatchRepository requireMatchRepository() throws DOPOSoccerException {
+        if (matchRepository == null) {
+            throw new DOPOSoccerException(DOPOSoccerException.IO_ACCESS_ERROR);
+        }
+        return matchRepository;
     }
 
     /**

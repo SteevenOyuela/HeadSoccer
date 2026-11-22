@@ -56,6 +56,12 @@ public class Profile implements Serializable {
         if (paidMatchIds == null) {
             paidMatchIds = new LinkedHashSet<>();
         }
+        // Un personaje comprado con su id viejo (renombrado en el catálogo) se conserva con el nuevo.
+        Set<String> owned = new LinkedHashSet<>();
+        for (String id : ownedCharacters) {
+            owned.add(Character.currentCharacterId(id));
+        }
+        ownedCharacters = owned;
     }
 
     /**

@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import persistence.FileProfileRepository;
 
 /**
  * Registro de errores para los programadores ({@link Log}): sin archivo no escribe nada; con
@@ -106,7 +107,7 @@ public class HeadSoccerLogTest {
         Log.useLogFile(logFile.getPath());
 
         HeadSoccer game = new HeadSoccer();
-        game.useProfilesFile(profiles.getPath());
+        game.useProfileRepository(new FileProfileRepository(profiles.getPath()));
         assertFalse(game.hasSavedProfile("Ana"));
         assertFalse(game.hasSavedProfile("Ana"));
         game.registerProfile("Ana", "Colombia");
@@ -114,9 +115,9 @@ public class HeadSoccerLogTest {
         assertEquals("Colombia", game.getActiveProfile().getCountry());
 
         String text = logText();
-        assertTrue(text.contains("SEVERE [ProfileStore.load]"));
+        assertTrue(text.contains("SEVERE [FileProfileRepository.load]"));
         assertEquals("El mismo archivo dañado se registra una sola vez", 1,
-                occurrences(text, "[ProfileStore.load]"));
+                occurrences(text, "[FileProfileRepository.load]"));
     }
 
     @Test

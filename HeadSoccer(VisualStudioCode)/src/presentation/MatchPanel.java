@@ -72,9 +72,9 @@ public class MatchPanel extends JPanel {
      */
     private static final String CONTROLS_TEXT =
             "Jugador 1:  A / D mover  ·  W saltar  ·  S patear  ·  Q poder        "
-            + "Jugador 2:  ← / → mover  ·  ↑ saltar  ·  ↓ patear  ·  Ctrl der. poder";
+            + "Jugador 2:  ← / → mover  ·  ↑ saltar  ·  ↓ patear  ·  Espacio poder";
     private static final String CONTROLS_TEXT_VS_MACHINE =
-            "Jugador 1:  A / D o ← / → mover  ·  W o ↑ saltar  ·  S o ↓ patear  ·  Q o Ctrl der. poder"
+            "Jugador 1:  A / D o ← / → mover  ·  W o ↑ saltar  ·  S o ↓ patear  ·  Q o Espacio poder"
             + "        Máquina:  sin teclado";
 
     /** Movimiento y salto: A / D / W para el jugador 1 (izquierda) y ← / → / ↑ para el 2 (derecha). */
@@ -88,16 +88,15 @@ public class MatchPanel extends JPanel {
     private static final int KICK_KEY_P1 = KeyEvent.VK_S;
     private static final int KICK_KEY_P2 = KeyEvent.VK_DOWN;
     /**
-     * Teclas de poder: Q para el jugador 1 y Ctrl DERECHO para el jugador 2. Los dos Ctrl llegan
-     * con el mismo código (VK_CONTROL); el derecho se guarda con este código propio para no
-     * confundirlo con el izquierdo, que no activa nada.
+     * Teclas de poder: Q para el jugador 1 y Espacio para el jugador 2. Los botones del partido no
+     * toman el foco (ver {@link #prepareElements}), así que Espacio nunca "presiona" un botón.
      */
     private static final int POWER_KEY_P1 = KeyEvent.VK_Q;
-    private static final int POWER_KEY_P2 = Integer.MIN_VALUE + KeyEvent.VK_CONTROL;
+    private static final int POWER_KEY_P2 = KeyEvent.VK_SPACE;
     /** Textos de la barra de poder llena (sin aura) y con el poder activado. */
     private static final String POWER_READY_P1 = "¡LISTO! Q";
-    private static final String POWER_READY_P1_VS_MACHINE = "¡LISTO! Q / Ctrl der.";
-    private static final String POWER_READY_P2 = "¡LISTO! Ctrl der.";
+    private static final String POWER_READY_P1_VS_MACHINE = "¡LISTO! Q / Espacio";
+    private static final String POWER_READY_P2 = "¡LISTO! Espacio";
     private static final String POWER_READY_MACHINE = "¡LISTO!";
     private static final String POWER_ACTIVE = "PODER ACTIVO";
     /** Íconos del HUD: el del tiro junto a "Tiro: <nombre>" y uno más pequeño en la línea del efecto. */
@@ -586,7 +585,7 @@ public class MatchPanel extends JPanel {
 
     /**
      * Lee las teclas presionadas de los dos jugadores en el mismo cuadro:
-     * A / D / W, S y Q para el jugador 1 (izquierda) y ← / → / ↑, ↓ y Ctrl derecho para el
+     * A / D / W, S y Q para el jugador 1 (izquierda) y ← / → / ↑, ↓ y Espacio para el
      * jugador 2 (derecha). Contra la máquina, el jugador 2 no responde al teclado y el 1, que
      * juega solo, acepta los dos juegos de teclas.
      */
@@ -610,11 +609,8 @@ public class MatchPanel extends JPanel {
         }
     }
 
-    /** Código de la tecla; el Ctrl derecho recibe su propio código ({@link #POWER_KEY_P2}). */
+    /** Código de la tecla presionada o soltada. */
     private static int keyCode(KeyEvent e) {
-        if (e.getKeyCode() == KeyEvent.VK_CONTROL && e.getKeyLocation() == KeyEvent.KEY_LOCATION_RIGHT) {
-            return POWER_KEY_P2;
-        }
         return e.getKeyCode();
     }
 

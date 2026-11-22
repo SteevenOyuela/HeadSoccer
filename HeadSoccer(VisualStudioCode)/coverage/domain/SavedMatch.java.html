@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SavedMatch.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">SavedMatch.java</span></div><h1>SavedMatch.java</h1><pre class="source lang-java linenums">package domain;
 
 import java.io.Serializable;
+import java.util.Locale;
 
 /**
- * Contenido de un archivo de partido guardado ({@link MatchStore}): la versión del formato, el
- * usuario dueño, el id del partido y el {@link Match} completo (jugadores, balón, efectos, balones
- * falsos y, contra la máquina, su cerebro con su generador aleatorio).
+ * Contenido de un partido guardado: la versión del formato, el usuario dueño, el id del partido y
+ * el {@link Match} completo (jugadores, balón, efectos, balones falsos y, contra la máquina, su
+ * cerebro con su generador aleatorio). Lo escribe y lo lee un {@link MatchRepository}.
+ * &lt;p&gt;Se queda en el paquete {@code domain} a propósito: el nombre de la clase va dentro de cada
+ * archivo guardado, así que moverla haría que los partidos guardados antes dejen de abrirse.
  */
-class SavedMatch implements Serializable {
+public class SavedMatch implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -15,7 +18,7 @@ class SavedMatch implements Serializable {
      * Versión del formato. Si cambia la forma de guardar, se sube y los archivos anteriores se
      * rechazan con {@link DOPOSoccerException#INVALID_SAVE_FILE}.
      */
-    static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 1;
 
     private final int formatVersion;
     private final String owner;
@@ -26,27 +29,51 @@ class SavedMatch implements Serializable {
      * @param owner nombre del usuario registrado que lo guarda
      * @param match partido en pausa
      */
-<span class="fc" id="L29">    SavedMatch(String owner, Match match) {</span>
-<span class="fc" id="L30">        this.formatVersion = FORMAT_VERSION;</span>
-<span class="fc" id="L31">        this.owner = owner;</span>
-<span class="fc" id="L32">        this.matchId = match.getId();</span>
-<span class="fc" id="L33">        this.match = match;</span>
-<span class="fc" id="L34">    }</span>
+<span class="fc" id="L32">    public SavedMatch(String owner, Match match) {</span>
+<span class="fc" id="L33">        this.formatVersion = FORMAT_VERSION;</span>
+<span class="fc" id="L34">        this.owner = owner;</span>
+<span class="fc" id="L35">        this.matchId = match.getId();</span>
+<span class="fc" id="L36">        this.match = match;</span>
+<span class="fc" id="L37">    }</span>
 
-    int getFormatVersion() {
-<span class="fc" id="L37">        return formatVersion;</span>
+    /**
+     * Revisa que lo guardado se pueda abrir y devuelve el partido.
+     * @param user usuario que lo abre; debe ser el dueño (sin distinguir mayúsculas)
+     * @param location dónde estaba guardado (solo para el registro de errores)
+     * @throws DOPOSoccerException INVALID_SAVE_FILE si es de otra versión o está incompleto;
+     *         SAVE_FILE_OTHER_PROFILE si lo guardó otro usuario
+     */
+    Match matchFor(String user, String location) throws DOPOSoccerException {
+<span class="pc bpc" id="L47" title="3 of 6 branches missed.">        if (formatVersion != FORMAT_VERSION || match == null || match.getId() == null</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                || !match.getId().equals(matchId)) {</span>
+<span class="nc" id="L49">            Log.warning(&quot;SavedMatch.matchFor&quot;, &quot;Partido guardado con versión &quot; + formatVersion</span>
+                    + &quot; (se espera &quot; + FORMAT_VERSION + &quot;) o contenido incompleto: &quot; + location);
+<span class="nc" id="L51">            throw new DOPOSoccerException(DOPOSoccerException.INVALID_SAVE_FILE);</span>
+        }
+<span class="pc bpc" id="L53" title="1 of 4 branches missed.">        if (owner == null || !key(owner).equals(key(user))) {</span>
+<span class="fc" id="L54">            throw new DOPOSoccerException(DOPOSoccerException.SAVE_FILE_OTHER_PROFILE);</span>
+        }
+<span class="fc" id="L56">        return match;</span>
     }
 
-    String getOwner() {
-<span class="fc" id="L41">        return owner;</span>
+    public int getFormatVersion() {
+<span class="nc" id="L60">        return formatVersion;</span>
     }
 
-    String getMatchId() {
-<span class="fc" id="L45">        return matchId;</span>
+    public String getOwner() {
+<span class="nc" id="L64">        return owner;</span>
     }
 
-    Match getMatch() {
-<span class="fc" id="L49">        return match;</span>
+    public String getMatchId() {
+<span class="nc" id="L68">        return matchId;</span>
+    }
+
+    public Match getMatch() {
+<span class="nc" id="L72">        return match;</span>
+    }
+
+    private static String key(String username) {
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        return username == null ? &quot;&quot; : username.trim().toLowerCase(Locale.ROOT);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

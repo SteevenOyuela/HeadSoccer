@@ -71,10 +71,10 @@ public class Player implements Serializable {
 <span class="fc" id="L71">        this.playerId = playerId;</span>
 <span class="fc" id="L72">        this.character = character;</span>
         // El que juega a la izquierda usa la parte izquierda del teclado (A / D / W, S, Q) y el de la
-        // derecha, las flechas, ↓ y Ctrl derecho (en Jugador vs Máquina el J1 acepta las dos).
+        // derecha, las flechas, ↓ y Espacio (en Jugador vs Máquina el J1 acepta las dos).
 <span class="fc bfc" id="L75" title="All 2 branches covered.">        this.controls = Match.isLeftSide(playerId)</span>
 <span class="fc" id="L76">                ? new String[] { &quot;A&quot;, &quot;D&quot;, &quot;W&quot;, &quot;S&quot;, &quot;Q&quot; }</span>
-<span class="fc" id="L77">                : new String[] { &quot;Izquierda&quot;, &quot;Derecha&quot;, &quot;Arriba&quot;, &quot;Abajo&quot;, &quot;Ctrl derecho&quot; };</span>
+<span class="fc" id="L77">                : new String[] { &quot;Izquierda&quot;, &quot;Derecha&quot;, &quot;Arriba&quot;, &quot;Abajo&quot;, &quot;Espacio&quot; };</span>
         // Cada uno mira hacia la portería rival (hacia el centro).
 <span class="fc bfc" id="L79" title="All 2 branches covered.">        this.facingRight = Match.attackDirection(playerId) &gt; 0;</span>
 <span class="fc" id="L80">        this.powerBar = 0.0f;</span>

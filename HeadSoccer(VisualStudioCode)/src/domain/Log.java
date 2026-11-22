@@ -61,7 +61,7 @@ public final class Log {
 
     /**
      * Registra un error real (nivel SEVERE) con su traza.
-     * @param origin dónde ocurrió, por ejemplo "ProfileStore.load"
+     * @param origin dónde ocurrió, por ejemplo "FileProfileRepository.load"
      * @param error la excepción atrapada
      */
     public static void record(String origin, Throwable error) {
