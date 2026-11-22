@@ -1,5 +1,7 @@
 package domain;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 
 /**
@@ -57,6 +59,32 @@ public class Character implements Serializable {
         this.stats = stats.copy();
         this.skill = skill;
         resetState();
+    }
+
+    /**
+     * Ids viejos del catálogo y el id que los reemplaza, en paralelo. Se usan al leer perfiles y
+     * partidos guardados antes del cambio de nombre ("ElManEsJerman" pasó a "ElManEsGerman").
+     */
+    private static final String[] LEGACY_CHARACTER_IDS = { "ElManEsJerman" };
+    private static final String[] RENAMED_CHARACTER_IDS = { "ElManEsGerman" };
+
+    /**
+     * @param characterId id leído de un archivo (puede ser null)
+     * @return el id actual del catálogo: el nuevo si era un id viejo, o el mismo si no
+     */
+    static String currentCharacterId(String characterId) {
+        for (int i = 0; i < LEGACY_CHARACTER_IDS.length; i++) {
+            if (LEGACY_CHARACTER_IDS[i].equals(characterId)) {
+                return RENAMED_CHARACTER_IDS[i];
+            }
+        }
+        return characterId;
+    }
+
+    /** Un partido guardado con un id viejo abre con el id actual (y su apariencia). */
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        characterId = currentCharacterId(characterId);
     }
 
     /** Estado de inicio de partido: vida al máximo, tamaño normal y sin aturdimiento. */

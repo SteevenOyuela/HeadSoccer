@@ -9,14 +9,20 @@ import static org.junit.Assert.fail;
 
 import domain.DOPOSoccerException;
 import domain.HeadSoccer;
+import domain.Profile;
 import presentation.CarouselModel;
 import presentation.InventoryCarouselItems;
 import java.io.File;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.Arrays;
 import java.util.Random;
 import org.junit.Before;
 import org.junit.Test;
+import persistence.FileProfileRepository;
 
 /**
  * Pruebas de la tienda y el inventario de personajes: perfil nuevo con los 3 base, compras
@@ -73,7 +79,7 @@ public class HeadSoccerShopTest {
         assertEquals(450, HeadSoccer.getCharacterPrice("PedroElEscamoso"));
         assertEquals(500, HeadSoccer.getCharacterPrice("Westcol"));
         assertEquals(535, HeadSoccer.getCharacterPrice("BettyLaFea"));
-        assertEquals(550, HeadSoccer.getCharacterPrice("ElManEsJerman"));
+        assertEquals(550, HeadSoccer.getCharacterPrice("ElManEsGerman"));
         assertEquals(575, HeadSoccer.getCharacterPrice("Feid"));
         assertEquals(600, HeadSoccer.getCharacterPrice("DiomedesDiaz"));
         assertEquals(650, HeadSoccer.getCharacterPrice("PabloEscobar"));
@@ -81,7 +87,7 @@ public class HeadSoccerShopTest {
         assertFalse(HeadSoccer.isCharacterBase("Aurelio"));
         assertFalse("Feid ya no es base", HeadSoccer.isCharacterBase("Feid"));
         assertFalse("Betty La Fea ya no es base", HeadSoccer.isCharacterBase("BettyLaFea"));
-        assertArrayEquals(new String[] { "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsJerman", "Feid",
+        assertArrayEquals(new String[] { "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsGerman", "Feid",
                 "LuisAlfonso", "PabloEscobar", "PadreDiegoJaramillo","PedroElEscamoso", "Shakira", "Westcol" },
                 HeadSoccer.getShopCharacterIds());
     }
@@ -205,7 +211,7 @@ public class HeadSoccerShopTest {
         file.delete();
         try {
             game = new HeadSoccer();
-            game.useProfilesFile(file.getPath());
+            game.useProfileRepository(new FileProfileRepository(file.getPath()));
             assertFalse(game.hasSavedProfile("Ana"));
             game.registerProfile("Ana", "Colombia");
             assertTrue(game.hasSavedProfile(" ANA "));
@@ -216,7 +222,7 @@ public class HeadSoccerShopTest {
             assertTrue(file.isFile());
 
             HeadSoccer reopened = new HeadSoccer();
-            reopened.useProfilesFile(file.getPath());
+            reopened.useProfileRepository(new FileProfileRepository(file.getPath()));
             reopened.registerProfile("ana", "Nigeria");
             assertEquals(200, reopened.getCoins());
             assertTrue(reopened.isCharacterOwned("Aurelio"));
@@ -331,5 +337,23 @@ public class HeadSoccerShopTest {
         String[] after = game.getOwnedCharacterIds();
         assertEquals(1, InventoryCarouselItems.initialIndex(before, after));
         assertEquals("Aurelio", after[InventoryCarouselItems.initialIndex(before, after)]);
+    }
+
+    @Test
+    public void shouldKeepCharacterBoughtWithOldIdWhenLoadingProfile() throws Exception {
+        // Perfil guardado cuando El Man Es German tenía el id "ElManEsJerman".
+        Profile old = new Profile("Ana", 1000, 0);
+        old.buyCharacter("ElManEsJerman", 550);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(old);
+        }
+        Profile loaded;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            loaded = (Profile) in.readObject();
+        }
+        assertTrue(loaded.ownsCharacter("ElManEsGerman"));
+        assertFalse(loaded.ownsCharacter("ElManEsJerman"));
+        assertEquals(450, loaded.getCoins());
     }
 }

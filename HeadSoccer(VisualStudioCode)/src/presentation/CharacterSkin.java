@@ -13,7 +13,7 @@ public enum CharacterSkin {
     AURELIO(1, "Aurelio"),
     BETTY_LA_FEA(2, "BettyLaFea"),
     DIOMEDES_DIAZ(3, "DiomedesDiaz"),
-    EL_MAN_ES_JERMAN(4, "ElManEsGerman"),
+    EL_MAN_ES_GERMAN(4, "ElManEsGerman"),
     FEID(5, "Feid"),
     LUIS_ALFONSO(6, "LuisAlfonso"),
     PABLO_ESCOBAR(7, "PabloEscobar"),

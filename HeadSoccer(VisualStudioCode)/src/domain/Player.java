@@ -71,10 +71,10 @@ public class Player implements Serializable {
         this.playerId = playerId;
         this.character = character;
         // El que juega a la izquierda usa la parte izquierda del teclado (A / D / W, S, Q) y el de la
-        // derecha, las flechas, ↓ y Ctrl derecho (en Jugador vs Máquina el J1 acepta las dos).
+        // derecha, las flechas, ↓ y Espacio (en Jugador vs Máquina el J1 acepta las dos).
         this.controls = Match.isLeftSide(playerId)
                 ? new String[] { "A", "D", "W", "S", "Q" }
-                : new String[] { "Izquierda", "Derecha", "Arriba", "Abajo", "Ctrl derecho" };
+                : new String[] { "Izquierda", "Derecha", "Arriba", "Abajo", "Espacio" };
         // Cada uno mira hacia la portería rival (hacia el centro).
         this.facingRight = Match.attackDirection(playerId) > 0;
         this.powerBar = 0.0f;

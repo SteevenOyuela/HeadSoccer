@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Character.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">Character.java</span></div><h1>Character.java</h1><pre class="source lang-java linenums">package domain;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
 
 /**
@@ -41,8 +43,8 @@ public class Character implements Serializable {
      * @param stats   estadísticas del jugador (se usa una copia)
      */
     public Character(String name, String country, PlayerStats stats, Skill skill) {
-<span class="fc" id="L44">        this(null, name, country, stats, skill);</span>
-<span class="fc" id="L45">    }</span>
+<span class="fc" id="L46">        this(null, name, country, stats, skill);</span>
+<span class="fc" id="L47">    }</span>
 
     /**
      * @param characterId id del personaje en el catálogo del dominio
@@ -50,23 +52,49 @@ public class Character implements Serializable {
      * @param country     país elegido por el jugador
      * @param stats       estadísticas del jugador (se usa una copia)
      */
-<span class="fc" id="L53">    public Character(String characterId, String name, String country, PlayerStats stats, Skill skill) {</span>
-<span class="fc" id="L54">        this.characterId = characterId;</span>
-<span class="fc" id="L55">        this.name = name;</span>
-<span class="fc" id="L56">        this.country = country;</span>
-<span class="fc" id="L57">        this.stats = stats.copy();</span>
-<span class="fc" id="L58">        this.skill = skill;</span>
-<span class="fc" id="L59">        resetState();</span>
-<span class="fc" id="L60">    }</span>
+<span class="fc" id="L55">    public Character(String characterId, String name, String country, PlayerStats stats, Skill skill) {</span>
+<span class="fc" id="L56">        this.characterId = characterId;</span>
+<span class="fc" id="L57">        this.name = name;</span>
+<span class="fc" id="L58">        this.country = country;</span>
+<span class="fc" id="L59">        this.stats = stats.copy();</span>
+<span class="fc" id="L60">        this.skill = skill;</span>
+<span class="fc" id="L61">        resetState();</span>
+<span class="fc" id="L62">    }</span>
+
+    /**
+     * Ids viejos del catálogo y el id que los reemplaza, en paralelo. Se usan al leer perfiles y
+     * partidos guardados antes del cambio de nombre (&quot;ElManEsJerman&quot; pasó a &quot;ElManEsGerman&quot;).
+     */
+<span class="fc" id="L68">    private static final String[] LEGACY_CHARACTER_IDS = { &quot;ElManEsJerman&quot; };</span>
+<span class="fc" id="L69">    private static final String[] RENAMED_CHARACTER_IDS = { &quot;ElManEsGerman&quot; };</span>
+
+    /**
+     * @param characterId id leído de un archivo (puede ser null)
+     * @return el id actual del catálogo: el nuevo si era un id viejo, o el mismo si no
+     */
+    static String currentCharacterId(String characterId) {
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        for (int i = 0; i &lt; LEGACY_CHARACTER_IDS.length; i++) {</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            if (LEGACY_CHARACTER_IDS[i].equals(characterId)) {</span>
+<span class="fc" id="L78">                return RENAMED_CHARACTER_IDS[i];</span>
+            }
+        }
+<span class="fc" id="L81">        return characterId;</span>
+    }
+
+    /** Un partido guardado con un id viejo abre con el id actual (y su apariencia). */
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+<span class="fc" id="L86">        in.defaultReadObject();</span>
+<span class="fc" id="L87">        characterId = currentCharacterId(characterId);</span>
+<span class="fc" id="L88">    }</span>
 
     /** Estado de inicio de partido: vida al máximo, tamaño normal y sin aturdimiento. */
     public void resetState() {
-<span class="fc" id="L64">        currentHealth = getMaxHealth();</span>
-<span class="fc" id="L65">        scaleFactor = NORMAL_SCALE;</span>
-<span class="fc" id="L66">        isStunned = false;</span>
-<span class="fc" id="L67">        stunTimeRemaining = 0;</span>
-<span class="fc" id="L68">        knockedOut = false;</span>
-<span class="fc" id="L69">    }</span>
+<span class="fc" id="L92">        currentHealth = getMaxHealth();</span>
+<span class="fc" id="L93">        scaleFactor = NORMAL_SCALE;</span>
+<span class="fc" id="L94">        isStunned = false;</span>
+<span class="fc" id="L95">        stunTimeRemaining = 0;</span>
+<span class="fc" id="L96">        knockedOut = false;</span>
+<span class="fc" id="L97">    }</span>
 
     /**
      * Aturde al personaje: no puede moverse, saltar ni patear hasta que pase {@code duration}.
@@ -74,9 +102,9 @@ public class Character implements Serializable {
      * @param duration segundos de aturdimiento (normalmente {@link #STUN_DURATION})
      */
     public void applyStun(float duration) {
-<span class="fc" id="L77">        isStunned = true;</span>
-<span class="fc" id="L78">        stunTimeRemaining = duration;</span>
-<span class="fc" id="L79">    }</span>
+<span class="fc" id="L105">        isStunned = true;</span>
+<span class="fc" id="L106">        stunTimeRemaining = duration;</span>
+<span class="fc" id="L107">    }</span>
 
     /**
      * Resta vida sin bajar de 0. Si llega a 0 queda aturdido {@link #STUN_DURATION} s (nocaut).
@@ -85,16 +113,16 @@ public class Character implements Serializable {
      * @return el daño realmente aplicado
      */
     public int takeDamage(int damage) {
-<span class="fc bfc" id="L88" title="All 4 branches covered.">        if (isStunned || damage &lt;= 0) {</span>
-<span class="fc" id="L89">            return 0;</span>
+<span class="fc bfc" id="L116" title="All 4 branches covered.">        if (isStunned || damage &lt;= 0) {</span>
+<span class="fc" id="L117">            return 0;</span>
         }
-<span class="fc" id="L91">        int applied = Math.min(damage, currentHealth);</span>
-<span class="fc" id="L92">        currentHealth -= applied;</span>
-<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (currentHealth == 0) {</span>
-<span class="fc" id="L94">            knockedOut = true;</span>
-<span class="fc" id="L95">            applyStun(STUN_DURATION);</span>
+<span class="fc" id="L119">        int applied = Math.min(damage, currentHealth);</span>
+<span class="fc" id="L120">        currentHealth -= applied;</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (currentHealth == 0) {</span>
+<span class="fc" id="L122">            knockedOut = true;</span>
+<span class="fc" id="L123">            applyStun(STUN_DURATION);</span>
         }
-<span class="fc" id="L97">        return applied;</span>
+<span class="fc" id="L125">        return applied;</span>
     }
 
     /**
@@ -103,80 +131,80 @@ public class Character implements Serializable {
      * @param dt segundos transcurridos desde el paso anterior
      */
     public void updateTimers(float dt) {
-<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (!isStunned) {</span>
-<span class="fc" id="L107">            return;</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        if (!isStunned) {</span>
+<span class="fc" id="L135">            return;</span>
         }
-<span class="fc" id="L109">        stunTimeRemaining -= dt;</span>
-<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (stunTimeRemaining &lt;= 0) {</span>
-<span class="fc" id="L111">            stunTimeRemaining = 0;</span>
-<span class="fc" id="L112">            isStunned = false;</span>
-<span class="fc bfc" id="L113" title="All 2 branches covered.">            if (knockedOut) {</span>
-<span class="fc" id="L114">                knockedOut = false;</span>
-<span class="fc" id="L115">                currentHealth = getMaxHealth();</span>
+<span class="fc" id="L137">        stunTimeRemaining -= dt;</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (stunTimeRemaining &lt;= 0) {</span>
+<span class="fc" id="L139">            stunTimeRemaining = 0;</span>
+<span class="fc" id="L140">            isStunned = false;</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            if (knockedOut) {</span>
+<span class="fc" id="L142">                knockedOut = false;</span>
+<span class="fc" id="L143">                currentHealth = getMaxHealth();</span>
             }
         }
-<span class="fc" id="L118">    }</span>
+<span class="fc" id="L146">    }</span>
 
     /** Velocidad horizontal: {@link #BASE_SPEED} × multiplicador de Speed. */
     public float getEffectiveSpeed() {
-<span class="fc" id="L122">        return BASE_SPEED * stats.getSpeedMultiplier();</span>
+<span class="fc" id="L150">        return BASE_SPEED * stats.getSpeedMultiplier();</span>
     }
 
     /** Impulso de salto: {@link #BASE_JUMP_FORCE} × multiplicador de Jump (ver {@link PlayerStats#getJumpMultiplier}). */
     public float getEffectiveJumpForce() {
-<span class="fc" id="L127">        return BASE_JUMP_FORCE * stats.getJumpMultiplier();</span>
+<span class="fc" id="L155">        return BASE_JUMP_FORCE * stats.getJumpMultiplier();</span>
     }
 
     /** @return vida máxima según Survival */
     public int getMaxHealth() {
-<span class="fc" id="L132">        return stats.getMaxHealth();</span>
+<span class="fc" id="L160">        return stats.getMaxHealth();</span>
     }
 
     public int getCurrentHealth() {
-<span class="fc" id="L136">        return currentHealth;</span>
+<span class="fc" id="L164">        return currentHealth;</span>
     }
 
     /** @return true mientras dura el aturdimiento por haber llegado a 0 de vida */
     public boolean isKnockedOut() {
-<span class="fc" id="L141">        return knockedOut;</span>
+<span class="fc" id="L169">        return knockedOut;</span>
     }
 
     /** @return las estadísticas del jugador con las que juega este personaje */
     public PlayerStats getStats() {
-<span class="fc" id="L146">        return stats;</span>
+<span class="fc" id="L174">        return stats;</span>
     }
 
     public String getCharacterId() {
-<span class="fc" id="L150">        return characterId;</span>
+<span class="fc" id="L178">        return characterId;</span>
     }
 
     public String getName() {
-<span class="fc" id="L154">        return name;</span>
+<span class="fc" id="L182">        return name;</span>
     }
 
     public String getCountry() {
-<span class="fc" id="L158">        return country;</span>
+<span class="fc" id="L186">        return country;</span>
     }
 
     public float getScaleFactor() {
-<span class="fc" id="L162">        return scaleFactor;</span>
+<span class="fc" id="L190">        return scaleFactor;</span>
     }
 
     /** Cambia el tamaño (lo usa el efecto Encogido a través de {@link Player#setScaleKeepingFeet}). */
     void setScaleFactor(float scaleFactor) {
-<span class="fc" id="L167">        this.scaleFactor = scaleFactor;</span>
-<span class="fc" id="L168">    }</span>
+<span class="fc" id="L195">        this.scaleFactor = scaleFactor;</span>
+<span class="fc" id="L196">    }</span>
 
     public boolean isStunned() {
-<span class="fc" id="L171">        return isStunned;</span>
+<span class="fc" id="L199">        return isStunned;</span>
     }
 
     public float getStunTimeRemaining() {
-<span class="fc" id="L175">        return stunTimeRemaining;</span>
+<span class="fc" id="L203">        return stunTimeRemaining;</span>
     }
 
     public Skill getSkill() {
-<span class="fc" id="L179">        return skill;</span>
+<span class="fc" id="L207">        return skill;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

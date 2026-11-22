@@ -16,6 +16,8 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import persistence.FileMatchRepository;
+import persistence.FileProfileRepository;
 
 /**
  * Ventana principal. Navega entre pantallas usando CardLayout. Se puede maximizar y
@@ -98,8 +100,10 @@ public class HeadSoccerGUI extends JFrame {
         CoinIcon.preload();
         // Los sellos de la tienda y el inventario, para que la primera vez no se trabe.
         StampImage.preloadAll();
-        // Las monedas y los personajes comprados se guardan entre sesiones.
-        domain.useProfilesFile(ImageLoader.projectFile(PROFILES_FILE).getPath());
+        // Persistencia en archivos: las monedas y los personajes comprados se guardan entre
+        // sesiones, y los partidos se pueden salvar y abrir. El dominio solo conoce las interfaces.
+        domain.useProfileRepository(new FileProfileRepository(ImageLoader.projectFile(PROFILES_FILE).getPath()));
+        domain.useMatchRepository(new FileMatchRepository());
 
         cardLayout = new CardLayout();
         pnlMainContainer = new JPanel(cardLayout);

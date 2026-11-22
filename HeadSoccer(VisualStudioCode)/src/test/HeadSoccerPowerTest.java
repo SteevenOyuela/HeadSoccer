@@ -393,6 +393,6 @@ public class HeadSoccerPowerTest {
     @Test
     public void shouldIncludeThePowerKeyInTheControls() {
         assertEquals("Q", player(1).getControls()[4]);
-        assertEquals("Ctrl derecho", player(2).getControls()[4]);
+        assertEquals("Espacio", player(2).getControls()[4]);
     }
 }

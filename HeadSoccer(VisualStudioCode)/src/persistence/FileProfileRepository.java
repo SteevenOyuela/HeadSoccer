@@ -1,5 +1,9 @@
-package domain;
+package persistence;
 
+import domain.DOPOSoccerException;
+import domain.Log;
+import domain.Profile;
+import domain.ProfileRepository;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -11,31 +15,30 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Archivo de guardado de los perfiles: un mapa nombre de usuario → {@link Profile} serializado.
- * El nombre se compara sin distinguir mayúsculas ("Ana" y "ana" son el mismo usuario).
+ * Perfiles guardados en un archivo: un mapa nombre de usuario → {@link Profile} serializado con
+ * {@link ObjectOutputStream}. El nombre se compara sin distinguir mayúsculas.
  * <p>Cada operación lee o escribe el archivo completo (son pocos perfiles). Un archivo que no
  * existe o que no se puede leer cuenta como vacío, para que un archivo dañado no impida jugar.
+ * La ruta la elige la presentación.
  */
-class ProfileStore {
+public class FileProfileRepository implements ProfileRepository {
 
     private final File file;
     /** Fecha y tamaño del archivo dañado que ya se registró, para no repetirlo en cada lectura. */
     private String loggedDamagedState;
 
-    ProfileStore(File file) {
-        this.file = file;
+    /** @param path ruta del archivo de perfiles (se crea la carpeta al guardar si no existe) */
+    public FileProfileRepository(String path) {
+        this.file = new File(path);
     }
 
-    /** @return el perfil guardado con ese nombre, o null si no hay ninguno */
-    Profile find(String username) {
+    @Override
+    public Profile find(String username) {
         return readAll().get(key(username));
     }
 
-    /**
-     * Guarda (o reemplaza) el perfil en el archivo.
-     * @throws DOPOSoccerException IO_ACCESS_ERROR si no se pudo escribir el archivo
-     */
-    void save(Profile profile) throws DOPOSoccerException {
+    @Override
+    public void save(Profile profile) throws DOPOSoccerException {
         Map<String, Profile> profiles = readAll();
         profiles.put(key(profile.getUsername()), profile);
         File parent = file.getAbsoluteFile().getParentFile();
@@ -46,7 +49,7 @@ class ProfileStore {
                 ObjectOutputStream out = new ObjectOutputStream(stream)) {
             out.writeObject(profiles);
         } catch (IOException e) {
-            Log.record("ProfileStore.save", e);
+            Log.record("FileProfileRepository.save", e);
             throw new DOPOSoccerException(DOPOSoccerException.IO_ACCESS_ERROR, e);
         }
     }
@@ -66,7 +69,7 @@ class ProfileStore {
             String state = file.lastModified() + ":" + file.length();
             if (!state.equals(loggedDamagedState)) {
                 loggedDamagedState = state;
-                Log.record("ProfileStore.load", e);
+                Log.record("FileProfileRepository.load", e);
             }
             return new HashMap<>();
         }
