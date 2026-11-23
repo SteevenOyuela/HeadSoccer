@@ -159,6 +159,11 @@ public class HeadSoccerGUI extends JFrame {
 
     public void showScreen(String screenName) {
         cardLayout.show(pnlMainContainer, screenName);
+        if (MATCH.equals(screenName)) {
+            MusicPlayer.enterMatch();
+        } else {
+            MusicPlayer.enterLobby();
+        }
     }
 
     /** Muestra el registro del usuario (segunda pantalla, después de la portada). */

@@ -174,6 +174,8 @@ public class MatchPanel extends JPanel {
     private JLabel lblControlsFooter;
 
     private Timer renderTimer;
+    /** Si en el cuadro anterior había una celebración de gol; el sonido suena al empezar una nueva. */
+    private boolean goalCelebrating;
     /** Teclas presionadas en este momento; permite que ambos jugadores actúen a la vez. */
     private final Set<Integer> activeKeys = Collections.synchronizedSet(new HashSet<>());
     private CharacterSprite spriteP1;
@@ -545,6 +547,7 @@ public class MatchPanel extends JPanel {
         spriteP1 = new CharacterSprite(skinP1);
         spriteP2 = new CharacterSprite(skinP2);
         lastTickNanos = 0;
+        goalCelebrating = domain.getCelebratingScorer() != 0;
         renderTimer.start();
         requestFocusInWindow();
     }
@@ -563,6 +566,11 @@ public class MatchPanel extends JPanel {
         processSimultaneousInput(domain);
         float dt = elapsedSeconds();
         domain.updateMatchLogic(dt);
+        boolean celebrating = domain.getCelebratingScorer() != 0;
+        if (celebrating && !goalCelebrating) {
+            MusicPlayer.playGoal();
+        }
+        goalCelebrating = celebrating;
         visuals.update(domain, dt);
         updateHUD();
         repaint();

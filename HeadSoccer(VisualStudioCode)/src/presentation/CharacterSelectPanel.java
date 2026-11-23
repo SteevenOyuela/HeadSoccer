@@ -75,7 +75,7 @@ public class CharacterSelectPanel extends BackgroundPanel {
         pnlGrid = new JPanel(new GridLayout(GRID_ROWS, GRID_COLUMNS, GRID_GAP, GRID_GAP));
         pnlGrid.setOpaque(false);
         for (CharacterSkin skin : CharacterSkin.values()) {
-            allCards.put(skin, new CharacterCard(skin, this::selectCharacter));
+            allCards.put(skin, new CharacterCard(skin, this::chooseCharacter));
         }
         shopSlot = new ShopSlotCard(() -> gui.showShop(HeadSoccerGUI.CHARACTER_SELECT));
 
@@ -227,6 +227,12 @@ public class CharacterSelectPanel extends BackgroundPanel {
             }
         }
         return cards.get(0).getSkin();
+    }
+
+    /** Clic en una tarjeta: la elige y suena la canción de ese personaje una sola vez. */
+    private void chooseCharacter(CharacterSkin skin) {
+        selectCharacter(skin);
+        MusicPlayer.playSong(skin.getSong());
     }
 
     /** Marca la tarjeta del personaje como elegida por el jugador del turno. */
