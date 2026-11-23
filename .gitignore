@@ -1,14 +1,6 @@
 # Editor
 .vscode/
 
-# Sistema operativo
-Thumbs.db
-desktop.ini
-.DS_Store
-
-# Archivos de configuración
-CLAUDE.md
-
 # Carpeta output
 output/
 
