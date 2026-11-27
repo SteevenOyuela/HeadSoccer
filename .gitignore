@@ -1,8 +1,10 @@
 # Editor
 .vscode/
 
-# Carpeta output
-output/
+# Sistema operativo
+Thumbs.db
+desktop.ini
+.DS_Store
 
-# Carpeta "C:\Users\JOSE\OneDrive\Desktop\4. ECI (Sistemas)\4. Git-Hub, HeadSoccer\HeadSoccer\lib"
-lib/
+# Archivos de configuración
+CLAUDE.md

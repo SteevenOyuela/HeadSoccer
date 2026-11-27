@@ -21,8 +21,10 @@ import java.util.function.Consumer;
 import javax.swing.JComponent;
 
 /**
- * Tarjeta de un personaje: su imagen idle (ya sin fondo) arriba y su nombre debajo. Los personajes
- * son solo apariencia: las estadísticas son del jugador.
+ * Tarjeta de un personaje: su imagen (ya sin fondo) arriba y su nombre debajo. Muestra la pose
+ * kick si está destacada (la elegida en CharacterSelect o la central del carrusel) y la idle en
+ * otro caso (ver {@link #showsKickPose()}). Los personajes son solo apariencia: las estadísticas
+ * son del jugador.
  * <p>Si recibe una acción al elegirla, es seleccionable: estados normal, hover (borde claro),
  * seleccionada (borde ámbar grueso) y bloqueada (atenuada, con una etiqueta como "J1", y no se
  * puede elegir). Sin acción (tienda, inventario) solo se muestra.
@@ -49,8 +51,10 @@ public class CharacterCard extends JComponent {
     /** Etiqueta informativa arriba a la izquierda ("Base", "Comprado"); null si no hay. */
     private String tagText;
     private Color tagColor;
-    /** Retrato ya escalado al tamaño actual; se rehace si cambia el tamaño. */
+    /** Retrato ya escalado al tamaño actual; se rehace si cambia el tamaño o la pose (idle / kick). */
     private BufferedImage imgPortrait;
+    /** Imagen original de la que salió {@link #imgPortrait}. */
+    private BufferedImage imgPortraitSource;
     /** Mientras cambia de tamaño en cada cuadro (animación), se escala al dibujar, sin caché. */
     private boolean liveResize;
     private boolean dimmed;
@@ -286,8 +290,27 @@ public class CharacterCard extends JComponent {
         return Math.max(min, Math.min(max, value));
     }
 
+    /**
+     * Pose kick en la tarjeta destacada: la elegida en una cuadrícula seleccionable
+     * (CharacterSelect) o la central del carrusel (Tienda, Inventario). Las demás, idle.
+     */
+    protected boolean showsKickPose() {
+        return selectable ? selected : featured;
+    }
+
+    /** @return el retrato a dibujar: kick si la tarjeta está destacada (idle si falta kick o no ha cargado) */
+    private BufferedImage portraitSource() {
+        if (showsKickPose()) {
+            BufferedImage kick = CharacterImages.peekKickPortrait(skin);
+            if (kick != null) {
+                return kick;
+            }
+        }
+        return CharacterImages.peekPortrait(skin);
+    }
+
     private void drawPortrait(Graphics2D g2, Rectangle box) {
-        BufferedImage source = CharacterImages.peekPortrait(skin);
+        BufferedImage source = portraitSource();
         if (source == null) {
             g2.setFont(Theme.LABEL);
             g2.setColor(Theme.TEXT_MUTED);
@@ -306,8 +329,10 @@ public class CharacterCard extends JComponent {
             }
             return;
         }
-        if (imgPortrait == null || imgPortrait.getWidth() != target.width || imgPortrait.getHeight() != target.height) {
+        if (imgPortrait == null || imgPortraitSource != source
+                || imgPortrait.getWidth() != target.width || imgPortrait.getHeight() != target.height) {
             imgPortrait = CharacterImages.scale(source, target.width, target.height);
+            imgPortraitSource = source;
         }
         CharacterImages.draw(g2, imgPortrait, target, false);
     }

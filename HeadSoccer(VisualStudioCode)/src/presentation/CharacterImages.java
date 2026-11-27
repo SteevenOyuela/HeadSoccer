@@ -14,6 +14,7 @@ import javax.swing.SwingUtilities;
  * quedan en caché para el resto de la sesión.
  * <ul>
  * <li>{@link #portrait}: solo la imagen idle, recortada a su propio contorno (tarjetas y aros).</li>
+ * <li>{@link #kickPortrait}: solo la imagen kick, igual (la tarjeta elegida o la central del carrusel).</li>
  * <li>{@link #frames}: las seis poses, recortadas con el MISMO recuadro (la unión de los seis
  * contornos) para que el personaje no "salte" al cambiar de pose.</li>
  * </ul>
@@ -26,6 +27,7 @@ final class CharacterImages {
     private static final int CROP_MARGIN = 2;
 
     private static final Map<CharacterSkin, BufferedImage[]> PORTRAITS = new ConcurrentHashMap<>();
+    private static final Map<CharacterSkin, BufferedImage[]> KICK_PORTRAITS = new ConcurrentHashMap<>();
     private static final Map<CharacterSkin, BufferedImage[]> FRAMES = new ConcurrentHashMap<>();
 
     private CharacterImages() {
@@ -33,16 +35,33 @@ final class CharacterImages {
 
     /** @return la imagen idle del personaje recortada a su contorno, o null si no se pudo cargar */
     static BufferedImage portrait(CharacterSkin skin) {
-        return PORTRAITS.computeIfAbsent(skin, s -> {
-            BufferedImage idle = load(s, CharacterSkin.Pose.IDLE);
-            return new BufferedImage[] { idle == null ? null : crop(idle, visibleBounds(idle)) };
-        })[0];
+        return PORTRAITS.computeIfAbsent(skin, s -> croppedPose(s, CharacterSkin.Pose.IDLE))[0];
     }
 
     /** @return el retrato si ya está cargado; null mientras no (no bloquea) */
     static BufferedImage peekPortrait(CharacterSkin skin) {
         BufferedImage[] cached = PORTRAITS.get(skin);
         return cached != null ? cached[0] : null;
+    }
+
+    /**
+     * @return la imagen kick del personaje recortada a su contorno (la tarjeta elegida o la central
+     *         del carrusel), o null si no se pudo cargar
+     */
+    static BufferedImage kickPortrait(CharacterSkin skin) {
+        return KICK_PORTRAITS.computeIfAbsent(skin, s -> croppedPose(s, CharacterSkin.Pose.KICK))[0];
+    }
+
+    /** @return el retrato kick si ya está cargado; null mientras no o si falta la imagen (no bloquea) */
+    static BufferedImage peekKickPortrait(CharacterSkin skin) {
+        BufferedImage[] cached = KICK_PORTRAITS.get(skin);
+        return cached != null ? cached[0] : null;
+    }
+
+    /** @return la pose recortada a su propio contorno, en un arreglo de un elemento (null si falta) */
+    private static BufferedImage[] croppedPose(CharacterSkin skin, CharacterSkin.Pose pose) {
+        BufferedImage image = load(skin, pose);
+        return new BufferedImage[] { image == null ? null : crop(image, visibleBounds(image)) };
     }
 
     /**
@@ -53,11 +72,18 @@ final class CharacterImages {
         return FRAMES.computeIfAbsent(skin, CharacterImages::loadFrames);
     }
 
-    /** Carga en segundo plano los retratos de todos los personajes y luego avisa en el hilo de Swing. */
+    /**
+     * Carga en segundo plano los retratos (idle y kick) de todos los personajes y luego avisa en el
+     * hilo de Swing. Primero todos los idle, para que las tarjetas aparezcan cuanto antes.
+     */
     static void preloadPortraits(Runnable onLoaded) {
         background(() -> {
             for (CharacterSkin skin : CharacterSkin.values()) {
                 portrait(skin);
+            }
+            SwingUtilities.invokeLater(onLoaded);
+            for (CharacterSkin skin : CharacterSkin.values()) {
+                kickPortrait(skin);
             }
             SwingUtilities.invokeLater(onLoaded);
         });
