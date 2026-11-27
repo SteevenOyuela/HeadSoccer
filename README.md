@@ -50,6 +50,7 @@ El juego se puede jugar **Jugador vs Jugador** en el mismo teclado o **Jugador v
 - ❤️ Las patadas al rival y los tiros de poder **quitan vida**. Si la vida llega a 0 hay **nocaut**: 3 s aturdido.
 - ⏱️ Partidos **por tiempo** (1 a 99 minutos) o **por goles**. Si el tiempo se acaba empatado… ¡**MUERTE SÚBITA**! El siguiente gol gana.
 - 🤖 Contra la máquina, el Jugador 1 puede usar **los dos** juegos de teclas.
+- 🎵 **Banda sonora:** música en los menús y durante el partido, un efecto al marcar gol y una canción propia de cada personaje al elegirlo.
 
 ---
 
@@ -223,6 +224,12 @@ Interfaz en **Java Swing** con `CardLayout`. Ventana **redimensionable** (base 1
 HeadSoccer/
 ├── 📄 DOPOSoccer 2026-2.pdf            # Enunciado
 ├── 🧩 ProyectoFinal(HeadSoccer).asta   # Diagrama UML (Astah)
+├── 📚 Retrospectiva/                   # Documentación final (PDF) y sus capturas
+│   ├── DOPOSoccerException.MurilloI-OyuelaM.pdf
+│   ├── DiagramasDeEscenario.MurilloI-OyuelaM.pdf
+│   ├── MiniCiclosDOPOSoocer.MurilloI-OyuelaM.pdf
+│   ├── ResourcesDOPOSoccerException/   # 28 capturas, una por excepción
+│   └── ResourcesDiagramasEscenario/    # 14 capturas del juego por diagrama
 └── 📂 HeadSoccer(VisualStudioCode)/
     ├── src/
     │   ├── domain/          # Lógica, física, poderes, efectos e IA
@@ -269,6 +276,8 @@ java -cp "bin;lib/*" org.junit.runner.JUnitCore test.HeadSoccerCycle1Test test.H
 
 ## 🧪 Pruebas
 
+**18 clases de prueba y 266 pruebas**, todas en verde ✅ (`OK (266 tests)`).
+
 | Suite | Qué valida |
 |---|---|
 | `HeadSoccerCycle1/2/3Test` | Ciclos principales del partido |
@@ -298,10 +307,52 @@ java -cp "bin;lib/*" org.junit.runner.JUnitCore test.HeadSoccerCycle1Test test.H
 
 ---
 
+## 📚 Retrospectiva y documentación
+
+La carpeta [`Retrospectiva/`](Retrospectiva) reúne la documentación final del proyecto en PDF, con capturas tomadas del juego real.
+
+| Documento | Contenido |
+|---|---|
+| 🚨 [DOPOSoccerException](Retrospectiva/DOPOSoccerException.MurilloI-OyuelaM.pdf) | Las **28 excepciones** que lanza el juego, en el orden en que se usa: el mensaje exacto, qué hizo el usuario para provocarla, dónde se lanza y dónde se atrapa, si se ve en un diálogo y qué prueba la cubre. |
+| 🔀 [Diagramas de escenario](Retrospectiva/DiagramasDeEscenario.MurilloI-OyuelaM.pdf) | Explicación de los **11 diagramas de secuencia** del modelo en Astah: qué los dispara, los participantes, el flujo paso a paso y los fragmentos `alt`, `opt` y `loop`. |
+| 🔁 [Mini-ciclos](Retrospectiva/MiniCiclosDOPOSoocer.MurilloI-OyuelaM.pdf) | Los **11 mini-ciclos** de desarrollo: las clases de cada uno, su prueba de aceptación y su relación con la planeación inicial. |
+
+### 🔁 Mini-ciclos de desarrollo
+
+| # | Mini-ciclo | Prueba de aceptación |
+|:---:|---|---|
+| | **Bloque 1 · Presentación – Dominio** | |
+| 1 | Arquitectura base, portada, registro y reglas del partido | `HeadSoccerCycle1Test` |
+| 2 | Personajes, estadísticas y controles simultáneos | `HeadSoccerCycle2Test` |
+| 3 | Balones polimórficos, patada, cabeceo, goles y aturdimiento | `HeadSoccerCycle3Test` |
+| 4 | Configuración del partido y muerte súbita | `HeadSoccerSuddenDeathTest` |
+| 5 | Vida, daño y nocaut | `HeadSoccerHealthTest` |
+| 6 | Barra de poder, tiros de poder y efectos por país | `HeadSoccerSkillTest` |
+| 7 | Tienda, inventario y mejora de estadísticas | `HeadSoccerShopTest` |
+| 8 | Jugador vs Máquina (4 perfiles de IA) | `HeadSoccerMachineTest` |
+| | **Bloque 2 · Dominio – Persistencia** | |
+| 9 | Perfiles persistentes | `HeadSoccerShopTest` |
+| 10 | Registro de errores (log) | `HeadSoccerLogTest` |
+| 11 | Salvar y abrir partido | `HeadSoccerSaveTest` |
+
+### 📸 Capturas de la retrospectiva
+
+<div align="center">
+
+| ¡Gol! | Tiro de poder en vuelo |
+|:---:|:---:|
+| <img src="Retrospectiva/ResourcesDiagramasEscenario/03_resolucion_de_gol.png" width="380"/> | <img src="Retrospectiva/ResourcesDiagramasEscenario/02b_tiro_de_poder_en_vuelo.png" width="380"/> |
+| **Fin del partido y pago** | **Excepción: perfil sin nombre** |
+| <img src="Retrospectiva/ResourcesDiagramasEscenario/08_fin_del_partido_y_pago.png" width="380"/> | <img src="Retrospectiva/ResourcesDOPOSoccerException/01_INVALID_USERNAME.png" width="380"/> |
+
+</div>
+
+---
+
 ## 🔧 Posibles mejoras futuras
 
 - 🌐 Modo multijugador en red.
-- 🔊 Efectos de sonido y música.
+- 🔊 Efectos de sonido para patadas, golpes y tiros de poder (hoy suenan la música y el gol).
 - 🌎 Más países, poderes y efectos (la arquitectura ya está lista para agregarlos).
 - 🏅 Tabla de clasificación entre perfiles.
 - 🎮 Soporte para control (gamepad).
@@ -313,7 +364,7 @@ java -cp "bin;lib/*" org.junit.runner.JUnitCore test.HeadSoccerCycle1Test test.H
 Proyecto desarrollado por:
 
 - **Andrés Oyuela**, andres.oyuela-m@mail.escuelaing.edu.co
-- **Santiago Murillo**, santiago.murillo-m@mail.escuelaing.edu.co
+- **Santiago Murillo**, santiago.murillo-i@mail.escuelaing.edu.co
 
 ---
 

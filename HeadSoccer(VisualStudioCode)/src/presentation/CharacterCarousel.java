@@ -30,7 +30,8 @@ import javax.swing.Timer;
  * <p>Rota con las flechas, las teclas ← y → (Key Bindings; Enter activa la tarjeta central), la
  * rueda del mouse y los clics en una tarjeta lateral o en un punto. El deslizamiento dura
  * {@value #SLIDE_MILLIS} ms con suavizado; si llega otra orden mientras se mueve, se guarda una
- * sola y se hace al terminar. Las tarjetas muestran la imagen idle del personaje.
+ * sola y se hace al terminar. La tarjeta central muestra la pose kick del personaje
+ * y las laterales la idle (lo decide {@link CharacterCard} según {@code setFeatured}).
  * <p>El índice vive en {@link CarouselModel}; aquí solo se ubica y se dibuja.
  */
 public class CharacterCarousel extends JComponent {
