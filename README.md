@@ -118,8 +118,8 @@ La máquina usa el **patrón Estrategia**: una clase abstracta `MachineBrain` y 
 
 ### 🧑‍🎤 Personajes (14 en total)
 
-- **Base (gratis):** Álvaro Uribe, Pibe Valderrama y Rigoberto Urán.
-- **De tienda:** Aurelio (300), Luis Alfonso (350), Shakira (400), Pedro El Escamoso (450), Padre Diego Jaramillo (475), Westcol (500), Betty La Fea (535), El Man Es German (550), Feid (575), Diomedes Díaz (600) y Pablo Escobar (650).
+- **Base (gratis):** Pibe Valderrama, Rigoberto Urán y Tal Cual.
+- **De tienda:** Aurelio (300), Luis Alfonso (350), Shakira (400), Pedro El Escamoso (450), Padre Diego Jaramillo (475), Westcol (500), Betty La Fea (535), El Man Es German (550), Feid (575), Diomedes Díaz (600) y The Suso's Show (650).
 
 La tienda y el inventario usan un **carrusel animado** (flechas, rueda del mouse, clic o teclado), con sellos de **ADQUIRIDO**, **COMPRADO** y **BASE**.
 

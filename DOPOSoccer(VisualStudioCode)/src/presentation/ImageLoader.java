@@ -18,7 +18,7 @@ import javax.imageio.stream.ImageInputStream;
 /**
  * Carga imágenes buscándolas en el classpath y en el sistema de archivos, sin importar la
  * extensión. Los fondos viven en {@value #IMAGE_FOLDER} y los personajes en
- * {@value #CHARACTER_FOLDER}{@code <Carpeta>/}, ambas dentro de {@code HeadSoccer(VisualStudioCode)/},
+ * {@value #CHARACTER_FOLDER}{@code <Carpeta>/}, ambas dentro de {@code DOPOSoccer(VisualStudioCode)/},
  * junto a {@code src/} y {@code lib/}; los fondos también se aceptan sueltos junto al directorio
  * de trabajo. Las imágenes muy grandes se leen submuestreadas para no agotar la memoria.
  */
@@ -46,7 +46,7 @@ public final class ImageLoader {
     public static final int FLAG_MAX_WIDTH = 256;
     private static final String[] EXTENSIONS = { ".jpg", ".png", ".jpeg" };
     /** Carpeta del proyecto dentro del repositorio; las de imágenes viven dentro de ella. */
-    private static final String PROJECT_FOLDER = "HeadSoccer(VisualStudioCode)/";
+    private static final String PROJECT_FOLDER = "DOPOSoccer(VisualStudioCode)/";
 
     /** Imágenes ilegibles que ya se registraron (la carga puede repetirse desde varios hilos). */
     private static final Set<String> WARNED_IMAGES = Collections.synchronizedSet(new HashSet<>());
@@ -57,7 +57,7 @@ public final class ImageLoader {
     /**
      * @param relativePath ruta dentro de la carpeta del proyecto (por ejemplo
      *                     "profilesData/perfiles.dat")
-     * @return el archivo dentro de {@code HeadSoccer(VisualStudioCode)/}, sin importar desde dónde
+     * @return el archivo dentro de {@code DOPOSoccer(VisualStudioCode)/}, sin importar desde dónde
      *         se lance el juego: la raíz del repositorio (como VS Code), la carpeta del proyecto o
      *         una subcarpeta suya ({@code src/}, {@code out/}). Se reconoce la carpeta del proyecto
      *         porque tiene {@value #IMAGE_FOLDER}, con la misma regla que las imágenes.
@@ -125,7 +125,7 @@ public final class ImageLoader {
     }
 
     /**
-     * Rutas relativas al directorio de trabajo, en orden: desde {@code HeadSoccer(VisualStudioCode)/}
+     * Rutas relativas al directorio de trabajo, en orden: desde {@code DOPOSoccer(VisualStudioCode)/}
      * (como se ejecuta normalmente), desde la raíz del repositorio (el botón Ejecutar de VS Code con
      * la raíz abierta), desde una subcarpeta del proyecto ({@code src/}, {@code out/}) y, por
      * último, las carpetas extra.

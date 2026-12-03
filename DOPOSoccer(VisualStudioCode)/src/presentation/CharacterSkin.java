@@ -9,19 +9,19 @@ import domain.HeadSoccer;
  * Los personajes son solo apariencia: las estadísticas son del jugador.
  */
 public enum CharacterSkin {
-    ALVARO_URIBE(0, "AlvaroUribe", "Uribe"),
-    AURELIO(1, "Aurelio", "Aurelio"),
-    BETTY_LA_FEA(2, "BettyLaFea", "Betty"),
-    DIOMEDES_DIAZ(3, "DiomedesDiaz", "Diomedes"),
-    EL_MAN_ES_GERMAN(4, "ElManEsGerman", "ElMan"),
-    FEID(5, "Feid", "Feid"),
-    LUIS_ALFONSO(6, "LuisAlfonso", "Luis"),
-    PABLO_ESCOBAR(7, "PabloEscobar", "Pablo"),
-    PADRE_DIEGO_JARAMILLO(8, "PadreDiegoJaramillo", "Padre"),
-    PEDRO_EL_ESCAMOSO(9, "PedroElEscamoso", "Pedro"),
-    PIBE_VALDERRAMA(10, "PibeValderrama", "Pibe"),
-    RIGOBERTO_URAN(11, "RigobertoUran", "Rigo"),
-    SHAKIRA(12, "Shakira", "Shak"),
+    AURELIO(0, "Aurelio", "Aurelio"),
+    BETTY_LA_FEA(1, "BettyLaFea", "Betty"),
+    DIOMEDES_DIAZ(2, "DiomedesDiaz", "Diomedes"),
+    EL_MAN_ES_GERMAN(3, "ElManEsGerman", "ElMan"),
+    FEID(4, "Feid", "Feid"),
+    LUIS_ALFONSO(5, "LuisAlfonso", "Luis"),
+    PADRE_DIEGO_JARAMILLO(6, "PadreDiegoJaramillo", "Padre"),
+    PEDRO_EL_ESCAMOSO(7, "PedroElEscamoso", "Pedro"),
+    PIBE_VALDERRAMA(8, "PibeValderrama", "Pibe"),
+    RIGOBERTO_URAN(9, "RigobertoUran", "Rigo"),
+    SHAKIRA(10, "Shakira", "Shak"),
+    TAL_CUAL(11, "TalCual", "TalCual"),
+    THE_SUSO_S_SHOW(12, "TheSuso'sShow", "Suso"),
     WESTCOL(13, "Westcol", "West");
 
     /** Imágenes de cada personaje; el nombre de archivo es {@code fileName} + extensión. */

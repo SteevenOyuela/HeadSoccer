@@ -56,12 +56,14 @@ public class HeadSoccer {
      * muestra. La presentación asocia cada id con sus imágenes; el dominio no conoce rutas.
      */
     public static final String[] CHARACTER_IDS = {
-        "AlvaroUribe", "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsGerman",
-        "Feid", "LuisAlfonso", "PabloEscobar", "PadreDiegoJaramillo","PedroElEscamoso", "PibeValderrama", "RigobertoUran", "Shakira", "Westcol"
+        "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsGerman", "Feid", "LuisAlfonso",
+        "PadreDiegoJaramillo", "PedroElEscamoso", "PibeValderrama", "RigobertoUran", "Shakira",
+        "TalCual", "TheSuso'sShow", "Westcol"
     };
     public static final String[] CHARACTER_NAMES = {
-        "Álvaro Uribe", "Aurelio", "Betty La Fea", "Diomedes Díaz", "El Man Es German", "Feid",
-        "Luis Alfonso", "Pablo Escobar", "Padre Diego Jaramillo", "Pedro El Escamoso", "Pibe Valderrama", "Rigoberto Urán", "Shakira", "Westcol"
+        "Aurelio", "Betty La Fea", "Diomedes Díaz", "El Man Es German", "Feid", "Luis Alfonso",
+        "Padre Diego Jaramillo", "Pedro El Escamoso", "Pibe Valderrama", "Rigoberto Urán", "Shakira",
+        "Tal Cual", "The Suso's Show", "Westcol"
     };
     /** Precios de la tienda (0 = personaje base, que todo perfil tiene desde el inicio). */
     public static final int PRICE_AURELIO = 300;
@@ -74,15 +76,19 @@ public class HeadSoccer {
     public static final int PRICE_EL_MAN_ES_GERMAN = 550;
     public static final int PRICE_FEID = 575;
     public static final int PRICE_DIOMEDES_DIAZ = 600;
-    public static final int PRICE_PABLO_ESCOBAR = 650;
+    public static final int PRICE_THE_SUSOS_SHOW = 650;
 
     /** Precio de cada personaje de {@link #CHARACTER_IDS}, en la misma posición. */
     public static final int[] CHARACTER_PRICES = {
-        0, PRICE_AURELIO, PRICE_BETTY_LA_FEA, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_GERMAN, PRICE_FEID,
-        PRICE_LUIS_ALFONSO, PRICE_PABLO_ESCOBAR, PRICE_PADRE_DIEGO_JARAMILLO, PRICE_PEDRO_EL_ESCAMOSO, 0, 0, PRICE_SHAKIRA, PRICE_WESTCOL
+        PRICE_AURELIO, PRICE_BETTY_LA_FEA, PRICE_DIOMEDES_DIAZ, PRICE_EL_MAN_ES_GERMAN, PRICE_FEID,
+        PRICE_LUIS_ALFONSO, PRICE_PADRE_DIEGO_JARAMILLO, PRICE_PEDRO_EL_ESCAMOSO, 0, 0, PRICE_SHAKIRA,
+        0, PRICE_THE_SUSOS_SHOW, PRICE_WESTCOL
     };
-    /** Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje); es base. */
-    public static final String DEFAULT_CHARACTER_ID = CHARACTER_IDS[0];
+    /**
+     * Personaje que se usa cuando no se elige ninguno (sobrecargas sin personaje). Debe ser base
+     * (precio 0): el primero del catálogo ya no lo es.
+     */
+    public static final String DEFAULT_CHARACTER_ID = "TalCual";
 
     /**
      * Países disponibles, en el orden en que se muestran en los selectores. Cada país tiene su
