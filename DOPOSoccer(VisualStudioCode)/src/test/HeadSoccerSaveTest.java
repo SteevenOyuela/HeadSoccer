@@ -38,7 +38,7 @@ public class HeadSoccerSaveTest {
 
     private static final float DT = 0.016f;
     private static final String USER = "Ana";
-    private static final String BASE_CHARACTER = "AlvaroUribe";
+    private static final String BASE_CHARACTER = "TalCual";
     private static final String OTHER_BASE_CHARACTER = "PibeValderrama";
 
     private File folder;

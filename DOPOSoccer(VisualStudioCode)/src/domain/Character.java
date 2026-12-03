@@ -63,10 +63,15 @@ public class Character implements Serializable {
 
     /**
      * Ids viejos del catálogo y el id que los reemplaza, en paralelo. Se usan al leer perfiles y
-     * partidos guardados antes del cambio de nombre ("ElManEsJerman" pasó a "ElManEsGerman").
+     * partidos guardados antes del cambio de nombre ("ElManEsJerman" pasó a "ElManEsGerman",
+     * "AlvaroUribe" a "TalCual" y "PabloEscobar" a "TheSuso'sShow"). No borrar los anteriores.
      */
-    private static final String[] LEGACY_CHARACTER_IDS = { "ElManEsJerman" };
-    private static final String[] RENAMED_CHARACTER_IDS = { "ElManEsGerman" };
+    private static final String[] LEGACY_CHARACTER_IDS = {
+        "ElManEsJerman", "AlvaroUribe", "PabloEscobar"
+    };
+    private static final String[] RENAMED_CHARACTER_IDS = {
+        "ElManEsGerman", "TalCual", "TheSuso'sShow"
+    };
 
     /**
      * @param characterId id leído de un archivo (puede ser null)

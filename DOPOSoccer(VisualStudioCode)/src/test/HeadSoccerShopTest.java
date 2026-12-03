@@ -32,7 +32,7 @@ import persistence.FileProfileRepository;
 public class HeadSoccerShopTest {
 
     private static final String[] BASE_IDS = {
-        "AlvaroUribe", "PibeValderrama", "RigobertoUran"
+        "PibeValderrama", "RigobertoUran", "TalCual"
     };
 
     private HeadSoccer game;
@@ -82,13 +82,13 @@ public class HeadSoccerShopTest {
         assertEquals(550, HeadSoccer.getCharacterPrice("ElManEsGerman"));
         assertEquals(575, HeadSoccer.getCharacterPrice("Feid"));
         assertEquals(600, HeadSoccer.getCharacterPrice("DiomedesDiaz"));
-        assertEquals(650, HeadSoccer.getCharacterPrice("PabloEscobar"));
+        assertEquals(650, HeadSoccer.getCharacterPrice("TheSuso'sShow"));
         assertEquals(475, HeadSoccer.getCharacterPrice("PadreDiegoJaramillo"));
         assertFalse(HeadSoccer.isCharacterBase("Aurelio"));
         assertFalse("Feid ya no es base", HeadSoccer.isCharacterBase("Feid"));
         assertFalse("Betty La Fea ya no es base", HeadSoccer.isCharacterBase("BettyLaFea"));
         assertArrayEquals(new String[] { "Aurelio", "BettyLaFea", "DiomedesDiaz", "ElManEsGerman", "Feid",
-                "LuisAlfonso", "PabloEscobar", "PadreDiegoJaramillo","PedroElEscamoso", "Shakira", "Westcol" },
+                "LuisAlfonso", "PadreDiegoJaramillo", "PedroElEscamoso", "Shakira", "TheSuso'sShow", "Westcol" },
                 HeadSoccer.getShopCharacterIds());
     }
 
@@ -100,7 +100,7 @@ public class HeadSoccerShopTest {
 
         assertEquals(150, game.getCoins());
         assertTrue(game.isCharacterOwned("Aurelio"));
-        assertArrayEquals(new String[] { "AlvaroUribe", "Aurelio", "PibeValderrama", "RigobertoUran" },
+        assertArrayEquals(new String[] { "Aurelio", "PibeValderrama", "RigobertoUran", "TalCual" },
                 game.getOwnedCharacterIds());
     }
 
@@ -122,9 +122,9 @@ public class HeadSoccerShopTest {
     @Test
     public void shouldRejectBuyingTheSameCharacterTwice() throws DOPOSoccerException {
         giveCoins(1000);
-        game.buyCharacter("PabloEscobar");
+        game.buyCharacter("TheSuso'sShow");
         try {
-            game.buyCharacter("PabloEscobar");
+            game.buyCharacter("TheSuso'sShow");
             fail("Se esperaba CHARACTER_ALREADY_OWNED");
         } catch (DOPOSoccerException e) {
             assertEquals(DOPOSoccerException.CHARACTER_ALREADY_OWNED, e.getMessage());
@@ -310,7 +310,7 @@ public class HeadSoccerShopTest {
 
     @Test
     public void inventoryCarouselShouldEndWithTheShopSlotWhileCharactersAreMissing() {
-        assertEquals(Arrays.asList("AlvaroUribe", "PibeValderrama", "RigobertoUran",
+        assertEquals(Arrays.asList("PibeValderrama", "RigobertoUran", "TalCual",
                 InventoryCarouselItems.SHOP_SLOT),
                 InventoryCarouselItems.build(game.getOwnedCharacterIds(), HeadSoccer.CHARACTER_IDS.length));
     }
@@ -332,11 +332,13 @@ public class HeadSoccerShopTest {
         assertEquals(0, InventoryCarouselItems.initialIndex(null, before));
         assertEquals(0, InventoryCarouselItems.initialIndex(before, before));
 
-        giveCoins(400);
-        game.buyCharacter("Aurelio");
+        // Shakira queda en medio (Pibe, Rigo, Shakira, TalCual): su índice no se confunde con el 0
+        // que se usa cuando no hay nada nuevo.
+        giveCoins(500);
+        game.buyCharacter("Shakira");
         String[] after = game.getOwnedCharacterIds();
-        assertEquals(1, InventoryCarouselItems.initialIndex(before, after));
-        assertEquals("Aurelio", after[InventoryCarouselItems.initialIndex(before, after)]);
+        assertEquals(2, InventoryCarouselItems.initialIndex(before, after));
+        assertEquals("Shakira", after[InventoryCarouselItems.initialIndex(before, after)]);
     }
 
     @Test
