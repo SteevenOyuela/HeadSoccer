@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CharacterSkin.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CharacterSkin.java</span></div><h1>CharacterSkin.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.HeadSoccer;
+
+/**
+ * Apariencia de cada personaje del catálogo del dominio ({@link HeadSoccer#CHARACTER_IDS}, en el
+ * mismo orden): carpeta de imágenes dentro de {@value ImageLoader#CHARACTER_FOLDER}. Cada carpeta
+ * trae una imagen por {@link Pose}, con fondo magenta y el personaje mirando a la derecha.
+ * Los personajes son solo apariencia: las estadísticas son del jugador.
+ */
+<span class="nc" id="L11">public enum CharacterSkin {</span>
+<span class="nc" id="L12">    ALVARO_URIBE(0, &quot;AlvaroUribe&quot;, &quot;Uribe&quot;),</span>
+<span class="nc" id="L13">    AURELIO(1, &quot;Aurelio&quot;, &quot;Aurelio&quot;),</span>
+<span class="nc" id="L14">    BETTY_LA_FEA(2, &quot;BettyLaFea&quot;, &quot;Betty&quot;),</span>
+<span class="nc" id="L15">    DIOMEDES_DIAZ(3, &quot;DiomedesDiaz&quot;, &quot;Diomedes&quot;),</span>
+<span class="nc" id="L16">    EL_MAN_ES_GERMAN(4, &quot;ElManEsGerman&quot;, &quot;ElMan&quot;),</span>
+<span class="nc" id="L17">    FEID(5, &quot;Feid&quot;, &quot;Feid&quot;),</span>
+<span class="nc" id="L18">    LUIS_ALFONSO(6, &quot;LuisAlfonso&quot;, &quot;Luis&quot;),</span>
+<span class="nc" id="L19">    PABLO_ESCOBAR(7, &quot;PabloEscobar&quot;, &quot;Pablo&quot;),</span>
+<span class="nc" id="L20">    PADRE_DIEGO_JARAMILLO(8, &quot;PadreDiegoJaramillo&quot;, &quot;Padre&quot;),</span>
+<span class="nc" id="L21">    PEDRO_EL_ESCAMOSO(9, &quot;PedroElEscamoso&quot;, &quot;Pedro&quot;),</span>
+<span class="nc" id="L22">    PIBE_VALDERRAMA(10, &quot;PibeValderrama&quot;, &quot;Pibe&quot;),</span>
+<span class="nc" id="L23">    RIGOBERTO_URAN(11, &quot;RigobertoUran&quot;, &quot;Rigo&quot;),</span>
+<span class="nc" id="L24">    SHAKIRA(12, &quot;Shakira&quot;, &quot;Shak&quot;),</span>
+<span class="nc" id="L25">    WESTCOL(13, &quot;Westcol&quot;, &quot;West&quot;);</span>
+
+    /** Imágenes de cada personaje; el nombre de archivo es {@code fileName} + extensión. */
+<span class="nc" id="L28">    public enum Pose {</span>
+<span class="nc" id="L29">        IDLE(&quot;idle&quot;), RUN_1(&quot;run_1&quot;), RUN_2(&quot;run_2&quot;), JUMP(&quot;jump&quot;), STUNNED(&quot;stunned&quot;), KICK(&quot;kick&quot;);</span>
+
+        private final String fileName;
+
+<span class="nc" id="L33">        Pose(String fileName) {</span>
+<span class="nc" id="L34">            this.fileName = fileName;</span>
+<span class="nc" id="L35">        }</span>
+
+        public String getFileName() {
+<span class="nc" id="L38">            return fileName;</span>
+        }
+    }
+
+    private final String characterId;
+    private final String displayName;
+    private final String folder;
+    private final String song;
+
+<span class="nc" id="L47">    CharacterSkin(int catalogIndex, String folder, String song) {</span>
+<span class="nc" id="L48">        this.characterId = HeadSoccer.CHARACTER_IDS[catalogIndex];</span>
+<span class="nc" id="L49">        this.displayName = HeadSoccer.CHARACTER_NAMES[catalogIndex];</span>
+<span class="nc" id="L50">        this.folder = folder;</span>
+<span class="nc" id="L51">        this.song = song;</span>
+<span class="nc" id="L52">    }</span>
+
+    /** @return nombre del archivo de su canción en {@code resources/Musica} (sin extensión), o null si no tiene */
+    public String getSong() {
+<span class="nc" id="L56">        return song;</span>
+    }
+
+    /** @return id del personaje en el dominio (el que recibe {@code createNewMatch}) */
+    public String getCharacterId() {
+<span class="nc" id="L61">        return characterId;</span>
+    }
+
+    /** @return nombre visible, con tildes y espacios */
+    public String getDisplayName() {
+<span class="nc" id="L66">        return displayName;</span>
+    }
+
+    /** @return carpeta de sus imágenes dentro de {@value ImageLoader#CHARACTER_FOLDER} */
+    public String getFolder() {
+<span class="nc" id="L71">        return folder;</span>
+    }
+
+    /** @return la apariencia del personaje con ese id del dominio, o null si no existe */
+    public static CharacterSkin byId(String characterId) {
+<span class="nc bnc" id="L76" title="All 2 branches missed.">        for (CharacterSkin skin : values()) {</span>
+<span class="nc bnc" id="L77" title="All 2 branches missed.">            if (skin.characterId.equals(characterId)) {</span>
+<span class="nc" id="L78">                return skin;</span>
+            }
+        }
+<span class="nc" id="L81">        return null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

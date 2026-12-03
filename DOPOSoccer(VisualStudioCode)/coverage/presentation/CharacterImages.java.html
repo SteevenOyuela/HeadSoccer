@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CharacterImages.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CharacterImages.java</span></div><h1>CharacterImages.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.swing.SwingUtilities;
+
+/**
+ * Imágenes de los personajes ya listas para dibujar: sin el fondo magenta, sin halo rosado en el
+ * borde y recortadas al personaje. Se cargan de forma perezosa (la primera vez que se piden) y
+ * quedan en caché para el resto de la sesión.
+ * &lt;ul&gt;
+ * &lt;li&gt;{@link #portrait}: solo la imagen idle, recortada a su propio contorno (tarjetas y aros).&lt;/li&gt;
+ * &lt;li&gt;{@link #kickPortrait}: solo la imagen kick, igual (la tarjeta elegida o la central del carrusel).&lt;/li&gt;
+ * &lt;li&gt;{@link #frames}: las seis poses, recortadas con el MISMO recuadro (la unión de los seis
+ * contornos) para que el personaje no &quot;salte&quot; al cambiar de pose.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+final class CharacterImages {
+
+    /** Alfa mínimo para que un píxel cuente en el contorno del personaje. */
+    private static final int MIN_VISIBLE_ALPHA = 32;
+    /** Margen (px) alrededor del contorno al recortar. */
+    private static final int CROP_MARGIN = 2;
+
+<span class="fc" id="L29">    private static final Map&lt;CharacterSkin, BufferedImage[]&gt; PORTRAITS = new ConcurrentHashMap&lt;&gt;();</span>
+<span class="fc" id="L30">    private static final Map&lt;CharacterSkin, BufferedImage[]&gt; KICK_PORTRAITS = new ConcurrentHashMap&lt;&gt;();</span>
+<span class="fc" id="L31">    private static final Map&lt;CharacterSkin, BufferedImage[]&gt; FRAMES = new ConcurrentHashMap&lt;&gt;();</span>
+
+    private CharacterImages() {
+    }
+
+    /** @return la imagen idle del personaje recortada a su contorno, o null si no se pudo cargar */
+    static BufferedImage portrait(CharacterSkin skin) {
+<span class="nc" id="L38">        return PORTRAITS.computeIfAbsent(skin, s -&gt; croppedPose(s, CharacterSkin.Pose.IDLE))[0];</span>
+    }
+
+    /** @return el retrato si ya está cargado; null mientras no (no bloquea) */
+    static BufferedImage peekPortrait(CharacterSkin skin) {
+<span class="nc" id="L43">        BufferedImage[] cached = PORTRAITS.get(skin);</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        return cached != null ? cached[0] : null;</span>
+    }
+
+    /**
+     * @return la imagen kick del personaje recortada a su contorno (la tarjeta elegida o la central
+     *         del carrusel), o null si no se pudo cargar
+     */
+    static BufferedImage kickPortrait(CharacterSkin skin) {
+<span class="nc" id="L52">        return KICK_PORTRAITS.computeIfAbsent(skin, s -&gt; croppedPose(s, CharacterSkin.Pose.KICK))[0];</span>
+    }
+
+    /** @return el retrato kick si ya está cargado; null mientras no o si falta la imagen (no bloquea) */
+    static BufferedImage peekKickPortrait(CharacterSkin skin) {
+<span class="nc" id="L57">        BufferedImage[] cached = KICK_PORTRAITS.get(skin);</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">        return cached != null ? cached[0] : null;</span>
+    }
+
+    /** @return la pose recortada a su propio contorno, en un arreglo de un elemento (null si falta) */
+    private static BufferedImage[] croppedPose(CharacterSkin skin, CharacterSkin.Pose pose) {
+<span class="nc" id="L63">        BufferedImage image = load(skin, pose);</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">        return new BufferedImage[] { image == null ? null : crop(image, visibleBounds(image)) };</span>
+    }
+
+    /**
+     * @return las seis poses (índice = {@link CharacterSkin.Pose#ordinal()}) con el mismo recorte;
+     *         una pose que no se pudo cargar queda en null
+     */
+    static BufferedImage[] frames(CharacterSkin skin) {
+<span class="nc" id="L72">        return FRAMES.computeIfAbsent(skin, CharacterImages::loadFrames);</span>
+    }
+
+    /**
+     * Carga en segundo plano los retratos (idle y kick) de todos los personajes y luego avisa en el
+     * hilo de Swing. Primero todos los idle, para que las tarjetas aparezcan cuanto antes.
+     */
+    static void preloadPortraits(Runnable onLoaded) {
+<span class="nc" id="L80">        background(() -&gt; {</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">            for (CharacterSkin skin : CharacterSkin.values()) {</span>
+<span class="nc" id="L82">                portrait(skin);</span>
+            }
+<span class="nc" id="L84">            SwingUtilities.invokeLater(onLoaded);</span>
+<span class="nc bnc" id="L85" title="All 2 branches missed.">            for (CharacterSkin skin : CharacterSkin.values()) {</span>
+<span class="nc" id="L86">                kickPortrait(skin);</span>
+            }
+<span class="nc" id="L88">            SwingUtilities.invokeLater(onLoaded);</span>
+<span class="nc" id="L89">        });</span>
+<span class="nc" id="L90">    }</span>
+
+    /** Carga en segundo plano las poses de los personajes que van a jugar. */
+    static void preloadFrames(CharacterSkin... skins) {
+<span class="nc" id="L94">        background(() -&gt; {</span>
+<span class="nc bnc" id="L95" title="All 2 branches missed.">            for (CharacterSkin skin : skins) {</span>
+<span class="nc bnc" id="L96" title="All 2 branches missed.">                if (skin != null) {</span>
+<span class="nc" id="L97">                    frames(skin);</span>
+                }
+            }
+<span class="nc" id="L100">        });</span>
+<span class="nc" id="L101">    }</span>
+
+    private static void background(Runnable task) {
+<span class="nc" id="L104">        Thread thread = new Thread(task, &quot;carga-personajes&quot;);</span>
+<span class="nc" id="L105">        thread.setDaemon(true);</span>
+<span class="nc" id="L106">        thread.start();</span>
+<span class="nc" id="L107">    }</span>
+
+    private static BufferedImage[] loadFrames(CharacterSkin skin) {
+<span class="nc" id="L110">        CharacterSkin.Pose[] poses = CharacterSkin.Pose.values();</span>
+<span class="nc" id="L111">        BufferedImage[] images = new BufferedImage[poses.length];</span>
+        // Unión de los contornos como fracción de cada imagen (por si no miden lo mismo).
+<span class="nc" id="L113">        double minX = 1, minY = 1, maxX = 0, maxY = 0;</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">        for (CharacterSkin.Pose pose : poses) {</span>
+<span class="nc" id="L115">            BufferedImage image = load(skin, pose);</span>
+<span class="nc" id="L116">            images[pose.ordinal()] = image;</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">            if (image == null) {</span>
+<span class="nc" id="L118">                continue;</span>
+            }
+<span class="nc" id="L120">            Rectangle box = visibleBounds(image);</span>
+<span class="nc" id="L121">            minX = Math.min(minX, box.x / (double) image.getWidth());</span>
+<span class="nc" id="L122">            minY = Math.min(minY, box.y / (double) image.getHeight());</span>
+<span class="nc" id="L123">            maxX = Math.max(maxX, (box.x + box.width) / (double) image.getWidth());</span>
+<span class="nc" id="L124">            maxY = Math.max(maxY, (box.y + box.height) / (double) image.getHeight());</span>
+        }
+<span class="nc bnc" id="L126" title="All 2 branches missed.">        for (int i = 0; i &lt; images.length; i++) {</span>
+<span class="nc" id="L127">            BufferedImage image = images[i];</span>
+<span class="nc bnc" id="L128" title="All 6 branches missed.">            if (image != null &amp;&amp; maxX &gt; minX &amp;&amp; maxY &gt; minY) {</span>
+<span class="nc" id="L129">                int x = (int) Math.floor(minX * image.getWidth());</span>
+<span class="nc" id="L130">                int y = (int) Math.floor(minY * image.getHeight());</span>
+<span class="nc" id="L131">                int right = (int) Math.ceil(maxX * image.getWidth());</span>
+<span class="nc" id="L132">                int bottom = (int) Math.ceil(maxY * image.getHeight());</span>
+<span class="nc" id="L133">                images[i] = crop(image, new Rectangle(x, y, right - x, bottom - y));</span>
+            }
+        }
+<span class="nc" id="L136">        return images;</span>
+    }
+
+    /** Lee una pose (reducida a ~512 px) y le quita el fondo; null si no existe. */
+    private static BufferedImage load(CharacterSkin skin, CharacterSkin.Pose pose) {
+<span class="nc" id="L141">        BufferedImage raw = ImageLoader.loadCharacter(skin.getFolder(), pose.getFileName());</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        return raw == null ? null : removeMagenta(raw);</span>
+    }
+
+    /** Copia la imagen a ARGB sin el fondo magenta (ver {@link MagentaKey#removeAll}). */
+    static BufferedImage removeMagenta(BufferedImage source) {
+<span class="nc" id="L147">        return MagentaKey.removeAll(source);</span>
+    }
+
+    /** @return recuadro de los píxeles visibles con un pequeño margen (toda la imagen si no hay) */
+    static Rectangle visibleBounds(BufferedImage image) {
+<span class="fc" id="L152">        int w = image.getWidth();</span>
+<span class="fc" id="L153">        int h = image.getHeight();</span>
+<span class="fc" id="L154">        int minX = w, minY = h, maxX = -1, maxY = -1;</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        for (int y = 0; y &lt; h; y++) {</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            for (int x = 0; x &lt; w; x++) {</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                if ((image.getRGB(x, y) &gt;&gt;&gt; 24) &gt;= MIN_VISIBLE_ALPHA) {</span>
+<span class="fc" id="L158">                    minX = Math.min(minX, x);</span>
+<span class="fc" id="L159">                    maxX = Math.max(maxX, x);</span>
+<span class="fc" id="L160">                    minY = Math.min(minY, y);</span>
+<span class="fc" id="L161">                    maxY = Math.max(maxY, y);</span>
+                }
+            }
+        }
+<span class="pc bpc" id="L165" title="1 of 2 branches missed.">        if (maxX &lt; 0) {</span>
+<span class="nc" id="L166">            return new Rectangle(0, 0, w, h);</span>
+        }
+<span class="fc" id="L168">        minX = Math.max(0, minX - CROP_MARGIN);</span>
+<span class="fc" id="L169">        minY = Math.max(0, minY - CROP_MARGIN);</span>
+<span class="fc" id="L170">        maxX = Math.min(w - 1, maxX + CROP_MARGIN);</span>
+<span class="fc" id="L171">        maxY = Math.min(h - 1, maxY + CROP_MARGIN);</span>
+<span class="fc" id="L172">        return new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1);</span>
+    }
+
+    /** Copia compacta del recuadro (libera el resto de la imagen original). */
+    static BufferedImage crop(BufferedImage image, Rectangle box) {
+<span class="fc" id="L177">        Rectangle clipped = box.intersection(new Rectangle(0, 0, image.getWidth(), image.getHeight()));</span>
+<span class="fc" id="L178">        BufferedImage result = new BufferedImage(clipped.width, clipped.height, BufferedImage.TYPE_INT_ARGB);</span>
+<span class="fc" id="L179">        Graphics2D g2 = result.createGraphics();</span>
+<span class="fc" id="L180">        g2.drawImage(image, -clipped.x, -clipped.y, null);</span>
+<span class="fc" id="L181">        g2.dispose();</span>
+<span class="fc" id="L182">        return result;</span>
+    }
+
+    /**
+     * Recorta la imagen (ya sin fondo) a su contorno visible y la centra en un cuadrado, para que
+     * los íconos (poderes, estadísticas, moneda) se dibujen todos igual.
+     */
+    static BufferedImage cropToSquare(BufferedImage keyed) {
+<span class="fc" id="L190">        BufferedImage cropped = crop(keyed, visibleBounds(keyed));</span>
+<span class="fc" id="L191">        int side = Math.max(cropped.getWidth(), cropped.getHeight());</span>
+<span class="fc" id="L192">        BufferedImage square = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);</span>
+<span class="fc" id="L193">        Graphics2D g2 = square.createGraphics();</span>
+<span class="fc" id="L194">        g2.drawImage(cropped, (side - cropped.getWidth()) / 2, (side - cropped.getHeight()) / 2, null);</span>
+<span class="fc" id="L195">        g2.dispose();</span>
+<span class="fc" id="L196">        return square;</span>
+    }
+
+    /**
+     * Escala con buena calidad (reduce a la mitad en pasos sucesivos y termina con bilineal),
+     * para que las imágenes no se vean pixeladas al dibujarse pequeñas.
+     */
+    static BufferedImage scale(BufferedImage image, int width, int height) {
+<span class="fc" id="L204">        BufferedImage current = image;</span>
+<span class="pc bpc" id="L205" title="1 of 4 branches missed.">        while (current.getWidth() / 2 &gt;= width &amp;&amp; current.getHeight() / 2 &gt;= height) {</span>
+<span class="fc" id="L206">            current = resize(current, current.getWidth() / 2, current.getHeight() / 2);</span>
+        }
+<span class="fc" id="L208">        return resize(current, width, height);</span>
+    }
+
+    private static BufferedImage resize(BufferedImage image, int width, int height) {
+<span class="fc" id="L212">        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);</span>
+<span class="fc" id="L213">        Graphics2D g2 = result.createGraphics();</span>
+<span class="fc" id="L214">        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);</span>
+<span class="fc" id="L215">        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);</span>
+<span class="fc" id="L216">        g2.drawImage(image, 0, 0, width, height, null);</span>
+<span class="fc" id="L217">        g2.dispose();</span>
+<span class="fc" id="L218">        return result;</span>
+    }
+
+    /**
+     * @return la caja donde cabe una imagen de {@code imageW}×{@code imageH} dentro de {@code box}
+     *         conservando la proporción, centrada en x; abajo del todo si {@code alignBottom},
+     *         o centrada en y si no
+     */
+    static Rectangle fit(int imageW, int imageH, Rectangle box, boolean alignBottom) {
+<span class="nc" id="L227">        double factor = Math.min(box.width / (double) imageW, box.height / (double) imageH);</span>
+<span class="nc" id="L228">        int w = Math.max(1, (int) Math.round(imageW * factor));</span>
+<span class="nc" id="L229">        int h = Math.max(1, (int) Math.round(imageH * factor));</span>
+<span class="nc" id="L230">        int x = box.x + (box.width - w) / 2;</span>
+<span class="nc bnc" id="L231" title="All 2 branches missed.">        int y = alignBottom ? box.y + box.height - h : box.y + (box.height - h) / 2;</span>
+<span class="nc" id="L232">        return new Rectangle(x, y, w, h);</span>
+    }
+
+    /** Dibuja la imagen ocupando {@code target}; volteada horizontalmente si {@code mirrored}. */
+    static void draw(Graphics2D g2, BufferedImage image, Rectangle target, boolean mirrored) {
+<span class="nc bnc" id="L237" title="All 2 branches missed.">        int x1 = mirrored ? target.x + target.width : target.x;</span>
+<span class="nc bnc" id="L238" title="All 2 branches missed.">        int x2 = mirrored ? target.x : target.x + target.width;</span>
+<span class="nc" id="L239">        g2.drawImage(image, x1, target.y, x2, target.y + target.height,</span>
+<span class="nc" id="L240">                0, 0, image.getWidth(), image.getHeight(), null);</span>
+<span class="nc" id="L241">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

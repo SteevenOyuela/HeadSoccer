@@ -1,0 +1,437 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CharacterCard.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">CharacterCard.java</span></div><h1>CharacterCard.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Consumer;
+import javax.swing.JComponent;
+
+/**
+ * Tarjeta de un personaje: su imagen (ya sin fondo) arriba y su nombre debajo. Muestra la pose
+ * kick si está destacada (la elegida en CharacterSelect o la central del carrusel) y la idle en
+ * otro caso (ver {@link #showsKickPose()}). Los personajes son solo apariencia: las estadísticas
+ * son del jugador.
+ * &lt;p&gt;Si recibe una acción al elegirla, es seleccionable: estados normal, hover (borde claro),
+ * seleccionada (borde ámbar grueso) y bloqueada (atenuada, con una etiqueta como &quot;J1&quot;, y no se
+ * puede elegir). Sin acción (tienda, inventario) solo se muestra.
+ * &lt;p&gt;Variantes sin duplicar código: {@link #setTag} pone una etiqueta de color arriba a la
+ * izquierda (&quot;Base&quot;, &quot;Comprado&quot;), y las subclases reservan un pie con {@link #footerHeight} y lo
+ * dibujan en {@link #paintFooter}, o dibujan encima con {@link #paintOverlay}. Las fuentes
+ * dependen del alto de la tarjeta, así que se ven bien en 1024×640 y con la ventana maximizada.
+ */
+public class CharacterCard extends JComponent {
+
+<span class="nc" id="L38">    private static final Color LOCKED_VEIL = new Color(15, 23, 42, 150);</span>
+    /** Velo de una tarjeta atenuada (por ejemplo, las laterales del carrusel de la tienda). */
+<span class="nc" id="L40">    private static final Color DIM_VEIL = new Color(15, 23, 42, 120);</span>
+    /** Fuentes por estilo y tamaño, para no crear una por cuadro. */
+<span class="nc" id="L42">    private static final Map&lt;Integer, Font&gt; FONTS = new HashMap&lt;&gt;();</span>
+    private static final int MIN_NAME_SIZE = 10;
+
+    private final CharacterSkin skin;
+    private final boolean selectable;
+    private boolean selected;
+    private boolean hovered;
+    /** Etiqueta de la tarjeta bloqueada (&quot;J1&quot;); null si se puede elegir. */
+    private String lockLabel;
+    /** Etiqueta informativa arriba a la izquierda (&quot;Base&quot;, &quot;Comprado&quot;); null si no hay. */
+    private String tagText;
+    private Color tagColor;
+    /** Retrato ya escalado al tamaño actual; se rehace si cambia el tamaño o la pose (idle / kick). */
+    private BufferedImage imgPortrait;
+    /** Imagen original de la que salió {@link #imgPortrait}. */
+    private BufferedImage imgPortraitSource;
+    /** Mientras cambia de tamaño en cada cuadro (animación), se escala al dibujar, sin caché. */
+    private boolean liveResize;
+    private boolean dimmed;
+    /** En un carrusel: true en el centro (contenido completo), false a los lados. */
+<span class="nc" id="L62">    private boolean featured = true;</span>
+
+    /**
+     * @param onSelect acción al hacer clic; null para una tarjeta que solo se muestra
+     */
+<span class="nc" id="L67">    public CharacterCard(CharacterSkin skin, Consumer&lt;CharacterSkin&gt; onSelect) {</span>
+<span class="nc" id="L68">        this.skin = skin;</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        this.selectable = onSelect != null;</span>
+<span class="nc" id="L70">        setToolTipText(skin.getDisplayName());</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        if (!selectable) {</span>
+<span class="nc" id="L72">            return;</span>
+        }
+<span class="nc" id="L74">        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));</span>
+<span class="nc" id="L75">        addMouseListener(new MouseAdapter() {</span>
+            @Override
+            public void mouseEntered(MouseEvent e) {
+<span class="nc" id="L78">                hovered = true;</span>
+<span class="nc" id="L79">                repaint();</span>
+<span class="nc" id="L80">            }</span>
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+<span class="nc" id="L84">                hovered = false;</span>
+<span class="nc" id="L85">                repaint();</span>
+<span class="nc" id="L86">            }</span>
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+<span class="nc bnc" id="L90" title="All 2 branches missed.">                if (lockLabel == null) {</span>
+<span class="nc" id="L91">                    onSelect.accept(CharacterCard.this.skin);</span>
+                }
+<span class="nc" id="L93">            }</span>
+        });
+<span class="nc" id="L95">    }</span>
+
+    public CharacterSkin getSkin() {
+<span class="nc" id="L98">        return skin;</span>
+    }
+
+    public void setSelected(boolean selected) {
+<span class="nc" id="L102">        this.selected = selected;</span>
+<span class="nc" id="L103">        repaint();</span>
+<span class="nc" id="L104">    }</span>
+
+    /** Bloquea la tarjeta mostrando {@code label} (por ejemplo &quot;J1&quot;); null la desbloquea. */
+    public void setLocked(String label) {
+<span class="nc" id="L108">        this.lockLabel = label;</span>
+<span class="nc bnc" id="L109" title="All 4 branches missed.">        setCursor(Cursor.getPredefinedCursor(label == null &amp;&amp; selectable ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">        setToolTipText(label == null ? skin.getDisplayName() : skin.getDisplayName() + &quot; (ya elegido)&quot;);</span>
+<span class="nc" id="L111">        repaint();</span>
+<span class="nc" id="L112">    }</span>
+
+    public boolean isLocked() {
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        return lockLabel != null;</span>
+    }
+
+    /**
+     * Mientras es true, el retrato se escala al dibujarlo (sin crear imágenes): sirve cuando la
+     * tarjeta cambia de tamaño en cada cuadro. Al volver a false, se rehace la caché una vez.
+     */
+    public void setLiveResize(boolean liveResize) {
+<span class="nc bnc" id="L123" title="All 2 branches missed.">        if (this.liveResize != liveResize) {</span>
+<span class="nc" id="L124">            this.liveResize = liveResize;</span>
+<span class="nc" id="L125">            repaint();</span>
+        }
+<span class="nc" id="L127">    }</span>
+
+    /**
+     * Central (contenido completo) o lateral (resumido) en un carrusel; las subclases deciden qué
+     * cambia (ver {@link #isFeatured()}). Fuera de un carrusel siempre es central.
+     */
+    public void setFeatured(boolean featured) {
+<span class="nc bnc" id="L134" title="All 2 branches missed.">        if (this.featured != featured) {</span>
+<span class="nc" id="L135">            this.featured = featured;</span>
+<span class="nc" id="L136">            revalidate();</span>
+<span class="nc" id="L137">            repaint();</span>
+        }
+<span class="nc" id="L139">    }</span>
+
+    protected boolean isFeatured() {
+<span class="nc" id="L142">        return featured;</span>
+    }
+
+    /** Atenúa la tarjeta con un velo oscuro (sin bloquearla). */
+    public void setDimmed(boolean dimmed) {
+<span class="nc bnc" id="L147" title="All 2 branches missed.">        if (this.dimmed != dimmed) {</span>
+<span class="nc" id="L148">            this.dimmed = dimmed;</span>
+<span class="nc" id="L149">            repaint();</span>
+        }
+<span class="nc" id="L151">    }</span>
+
+    /** Pone una etiqueta de color arriba a la izquierda (null la quita). */
+    public void setTag(String text, Color color) {
+<span class="nc" id="L155">        this.tagText = text;</span>
+<span class="nc" id="L156">        this.tagColor = color;</span>
+<span class="nc" id="L157">        repaint();</span>
+<span class="nc" id="L158">    }</span>
+
+    /**
+     * Gancho: si dibujar la etiqueta de {@link #setTag}. Una subclase que muestre la misma
+     * información como sello de imagen la oculta (y la usa de respaldo si falta la imagen).
+     */
+    protected boolean showTag() {
+<span class="nc" id="L165">        return true;</span>
+    }
+
+    /** Texto con el que se mide el ancho de todos los sellos (el más largo: &quot;ADQUIRIDO&quot;). */
+    private static final String STAMP_REFERENCE_TEXT = &quot;ADQUIRIDO&quot;;
+    /** Inclinación de los sellos (las imágenes vienen rectas). */
+    protected static final double STAMP_ANGLE_DEGREES = -14;
+    /** Las imágenes de los sellos traen margen propio: se dibujan un poco más anchas que el recuadro en código. */
+    private static final float STAMP_IMAGE_WIDTH_FACTOR = 1.15f;
+
+    /** Fuente del sello dibujado en código, proporcional al retrato (para que no lo tape del todo). */
+    protected Font stampFont(Rectangle portraitBox) {
+<span class="nc" id="L177">        int size = Math.round(Math.min(portraitBox.width * 0.11f, portraitBox.height * 0.17f));</span>
+<span class="nc" id="L178">        return font(Font.BOLD, clamp(size, 10, 28));</span>
+    }
+
+    /**
+     * Dibuja un sello de imagen centrado en el retrato, girado {@value #STAMP_ANGLE_DEGREES}° y con la
+     * escala dada (el rebote de la tienda; 1 si no hay). Todos los sellos miden lo mismo de ancho: el
+     * del recuadro en código con el texto &quot;ADQUIRIDO&quot; × {@value #STAMP_IMAGE_WIDTH_FACTOR}; el alto sale
+     * de la proporción de la imagen. Mientras el carrusel anima se escala al dibujar.
+     */
+    protected void paintStampImage(Graphics2D g2, Rectangle portraitBox, StampImage stamp, double scale) {
+<span class="nc" id="L188">        FontMetrics metrics = g2.getFontMetrics(stampFont(portraitBox));</span>
+<span class="nc" id="L189">        int boxWidth = metrics.stringWidth(STAMP_REFERENCE_TEXT) + 2 * Theme.SPACE_8;</span>
+<span class="nc" id="L190">        int width = Math.min(portraitBox.width, Math.round(boxWidth * STAMP_IMAGE_WIDTH_FACTOR));</span>
+<span class="nc" id="L191">        int height = (int) Math.round(width * stamp.aspect());</span>
+        // La escala del dispositivo se mide antes de girar (después, getScaleX incluiría el coseno).
+<span class="nc" id="L193">        double deviceScale = Math.max(1, g2.getTransform().getScaleX());</span>
+<span class="nc" id="L194">        AffineTransform previous = g2.getTransform();</span>
+<span class="nc" id="L195">        double cx = portraitBox.getCenterX();</span>
+<span class="nc" id="L196">        double cy = portraitBox.getCenterY();</span>
+<span class="nc" id="L197">        g2.rotate(Math.toRadians(STAMP_ANGLE_DEGREES), cx, cy);</span>
+<span class="nc bnc" id="L198" title="All 2 branches missed.">        if (scale != 1) {</span>
+<span class="nc" id="L199">            g2.translate(cx, cy);</span>
+<span class="nc" id="L200">            g2.scale(scale, scale);</span>
+<span class="nc" id="L201">            g2.translate(-cx, -cy);</span>
+        }
+<span class="nc" id="L203">        int x = (int) Math.round(cx - width / 2.0);</span>
+<span class="nc" id="L204">        int y = (int) Math.round(cy - height / 2.0);</span>
+<span class="nc" id="L205">        stamp.paint(g2, x, y, width, height, deviceScale, liveResize);</span>
+<span class="nc" id="L206">        g2.setTransform(previous);</span>
+<span class="nc" id="L207">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L211">        int w = getWidth();</span>
+<span class="nc" id="L212">        int h = getHeight();</span>
+<span class="nc bnc" id="L213" title="All 4 branches missed.">        if (w &lt;= 0 || h &lt;= 0) {</span>
+<span class="nc" id="L214">            return;</span>
+        }
+<span class="nc" id="L216">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L217">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L218">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc" id="L219">        Shape card = new RoundRectangle2D.Float(1, 1, w - 2, h - 2, Theme.RADIUS, Theme.RADIUS);</span>
+<span class="nc" id="L220">        g2.setColor(Theme.HUD_CARD);</span>
+<span class="nc" id="L221">        g2.fill(card);</span>
+
+<span class="nc" id="L223">        int padding = padding();</span>
+<span class="nc" id="L224">        Font nameFont = nameFont();</span>
+<span class="nc" id="L225">        int nameHeight = g2.getFontMetrics(nameFont).getHeight() * nameLines();</span>
+<span class="nc" id="L226">        int footer = footerHeight(h);</span>
+<span class="nc" id="L227">        int portraitHeight = h - 2 * padding - nameHeight - footer - padding / 2;</span>
+<span class="nc" id="L228">        Rectangle portraitBox = new Rectangle(padding, padding, w - 2 * padding, Math.max(1, portraitHeight));</span>
+<span class="nc" id="L229">        drawPortrait(g2, portraitBox);</span>
+
+<span class="nc" id="L231">        int nameTop = portraitBox.y + portraitBox.height + padding / 2;</span>
+<span class="nc" id="L232">        drawName(g2, nameFont, padding, nameTop, w - 2 * padding, nameHeight);</span>
+<span class="nc bnc" id="L233" title="All 2 branches missed.">        if (footer &gt; 0) {</span>
+<span class="nc" id="L234">            paintFooter(g2, new Rectangle(padding, nameTop + nameHeight, w - 2 * padding, footer));</span>
+        }
+<span class="nc bnc" id="L236" title="All 4 branches missed.">        if (tagText != null &amp;&amp; showTag()) {</span>
+<span class="nc" id="L237">            drawPill(g2, tagText, tagColor, Theme.TEXT_ON_LIGHT, padding, padding, badgeFont());</span>
+        }
+<span class="nc bnc" id="L239" title="All 2 branches missed.">        if (dimmed) {</span>
+<span class="nc" id="L240">            g2.setColor(DIM_VEIL);</span>
+<span class="nc" id="L241">            g2.fill(card);</span>
+        }
+<span class="nc" id="L243">        paintOverlay(g2, portraitBox);</span>
+
+<span class="nc bnc" id="L245" title="All 2 branches missed.">        if (lockLabel != null) {</span>
+<span class="nc" id="L246">            g2.setColor(LOCKED_VEIL);</span>
+<span class="nc" id="L247">            g2.fill(card);</span>
+<span class="nc" id="L248">            Font font = badgeFont();</span>
+<span class="nc" id="L249">            int badgeW = g2.getFontMetrics(font).stringWidth(lockLabel) + 2 * Theme.SPACE_8;</span>
+<span class="nc" id="L250">            drawPill(g2, lockLabel, Theme.PLAYER_ONE, Theme.TEXT_ON_LIGHT, w - padding - badgeW, padding, font);</span>
+        }
+<span class="nc" id="L252">        drawBorder(g2, card);</span>
+<span class="nc" id="L253">        g2.dispose();</span>
+<span class="nc" id="L254">    }</span>
+
+    /** @return alto del pie que la subclase quiere bajo el nombre (0: sin pie) */
+    protected int footerHeight(int cardHeight) {
+<span class="nc" id="L258">        return 0;</span>
+    }
+
+    /** Dibuja el pie de la subclase dentro de {@code area} (debajo del nombre). */
+    protected void paintFooter(Graphics2D g2, Rectangle area) {
+<span class="nc" id="L263">    }</span>
+
+    /** Dibuja encima del contenido (por ejemplo un sello sobre el retrato), antes del borde. */
+    protected void paintOverlay(Graphics2D g2, Rectangle portraitBox) {
+<span class="nc" id="L267">    }</span>
+
+    /** @return margen interior, proporcional al alto de la tarjeta */
+    protected int padding() {
+<span class="nc" id="L271">        return Math.max(4, Math.round(getHeight() * 0.05f));</span>
+    }
+
+    /** @return fuente del nombre, proporcional al alto de la tarjeta (entre 11 y 22 pt) */
+    protected Font nameFont() {
+<span class="nc" id="L276">        return font(Font.BOLD, clamp(Math.round(getHeight() * 0.10f), 11, 22));</span>
+    }
+
+    /** @return fuente de las etiquetas pequeñas (entre 10 y 16 pt) */
+    protected Font badgeFont() {
+<span class="nc" id="L281">        return font(Font.BOLD, clamp(Math.round(getHeight() * 0.075f), 10, 16));</span>
+    }
+
+    /** @return fuente en caché de la familia del tema */
+    protected static Font font(int style, int size) {
+<span class="nc" id="L286">        return FONTS.computeIfAbsent(style * 1000 + size, k -&gt; new Font(Theme.FONT_FAMILY, style, size));</span>
+    }
+
+    protected static int clamp(int value, int min, int max) {
+<span class="nc" id="L290">        return Math.max(min, Math.min(max, value));</span>
+    }
+
+    /**
+     * Pose kick en la tarjeta destacada: la elegida en una cuadrícula seleccionable
+     * (CharacterSelect) o la central del carrusel (Tienda, Inventario). Las demás, idle.
+     */
+    protected boolean showsKickPose() {
+<span class="nc bnc" id="L298" title="All 2 branches missed.">        return selectable ? selected : featured;</span>
+    }
+
+    /** @return el retrato a dibujar: kick si la tarjeta está destacada (idle si falta kick o no ha cargado) */
+    private BufferedImage portraitSource() {
+<span class="nc bnc" id="L303" title="All 2 branches missed.">        if (showsKickPose()) {</span>
+<span class="nc" id="L304">            BufferedImage kick = CharacterImages.peekKickPortrait(skin);</span>
+<span class="nc bnc" id="L305" title="All 2 branches missed.">            if (kick != null) {</span>
+<span class="nc" id="L306">                return kick;</span>
+            }
+        }
+<span class="nc" id="L309">        return CharacterImages.peekPortrait(skin);</span>
+    }
+
+    private void drawPortrait(Graphics2D g2, Rectangle box) {
+<span class="nc" id="L313">        BufferedImage source = portraitSource();</span>
+<span class="nc bnc" id="L314" title="All 2 branches missed.">        if (source == null) {</span>
+<span class="nc" id="L315">            g2.setFont(Theme.LABEL);</span>
+<span class="nc" id="L316">            g2.setColor(Theme.TEXT_MUTED);</span>
+<span class="nc" id="L317">            String text = &quot;Cargando…&quot;;</span>
+<span class="nc" id="L318">            FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L319">            g2.drawString(text, box.x + (box.width - metrics.stringWidth(text)) / 2, (int) box.getCenterY());</span>
+<span class="nc" id="L320">            return;</span>
+        }
+<span class="nc" id="L322">        Rectangle target = CharacterImages.fit(source.getWidth(), source.getHeight(), box, false);</span>
+<span class="nc bnc" id="L323" title="All 2 branches missed.">        if (liveResize) {</span>
+<span class="nc" id="L324">            Object hint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);</span>
+<span class="nc" id="L325">            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);</span>
+<span class="nc" id="L326">            CharacterImages.draw(g2, source, target, false);</span>
+<span class="nc bnc" id="L327" title="All 2 branches missed.">            if (hint != null) {</span>
+<span class="nc" id="L328">                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);</span>
+            }
+<span class="nc" id="L330">            return;</span>
+        }
+<span class="nc bnc" id="L332" title="All 4 branches missed.">        if (imgPortrait == null || imgPortraitSource != source</span>
+<span class="nc bnc" id="L333" title="All 4 branches missed.">                || imgPortrait.getWidth() != target.width || imgPortrait.getHeight() != target.height) {</span>
+<span class="nc" id="L334">            imgPortrait = CharacterImages.scale(source, target.width, target.height);</span>
+<span class="nc" id="L335">            imgPortraitSource = source;</span>
+        }
+<span class="nc" id="L337">        CharacterImages.draw(g2, imgPortrait, target, false);</span>
+<span class="nc" id="L338">    }</span>
+
+    /**
+     * Nombre del personaje, centrado debajo del retrato dentro de su espacio ({@link #nameLines()}
+     * renglones). Si no cabe en un renglón y hay dos, se parte en el espacio más cercano a la
+     * mitad; si aun así no cabe, se achica la fuente (hasta {@value #MIN_NAME_SIZE} pt) y solo
+     * entonces se recorta con &quot;…&quot;.
+     */
+    private void drawName(Graphics2D g2, Font font, int x, int top, int width, int areaHeight) {
+<span class="nc" id="L347">        String name = skin.getDisplayName();</span>
+<span class="nc" id="L348">        String[] lines = { name };</span>
+<span class="nc bnc" id="L349" title="All 4 branches missed.">        if (nameLines() &gt; 1 &amp;&amp; g2.getFontMetrics(font).stringWidth(name) &gt; width) {</span>
+<span class="nc" id="L350">            lines = splitInTwo(name);</span>
+        }
+<span class="nc" id="L352">        FontMetrics metrics = shrinkToFit(g2, font, lines, width);</span>
+<span class="nc" id="L353">        g2.setFont(metrics.getFont());</span>
+<span class="nc bnc" id="L354" title="All 2 branches missed.">        g2.setColor(selected ? Theme.POWER : Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L355">        int y = top + (areaHeight - lines.length * metrics.getHeight()) / 2 + metrics.getAscent();</span>
+<span class="nc bnc" id="L356" title="All 2 branches missed.">        for (String line : lines) {</span>
+<span class="nc" id="L357">            String text = fitText(line, metrics, width);</span>
+<span class="nc" id="L358">            g2.drawString(text, x + (width - metrics.stringWidth(text)) / 2, y);</span>
+<span class="nc" id="L359">            y += metrics.getHeight();</span>
+        }
+<span class="nc" id="L361">    }</span>
+
+    /** @return renglones reservados para el nombre (1; la tienda usa 2 porque sus tarjetas son angostas) */
+    protected int nameLines() {
+<span class="nc" id="L365">        return 1;</span>
+    }
+
+    /** @return métricas de la fuente más grande (desde {@code font}) con la que caben todos los renglones */
+    protected static FontMetrics shrinkToFit(Graphics2D g2, Font font, String[] lines, int width) {
+<span class="nc" id="L370">        FontMetrics metrics = g2.getFontMetrics(font);</span>
+<span class="nc" id="L371">        int size = font.getSize();</span>
+<span class="nc bnc" id="L372" title="All 4 branches missed.">        while (size &gt; MIN_NAME_SIZE &amp;&amp; widest(metrics, lines) &gt; width) {</span>
+<span class="nc" id="L373">            size--;</span>
+<span class="nc" id="L374">            metrics = g2.getFontMetrics(font(font.getStyle(), size));</span>
+        }
+<span class="nc" id="L376">        return metrics;</span>
+    }
+
+    private static int widest(FontMetrics metrics, String[] lines) {
+<span class="nc" id="L380">        int max = 0;</span>
+<span class="nc bnc" id="L381" title="All 2 branches missed.">        for (String line : lines) {</span>
+<span class="nc" id="L382">            max = Math.max(max, metrics.stringWidth(line));</span>
+        }
+<span class="nc" id="L384">        return max;</span>
+    }
+
+    /** Parte el texto en dos en el espacio más cercano a la mitad (sin espacios, lo deja igual). */
+    static String[] splitInTwo(String text) {
+<span class="nc" id="L389">        int best = -1;</span>
+<span class="nc bnc" id="L390" title="All 2 branches missed.">        for (int i = text.indexOf(' '); i &gt;= 0; i = text.indexOf(' ', i + 1)) {</span>
+<span class="nc bnc" id="L391" title="All 4 branches missed.">            if (best &lt; 0 || Math.abs(i - text.length() / 2) &lt; Math.abs(best - text.length() / 2)) {</span>
+<span class="nc" id="L392">                best = i;</span>
+            }
+        }
+<span class="nc bnc" id="L395" title="All 2 branches missed.">        return best &lt; 0 ? new String[] { text } : new String[] { text.substring(0, best), text.substring(best + 1) };</span>
+    }
+
+    /** Píldora de color con texto, con su esquina superior izquierda en (x, y). */
+    protected static void drawPill(Graphics2D g2, String label, Color fill, Color text, int x, int y, Font font) {
+<span class="nc" id="L400">        g2.setFont(font);</span>
+<span class="nc" id="L401">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L402">        int badgeW = metrics.stringWidth(label) + 2 * Theme.SPACE_8;</span>
+<span class="nc" id="L403">        int badgeH = metrics.getHeight() + 4;</span>
+<span class="nc" id="L404">        g2.setColor(fill);</span>
+<span class="nc" id="L405">        g2.fillRoundRect(x, y, badgeW, badgeH, badgeH, badgeH);</span>
+<span class="nc" id="L406">        g2.setColor(text);</span>
+<span class="nc" id="L407">        g2.drawString(label, x + Theme.SPACE_8, y + 2 + metrics.getAscent());</span>
+<span class="nc" id="L408">    }</span>
+
+    private void drawBorder(Graphics2D g2, Shape card) {
+<span class="nc bnc" id="L411" title="All 2 branches missed.">        if (selected) {</span>
+<span class="nc" id="L412">            g2.setColor(Theme.POWER);</span>
+<span class="nc" id="L413">            g2.setStroke(new BasicStroke(4));</span>
+<span class="nc bnc" id="L414" title="All 4 branches missed.">        } else if (hovered &amp;&amp; lockLabel == null) {</span>
+<span class="nc" id="L415">            g2.setColor(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L416">            g2.setStroke(new BasicStroke(2));</span>
+        } else {
+<span class="nc" id="L418">            g2.setColor(Theme.HUD_CARD_BORDER);</span>
+<span class="nc" id="L419">            g2.setStroke(new BasicStroke(1));</span>
+        }
+<span class="nc" id="L421">        g2.draw(card);</span>
+<span class="nc" id="L422">    }</span>
+
+    /** Recorta el texto con &quot;…&quot; si no cabe en {@code width}. */
+    protected static String fitText(String text, FontMetrics metrics, int width) {
+<span class="nc bnc" id="L426" title="All 2 branches missed.">        if (metrics.stringWidth(text) &lt;= width) {</span>
+<span class="nc" id="L427">            return text;</span>
+        }
+<span class="nc" id="L429">        String ellipsis = &quot;…&quot;;</span>
+<span class="nc" id="L430">        int end = text.length();</span>
+<span class="nc bnc" id="L431" title="All 4 branches missed.">        while (end &gt; 0 &amp;&amp; metrics.stringWidth(text.substring(0, end) + ellipsis) &gt; width) {</span>
+<span class="nc" id="L432">            end--;</span>
+        }
+<span class="nc" id="L434">        return text.substring(0, end) + ellipsis;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

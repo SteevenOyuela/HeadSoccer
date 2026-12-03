@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MatchSettingsPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">MatchSettingsPanel.java</span></div><h1>MatchSettingsPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import java.awt.Component;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.GraphicsEnvironment;
+import java.awt.GridLayout;
+import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+
+/**
+ * Detalles del partido: último paso antes de jugar (después de la selección de estadio).
+ * &lt;ul&gt;
+ * &lt;li&gt;Izquierda, &quot;BALÓN&quot;: una {@link BallCard} por cada tipo de {@link HeadSoccer#BALL_TYPES}.&lt;/li&gt;
+ * &lt;li&gt;Derecha, &quot;TIPO DE PARTIDO&quot;, centrado: &quot;Por tiempo&quot; con una lista de minutos
+ * ({@value #MIN_MINUTES} a {@value #MAX_MINUTES}) y &quot;Por goles&quot; con una lista de
+ * {@link HeadSoccer#GOAL_LIMITS}. Cada título es un interruptor ({@link ToggleChip}) que marca el
+ * tipo activo; elegir un valor en una lista también activa su tipo. Empieza con el tipo del
+ * menú.&lt;/li&gt;
+ * &lt;li&gt;Debajo, &quot;Resolución&quot; con una lista de las tres {@link FieldResolution} (enunciado: &quot;Cancha
+ * en tres resoluciones&quot;). Empieza en la más parecida al tamaño actual de la ventana; si el usuario
+ * la elige, al jugar la ventana se pone de ese tamaño.&lt;/li&gt;
+ * &lt;li&gt;Barra oscura inferior: el resumen en una línea, que se actualiza en vivo.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &quot;¡JUGAR!&quot; valida con el dominio y crea el partido; &quot;Volver&quot; regresa a la selección de estadio.
+ * Lo elegido aquí se conserva al volver y avanzar de nuevo dentro de la misma configuración.
+ */
+public class MatchSettingsPanel extends BackgroundPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_5_1&quot;;
+
+    /*
+     * Zonas medidas sobre Imagen_Capa_5_1 como fracción del ancho/alto de la imagen: el área verde
+     * debajo del rótulo &quot;SET THE RULES&quot; (dividida en dos columnas) y el interior de la barra
+     * oscura inferior.
+     */
+    private static final double AREA_TOP = 0.305;
+    private static final double AREA_BOTTOM = 0.775;
+    private static final double LEFT_COLUMN_LEFT = 0.075;
+    private static final double LEFT_COLUMN_RIGHT = 0.555;
+    private static final double RIGHT_COLUMN_LEFT = 0.590;
+    private static final double RIGHT_COLUMN_RIGHT = 0.925;
+    private static final double BAR_LEFT = 0.334;
+    private static final double BAR_RIGHT = 0.665;
+    private static final double BAR_TOP = 0.822;
+    private static final double BAR_BOTTOM = 0.865;
+
+    /** Minutos que se pueden elegir en un partido por tiempo. */
+    private static final int MIN_MINUTES = 1;
+    private static final int MAX_MINUTES = 99;
+
+    private static final int TITLE_HEIGHT = 30;
+    private static final int GAP = 12;
+    /** Ancho del bloque del tipo de partido, centrado en la columna derecha. */
+    private static final int TYPE_BLOCK_WIDTH = 300;
+    private static final int TOGGLE_HEIGHT = 34;
+    /** Espacio entre los tres bloques (tiempo, goles, resolución): se achica si no caben. */
+    private static final int SECTION_GAP = 24;
+    private static final int MIN_SECTION_GAP = 8;
+    private static final int SUMMARY_FONT_SIZE = 15;
+    private static final int MIN_SUMMARY_FONT_SIZE = 10;
+
+    private static final String TIME_TEXT = &quot;Por tiempo&quot;;
+    private static final String GOALS_TEXT = &quot;Por goles&quot;;
+    private static final String RESOLUTION_TEXT = &quot;Resolución&quot;;
+    /** Se agrega en la lista a las resoluciones que no caben completas en la pantalla. */
+    private static final String DOES_NOT_FIT_TEXT = &quot; · se ajusta a tu pantalla&quot;;
+    private static final String SEPARATOR = &quot; · &quot;;
+
+    private final HeadSoccerGUI gui;
+    /** Configuración que llega de la selección de estadio. */
+    private MatchSetup setup;
+<span class="nc" id="L84">    private String matchType = MatchSetup.DEFAULT_MATCH_TYPE;</span>
+<span class="nc" id="L85">    private String ballType = HeadSoccer.DEFAULT_BALL_TYPE;</span>
+    /** true si se volvió a la selección de estadio desde aquí: al regresar se conserva el tipo. */
+
+    private JLabel lblBallTitle;
+    private JLabel lblTypeTitle;
+    private JPanel pnlBalls;
+<span class="nc" id="L91">    private final List&lt;BallCard&gt; ballCards = new ArrayList&lt;&gt;();</span>
+    private ToggleChip chipTime;
+    private ToggleChip chipGoals;
+    private JComboBox&lt;Integer&gt; cmbMinutes;
+    private JComboBox&lt;Integer&gt; cmbGoals;
+    private ToggleChip chipResolution;
+    private JComboBox&lt;FieldResolution&gt; cmbResolution;
+    /** true si el usuario eligió una resolución en esta visita: solo entonces se aplica al jugar. */
+    private boolean resolutionChosen;
+    /** Área útil de la pantalla (sin la barra de tareas), leída al mostrar la pantalla. */
+<span class="nc" id="L101">    private Rectangle screenArea = new Rectangle(0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);</span>
+    private JLabel lblSummary;
+    private JButton btnBack;
+    private JButton btnPlay;
+
+    public MatchSettingsPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L107">        super(BACKGROUND_IMAGE);</span>
+<span class="nc" id="L108">        this.gui = gui;</span>
+<span class="nc" id="L109">        prepareElements();</span>
+<span class="nc" id="L110">        prepareActions();</span>
+<span class="nc" id="L111">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L114">        setLayout(null);</span>
+<span class="nc" id="L115">        lblBallTitle = new ShadowLabel(&quot;BALÓN&quot;, Theme.SECTION, Theme.TEXT_BLACK, SwingConstants.LEFT);</span>
+<span class="nc" id="L116">        lblTypeTitle = new ShadowLabel(&quot;TIPO DE PARTIDO&quot;, Theme.SECTION, Theme.TEXT_BLACK, SwingConstants.CENTER);</span>
+
+<span class="nc" id="L118">        pnlBalls = new JPanel(new GridLayout(1, HeadSoccer.BALL_TYPES.length, GAP, 0));</span>
+<span class="nc" id="L119">        pnlBalls.setOpaque(false);</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        for (String type : HeadSoccer.BALL_TYPES) {</span>
+<span class="nc" id="L121">            BallCard card = new BallCard(type, this::selectBall);</span>
+<span class="nc" id="L122">            ballCards.add(card);</span>
+<span class="nc" id="L123">            pnlBalls.add(card);</span>
+        }
+
+<span class="nc" id="L126">        chipTime = new ToggleChip(TIME_TEXT, () -&gt; selectMatchType(HeadSoccer.MATCH_BY_TIME));</span>
+<span class="nc" id="L127">        chipGoals = new ToggleChip(GOALS_TEXT, () -&gt; selectMatchType(HeadSoccer.MATCH_BY_GOALS));</span>
+<span class="nc" id="L128">        Integer[] minuteOptions = new Integer[MAX_MINUTES - MIN_MINUTES + 1];</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        for (int i = 0; i &lt; minuteOptions.length; i++) {</span>
+<span class="nc" id="L130">            minuteOptions[i] = MIN_MINUTES + i;</span>
+        }
+<span class="nc" id="L132">        cmbMinutes = unitCombo(minuteOptions, &quot;minuto&quot;, &quot;minutos&quot;);</span>
+<span class="nc" id="L133">        cmbMinutes.setSelectedItem(HeadSoccer.DEFAULT_MATCH_MINUTES);</span>
+<span class="nc" id="L134">        Integer[] goalOptions = new Integer[HeadSoccer.GOAL_LIMITS.length];</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">        for (int i = 0; i &lt; goalOptions.length; i++) {</span>
+<span class="nc" id="L136">            goalOptions[i] = HeadSoccer.GOAL_LIMITS[i];</span>
+        }
+<span class="nc" id="L138">        cmbGoals = unitCombo(goalOptions, &quot;gol&quot;, &quot;goles&quot;);</span>
+<span class="nc" id="L139">        cmbGoals.setSelectedItem(HeadSoccer.DEFAULT_GOAL_LIMIT);</span>
+
+        // La resolución siempre está activa (su píldora va resaltada); el clic abre la lista.
+<span class="nc" id="L142">        chipResolution = new ToggleChip(RESOLUTION_TEXT, () -&gt; cmbResolution.showPopup());</span>
+<span class="nc" id="L143">        chipResolution.setSelected(true);</span>
+<span class="nc" id="L144">        cmbResolution = FormFields.styledCombo(new JComboBox&lt;&gt;(FieldResolution.values()));</span>
+<span class="nc" id="L145">        cmbResolution.setRenderer(new DefaultListCellRenderer() {</span>
+            @Override
+            public Component getListCellRendererComponent(JList&lt;?&gt; list, Object value, int index,
+                    boolean isSelected, boolean cellHasFocus) {
+<span class="nc" id="L149">                String text = &quot;&quot;;</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">                if (value instanceof FieldResolution) {</span>
+<span class="nc" id="L151">                    FieldResolution resolution = (FieldResolution) value;</span>
+<span class="nc" id="L152">                    text = resolution.getLabel()</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">                            + (resolution.fits(screenArea.width, screenArea.height) ? &quot;&quot; : DOES_NOT_FIT_TEXT);</span>
+                }
+<span class="nc" id="L155">                return super.getListCellRendererComponent(list, text, index, isSelected, cellHasFocus);</span>
+            }
+        });
+
+<span class="nc" id="L159">        lblSummary = new ShadowLabel(&quot;&quot;, Theme.SECTION, Theme.TEXT_ON_DARK, SwingConstants.CENTER);</span>
+<span class="nc" id="L160">        btnBack = ArcadeButton.navigation(&quot;RETURN&quot;);</span>
+<span class="nc" id="L161">        btnPlay = ArcadeButton.navigation(&quot;PLAY&quot;);</span>
+
+<span class="nc" id="L163">        add(lblBallTitle);</span>
+<span class="nc" id="L164">        add(lblTypeTitle);</span>
+<span class="nc" id="L165">        add(pnlBalls);</span>
+<span class="nc" id="L166">        add(chipTime);</span>
+<span class="nc" id="L167">        add(cmbMinutes);</span>
+<span class="nc" id="L168">        add(chipGoals);</span>
+<span class="nc" id="L169">        add(cmbGoals);</span>
+<span class="nc" id="L170">        add(chipResolution);</span>
+<span class="nc" id="L171">        add(cmbResolution);</span>
+<span class="nc" id="L172">        add(lblSummary);</span>
+<span class="nc" id="L173">        add(btnBack);</span>
+<span class="nc" id="L174">        add(btnPlay);</span>
+
+<span class="nc" id="L176">        refreshControls();</span>
+<span class="nc" id="L177">    }</span>
+
+    public void prepareActions() {
+        // Elegir un valor en una lista activa su tipo de partido.
+<span class="nc" id="L181">        cmbMinutes.addActionListener(e -&gt; selectMatchType(HeadSoccer.MATCH_BY_TIME));</span>
+<span class="nc" id="L182">        cmbGoals.addActionListener(e -&gt; selectMatchType(HeadSoccer.MATCH_BY_GOALS));</span>
+<span class="nc" id="L183">        cmbResolution.addActionListener(e -&gt; {</span>
+<span class="nc" id="L184">            resolutionChosen = true;</span>
+<span class="nc" id="L185">            updateSummary();</span>
+<span class="nc" id="L186">        });</span>
+<span class="nc" id="L187">        btnBack.addActionListener(e -&gt; goBack());</span>
+<span class="nc" id="L188">        btnPlay.addActionListener(e -&gt; play());</span>
+<span class="nc" id="L189">    }</span>
+
+    /** Lista desplegable de enteros que se muestran con su unidad (&quot;1 minuto&quot;, &quot;5 goles&quot;). */
+    private static JComboBox&lt;Integer&gt; unitCombo(Integer[] options, String singular, String plural) {
+<span class="nc" id="L193">        JComboBox&lt;Integer&gt; combo = FormFields.styledCombo(new JComboBox&lt;&gt;(options));</span>
+<span class="nc" id="L194">        combo.setRenderer(new DefaultListCellRenderer() {</span>
+            @Override
+            public Component getListCellRendererComponent(JList&lt;?&gt; list, Object value, int index,
+                    boolean isSelected, boolean cellHasFocus) {
+<span class="nc bnc" id="L198" title="All 2 branches missed.">                String text = value + &quot; &quot; + (Integer.valueOf(1).equals(value) ? singular : plural);</span>
+<span class="nc" id="L199">                return super.getListCellRendererComponent(list, text, index, isSelected, cellHasFocus);</span>
+            }
+        });
+<span class="nc" id="L202">        return combo;</span>
+    }
+
+    /**
+     * Recibe la configuración con el estadio elegido. El tipo de partido, el balón, los minutos y
+     * los goles se conservan de la vez anterior durante la sesión (la primera vez: por tiempo,
+     * {@link HeadSoccer#DEFAULT_MATCH_MINUTES} minutos y el balón por defecto).
+     */
+    public void prepareSettings(MatchSetup newSetup) {
+<span class="nc" id="L211">        this.setup = newSetup;</span>
+        // La resolución arranca en la más parecida a la ventana actual, sin contar como elegida.
+<span class="nc" id="L213">        screenArea = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();</span>
+<span class="nc" id="L214">        cmbResolution.setSelectedItem(FieldResolution.closestTo(gui.getWidth()));</span>
+<span class="nc" id="L215">        resolutionChosen = false;</span>
+<span class="nc" id="L216">        refreshControls();</span>
+<span class="nc" id="L217">    }</span>
+
+    private void goBack() {
+<span class="nc" id="L220">        gui.backToStadiumSelect();</span>
+<span class="nc" id="L221">    }</span>
+
+    private void selectBall(String type) {
+<span class="nc" id="L224">        ballType = type;</span>
+<span class="nc" id="L225">        refreshControls();</span>
+<span class="nc" id="L226">    }</span>
+
+    private void selectMatchType(String type) {
+<span class="nc" id="L229">        matchType = type;</span>
+<span class="nc" id="L230">        refreshControls();</span>
+<span class="nc" id="L231">    }</span>
+
+    private boolean isByGoals() {
+<span class="nc" id="L234">        return HeadSoccer.MATCH_BY_GOALS.equals(matchType);</span>
+    }
+
+    /** @return minutos (por tiempo) o goles para ganar (por goles) elegidos */
+    private int targetValue() {
+<span class="nc bnc" id="L239" title="All 2 branches missed.">        return (Integer) (isByGoals() ? cmbGoals : cmbMinutes).getSelectedItem();</span>
+    }
+
+    /** Sincroniza las tarjetas, los interruptores y el resumen con lo elegido. */
+    private void refreshControls() {
+<span class="nc bnc" id="L244" title="All 2 branches missed.">        for (BallCard card : ballCards) {</span>
+<span class="nc" id="L245">            card.setSelected(card.getBallType().equals(ballType));</span>
+<span class="nc" id="L246">        }</span>
+<span class="nc bnc" id="L247" title="All 2 branches missed.">        chipTime.setSelected(!isByGoals());</span>
+<span class="nc" id="L248">        chipGoals.setSelected(isByGoals());</span>
+<span class="nc" id="L249">        updateSummary();</span>
+<span class="nc" id="L250">    }</span>
+
+    /** @return la resolución elegida en la lista */
+    private FieldResolution selectedResolution() {
+<span class="nc" id="L254">        Object selected = cmbResolution.getSelectedItem();</span>
+<span class="nc bnc" id="L255" title="All 2 branches missed.">        return selected instanceof FieldResolution ? (FieldResolution) selected : FieldResolution.SMALL;</span>
+    }
+
+    /** &quot;Estadio Clásico · Balón Bomba · 3 min · 1280 × 800&quot; o &quot;… · Primero a 5 goles · …&quot;. */
+    private void updateSummary() {
+<span class="nc bnc" id="L260" title="All 4 branches missed.">        String stadium = setup != null &amp;&amp; setup.getStadiumName() != null ? setup.getStadiumName() : &quot;&quot;;</span>
+<span class="nc bnc" id="L261" title="All 2 branches missed.">        String match = isByGoals() ? &quot;Primero a &quot; + targetValue() + &quot; goles&quot; : targetValue() + &quot; min&quot;;</span>
+<span class="nc" id="L262">        lblSummary.setText(stadium + SEPARATOR + &quot;Balón &quot; + ballType + SEPARATOR + match</span>
+<span class="nc" id="L263">                + SEPARATOR + selectedResolution().getDimensions());</span>
+<span class="nc" id="L264">        fitSummaryFont();</span>
+<span class="nc" id="L265">    }</span>
+
+    /** Achica la fuente del resumen hasta que quepa en la barra (fuentes en caché). */
+    private void fitSummaryFont() {
+<span class="nc" id="L269">        int width = lblSummary.getWidth();</span>
+<span class="nc bnc" id="L270" title="All 2 branches missed.">        if (width &lt;= 0) {</span>
+<span class="nc" id="L271">            return;</span>
+        }
+<span class="nc" id="L273">        int size = scaled(SUMMARY_FONT_SIZE);</span>
+<span class="nc" id="L274">        Font font = CharacterCard.font(Font.BOLD, size);</span>
+<span class="nc" id="L275">        FontMetrics metrics = getFontMetrics(font);</span>
+<span class="nc bnc" id="L276" title="All 4 branches missed.">        while (size &gt; MIN_SUMMARY_FONT_SIZE &amp;&amp; metrics.stringWidth(lblSummary.getText()) &gt; width) {</span>
+<span class="nc" id="L277">            size--;</span>
+<span class="nc" id="L278">            font = CharacterCard.font(Font.BOLD, size);</span>
+<span class="nc" id="L279">            metrics = getFontMetrics(font);</span>
+        }
+<span class="nc bnc" id="L281" title="All 2 branches missed.">        if (!font.equals(lblSummary.getFont())) {</span>
+<span class="nc" id="L282">            lblSummary.setFont(font);</span>
+        }
+<span class="nc" id="L284">    }</span>
+
+    /** Valida con el dominio, crea el partido y lo muestra; si algo falla, avisa y no avanza. */
+    private void play() {
+<span class="nc" id="L288">        MatchSetup finalSetup = setup.withBallType(ballType).withMatch(matchType, targetValue());</span>
+        try {
+<span class="nc" id="L290">            gui.getDomain().validateMatchSettings(finalSetup.getModality(), finalSetup.getAIProfile(),</span>
+<span class="nc" id="L291">                    finalSetup.getMatchType(), finalSetup.getTargetValue());</span>
+<span class="nc" id="L292">            gui.getDomain().createNewMatch(finalSetup.getModality(), finalSetup.getAIProfile(),</span>
+<span class="nc" id="L293">                    finalSetup.getMatchType(), finalSetup.getTargetValue(),</span>
+<span class="nc" id="L294">                    finalSetup.getPlayer1Name(), finalSetup.getPlayer1Country(), finalSetup.getPlayer1CharacterId(),</span>
+<span class="nc" id="L295">                    finalSetup.getPlayer2Name(), finalSetup.getPlayer2Country(), finalSetup.getPlayer2CharacterId(),</span>
+<span class="nc" id="L296">                    finalSetup.getStadiumName(), finalSetup.getBallType());</span>
+<span class="nc bnc" id="L297" title="All 2 branches missed.">            if (resolutionChosen) {</span>
+<span class="nc" id="L298">                gui.applyResolution(selectedResolution());</span>
+            }
+<span class="nc" id="L300">            gui.showMatch();</span>
+<span class="nc" id="L301">        } catch (DOPOSoccerException ex) {</span>
+<span class="nc" id="L302">            JOptionPane.showMessageDialog(this, ex.getMessage(), &quot;Error de Configuración&quot;, JOptionPane.ERROR_MESSAGE);</span>
+<span class="nc" id="L303">        }</span>
+<span class="nc" id="L304">    }</span>
+
+    /** Dos columnas en el área verde, resumen en la barra oscura y botones en las esquinas. */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L309">        int w = getWidth();</span>
+<span class="nc" id="L310">        int h = getHeight();</span>
+<span class="nc" id="L311">        int top = (int) Math.round(h * AREA_TOP);</span>
+<span class="nc" id="L312">        int bottom = (int) Math.round(h * AREA_BOTTOM);</span>
+<span class="nc" id="L313">        int gap = scaled(GAP);</span>
+<span class="nc" id="L314">        int titleH = scaled(TITLE_HEIGHT);</span>
+<span class="nc" id="L315">        Font sectionFont = CharacterCard.font(Font.BOLD, scaled(Theme.SECTION.getSize()));</span>
+<span class="nc" id="L316">        lblBallTitle.setFont(sectionFont);</span>
+<span class="nc" id="L317">        lblTypeTitle.setFont(sectionFont);</span>
+
+        // Columna izquierda: título y las tres tarjetas de balón.
+<span class="nc" id="L320">        int leftX = (int) Math.round(w * LEFT_COLUMN_LEFT);</span>
+<span class="nc" id="L321">        int leftW = (int) Math.round(w * LEFT_COLUMN_RIGHT) - leftX;</span>
+<span class="nc" id="L322">        lblBallTitle.setBounds(leftX, top, leftW, titleH);</span>
+<span class="nc" id="L323">        ((GridLayout) pnlBalls.getLayout()).setHgap(gap);</span>
+<span class="nc" id="L324">        pnlBalls.setBounds(leftX, top + titleH + gap / 2, leftW, bottom - top - titleH - gap / 2);</span>
+
+        // Columna derecha: título y el bloque del tipo de partido, centrados.
+<span class="nc" id="L327">        int rightX = (int) Math.round(w * RIGHT_COLUMN_LEFT);</span>
+<span class="nc" id="L328">        int rightW = (int) Math.round(w * RIGHT_COLUMN_RIGHT) - rightX;</span>
+<span class="nc" id="L329">        lblTypeTitle.setBounds(rightX, top, rightW, titleH);</span>
+<span class="nc" id="L330">        int blockW = Math.min(rightW, scaled(TYPE_BLOCK_WIDTH));</span>
+<span class="nc" id="L331">        int blockX = rightX + (rightW - blockW) / 2;</span>
+<span class="nc" id="L332">        int toggleH = scaled(TOGGLE_HEIGHT);</span>
+<span class="nc" id="L333">        int comboH = scaled(FormFields.FIELD_HEIGHT);</span>
+<span class="nc" id="L334">        int innerGap = scaled(Theme.SPACE_8);</span>
+<span class="nc" id="L335">        int unitH = toggleH + innerGap + comboH;</span>
+<span class="nc" id="L336">        int areaTop = top + titleH;</span>
+        // Tres bloques iguales (tiempo, goles y resolución); el espacio entre ellos se ajusta.
+<span class="nc" id="L338">        int sectionGap = Math.max(scaled(MIN_SECTION_GAP),</span>
+<span class="nc" id="L339">                Math.min(scaled(SECTION_GAP), (bottom - areaTop - 3 * unitH) / 2));</span>
+<span class="nc" id="L340">        int blockH = 3 * unitH + 2 * sectionGap;</span>
+<span class="nc" id="L341">        int y = areaTop + Math.max(0, (bottom - areaTop - blockH) / 2);</span>
+<span class="nc" id="L342">        chipTime.setBounds(blockX, y, blockW, toggleH);</span>
+<span class="nc" id="L343">        y += toggleH + innerGap;</span>
+<span class="nc" id="L344">        cmbMinutes.setBounds(blockX, y, blockW, comboH);</span>
+<span class="nc" id="L345">        y += comboH + sectionGap;</span>
+<span class="nc" id="L346">        chipGoals.setBounds(blockX, y, blockW, toggleH);</span>
+<span class="nc" id="L347">        y += toggleH + innerGap;</span>
+<span class="nc" id="L348">        cmbGoals.setBounds(blockX, y, blockW, comboH);</span>
+<span class="nc" id="L349">        y += comboH + sectionGap;</span>
+<span class="nc" id="L350">        chipResolution.setBounds(blockX, y, blockW, toggleH);</span>
+<span class="nc" id="L351">        y += toggleH + innerGap;</span>
+<span class="nc" id="L352">        cmbResolution.setBounds(blockX, y, blockW, comboH);</span>
+<span class="nc" id="L353">        Font comboFont = CharacterCard.font(Font.PLAIN, scaled(Theme.BODY.getSize()));</span>
+<span class="nc" id="L354">        cmbMinutes.setFont(comboFont);</span>
+<span class="nc" id="L355">        cmbGoals.setFont(comboFont);</span>
+<span class="nc" id="L356">        cmbResolution.setFont(comboFont);</span>
+
+<span class="nc" id="L358">        int barX = (int) Math.round(w * BAR_LEFT);</span>
+<span class="nc" id="L359">        int barY = (int) Math.round(h * BAR_TOP);</span>
+<span class="nc" id="L360">        lblSummary.setBounds(barX, barY, (int) Math.round(w * BAR_RIGHT) - barX,</span>
+<span class="nc" id="L361">                (int) Math.round(h * BAR_BOTTOM) - barY);</span>
+<span class="nc" id="L362">        fitSummaryFont();</span>
+
+<span class="nc" id="L364">        layoutNavButtons(btnBack, btnPlay);</span>
+<span class="nc" id="L365">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

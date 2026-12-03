@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DOPOSoccerException.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">DOPOSoccerException.java</span></div><h1>DOPOSoccerException.java</h1><pre class="source lang-java linenums">package domain;
+
+/**
+ * Excepción centralizada de DOPOSoccer.
+ * Toda regla de negocio o restricción técnica del sistema se controla mediante esta clase.
+ */
+public class DOPOSoccerException extends Exception {
+
+    // ---------- Configuración de partido ----------
+    public static final String INVALID_MATCH_PARAMETER =
+            &quot;El tiempo en minutos o el número de goles debe ser un entero positivo mayor a cero.&quot;;
+    public static final String INVALID_AI_PROFILE =
+            &quot;Debe especificar un perfil válido para la máquina (Torpe, Ofensiva, Defensiva, Experta).&quot;;
+    public static final String INVALID_GOAL_LIMIT =
+            &quot;El límite de goles para un partido por goles debe ser exactamente 3, 5 o 7.&quot;;
+    public static final String INVALID_STAT_RANGE =
+            &quot;Las estadísticas Speed, Jump, Kick y Survival deben estar entre 1 y 10.&quot;;
+    public static final String INVALID_BALL_TYPE =
+            &quot;Debe elegir un balón válido (Clásico, Baloncesto o Bomba).&quot;;
+    public static final String INVALID_CHARACTER =
+            &quot;Debe elegir un personaje válido del catálogo.&quot;;
+    public static final String INVALID_COUNTRY =
+            &quot;Debe elegir un país válido del catálogo (Colombia, Corea del Sur, Camerún, Nigeria, Estados Unidos o Alemania).&quot;;
+    public static final String CHARACTER_NOT_SELECTED =
+            &quot;Ambos jugadores deben contar con un personaje y país válido seleccionado.&quot;;
+
+    // ---------- Reglas de juego ----------
+    public static final String POWER_NOT_READY =
+            &quot;Todavía no se puede activar el poder: la barra de poder debe estar llena (100 %).&quot;;
+    public static final String POWER_ALREADY_ACTIVE =
+            &quot;Ya tienes un poder activo: úsalo tocando el balón antes de activar otro.&quot;;
+    public static final String ACTION_BLOCKED_BY_EFFECT =
+            &quot;El personaje no puede hacer esa acción mientras sufre el efecto de un tiro de poder.&quot;;
+    public static final String PLAYER_STUNNED =
+            &quot;El personaje se encuentra aturdido (3s) y no puede moverse, saltar ni patear.&quot;;
+    public static final String MATCH_PAUSED =
+            &quot;No se pueden ejecutar acciones físicas mientras el partido está en pausa.&quot;;
+    public static final String SURRENDER_NOT_ALLOWED =
+            &quot;No es posible rendirse cuando el partido ya ha finalizado o en modo MvsM.&quot;;
+
+    // ---------- Perfil ----------
+    public static final String INVALID_USERNAME =
+            &quot;Debe ingresar un nombre de usuario para registrar el perfil.&quot;;
+
+    // ---------- Tienda e inventario ----------
+    public static final String CHARACTER_NOT_FOR_SALE =
+            &quot;Ese personaje es de los base: ya lo tienes y no se vende en la tienda.&quot;;
+    public static final String CHARACTER_ALREADY_OWNED =
+            &quot;Ya compraste ese personaje: lo encuentras en tu inventario.&quot;;
+    /** Prefijo del mensaje: se completa con las monedas que faltan (ver {@link #notEnoughCoins}). */
+    public static final String NOT_ENOUGH_COINS =
+            &quot;No tienes suficientes monedas. Te faltan &quot;;
+    public static final String CHARACTER_NOT_OWNED =
+            &quot;Ese personaje no está en tu inventario: cómpralo primero en la tienda.&quot;;
+
+    // ---------- Mejora de estadísticas ----------
+    public static final String INVALID_STAT =
+            &quot;Esa estadística no existe: las mejorables son Velocidad, Salto, Patada y Vida.&quot;;
+    public static final String STAT_AT_MAX =
+            &quot;Esa estadística ya está en el nivel máximo (10): no se puede mejorar más.&quot;;
+
+    // ---------- Persistencia ----------
+    public static final String IO_ACCESS_ERROR =
+            &quot;Error de entrada/salida o permisos insuficientes al procesar el archivo.&quot;;
+
+    // ---------- Salvar y abrir partido ----------
+    public static final String NO_MATCH_TO_SAVE =
+            &quot;No hay un partido en curso para guardar (no se ha empezado o ya terminó).&quot;;
+    public static final String MATCH_NOT_PAUSED =
+            &quot;Solo se puede guardar el partido mientras está en pausa: pausa el juego e inténtalo de nuevo.&quot;;
+    public static final String INVALID_SAVE_FILE =
+            &quot;No se pudo abrir el partido: el archivo no existe, está dañado o es de otra versión del juego.&quot;;
+    public static final String SAVE_FILE_OTHER_PROFILE =
+            &quot;Ese partido fue guardado por otro usuario: solo su dueño puede abrirlo.&quot;;
+
+    // ---------- Revancha ----------
+    public static final String NO_MATCH_TO_REPLAY =
+            &quot;No hay un partido terminado para jugar la revancha.&quot;;
+
+    // ---------- Errores inesperados ----------
+    /** Texto genérico para el usuario; el detalle técnico queda en el registro de errores ({@link Log}). */
+    public static final String UNEXPECTED_ERROR =
+            &quot;Ocurrió un error inesperado. Los detalles quedaron en el registro de errores.&quot;;
+
+    /**
+     * Crea la excepción con uno de los mensajes constantes de la clase.
+     * @param message mensaje descriptivo del error
+     */
+    public DOPOSoccerException(String message) {
+<span class="fc" id="L90">        super(message);</span>
+<span class="fc" id="L91">    }</span>
+
+    /**
+     * Crea la excepción conservando la causa original (útil en persistencia y reflexión).
+     * @param message mensaje descriptivo del error
+     * @param cause excepción original que provocó el error
+     */
+    public DOPOSoccerException(String message, Throwable cause) {
+<span class="fc" id="L99">        super(message, cause);</span>
+<span class="fc" id="L100">    }</span>
+
+    /**
+     * @param missing monedas que le faltan al perfil para la compra o la mejora
+     * @return excepción {@link #NOT_ENOUGH_COINS} con la cantidad que falta al final del mensaje
+     */
+    public static DOPOSoccerException notEnoughCoins(int missing) {
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">        return new DOPOSoccerException(NOT_ENOUGH_COINS + missing + (missing == 1 ? &quot; moneda.&quot; : &quot; monedas.&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

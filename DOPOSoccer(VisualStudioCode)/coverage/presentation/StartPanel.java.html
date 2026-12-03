@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StartPanel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">StartPanel.java</span></div><h1>StartPanel.java</h1><pre class="source lang-java linenums">package presentation;
+
+import java.awt.AlphaComposite;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.HashMap;
+import java.util.Map;
+import javax.swing.AbstractAction;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+/**
+ * Portada: primera pantalla de la aplicación, con la imagen de presentación. No tiene botón: un
+ * clic en cualquier parte, Espacio o Enter llevan al registro del usuario. Abajo al centro, el
+ * texto {@value #HINT_TEXT} (Arial 13, blanco con sombra, sin recuadro) parpadea suavemente para
+ * indicarlo.
+ * &lt;p&gt;Las teclas son Key Bindings {@code WHEN_IN_FOCUSED_WINDOW} que solo responden mientras la
+ * portada se ve ({@code isShowing}), porque Espacio también sirve en el registro (escribir el nombre)
+ * y en el partido (poder del J2). Se disparan al SOLTAR la tecla, para que la repetición de una
+ * tecla mantenida no escriba espacios en el campo del nombre.
+ */
+public class StartPanel extends BackgroundPanel {
+
+    private static final String BACKGROUND_IMAGE = &quot;Imagen_Capa_1&quot;;
+    static final String HINT_TEXT = &quot;Haz clic o presiona ESPACIO para comenzar&quot;;
+
+    /** Fuente del texto (Arial normal). */
+    private static final String HINT_FONT_FAMILY = &quot;Arial&quot;;
+    /** Tamaño de la fuente del texto en el tamaño base de la ventana (crece con {@link #scaled}). */
+    private static final int HINT_FONT_SIZE = 13;
+    /** Margen inferior del texto (el mismo que tenía el botón &quot;START GAME&quot;). */
+    private static final int HINT_BOTTOM_MARGIN = 40;
+    /** Desplazamiento de la sombra del texto (para leerse sobre la imagen sin recuadro). */
+    private static final int HINT_SHADOW_OFFSET = 1;
+
+    /** Un ciclo completo del parpadeo (de visible a tenue y de vuelta). */
+    private static final double PULSE_PERIOD_SECONDS = 1.6;
+    /** Opacidad mínima del parpadeo (nunca desaparece del todo). */
+    private static final float PULSE_MIN_ALPHA = 0.35f;
+    /** Cada cuánto se repinta el texto mientras la portada se ve (~30 FPS). */
+    private static final int PULSE_TICK_MILLIS = 33;
+
+    /** Fuentes por tamaño, para no crear una en cada repintado. */
+<span class="nc" id="L56">    private static final Map&lt;Integer, Font&gt; HINT_FONTS = new HashMap&lt;&gt;();</span>
+
+    private final HeadSoccerGUI gui;
+    private final Timer pulseTimer;
+    /** Momento en que la portada empezó a verse: el parpadeo arranca visible. */
+    private long pulseStartNanos;
+    /** Píldora del texto en coordenadas del panel (se calcula en doLayout). */
+<span class="nc" id="L63">    private Rectangle hintBounds = new Rectangle();</span>
+    private Font hintFont;
+
+    public StartPanel(HeadSoccerGUI gui) {
+<span class="nc" id="L67">        super(BACKGROUND_IMAGE);</span>
+<span class="nc" id="L68">        this.gui = gui;</span>
+<span class="nc" id="L69">        this.pulseTimer = new Timer(PULSE_TICK_MILLIS, e -&gt; repaint(hintBounds));</span>
+<span class="nc" id="L70">        prepareElements();</span>
+<span class="nc" id="L71">        prepareActions();</span>
+<span class="nc" id="L72">    }</span>
+
+    public void prepareElements() {
+<span class="nc" id="L75">        setLayout(null);</span>
+<span class="nc" id="L76">        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));</span>
+<span class="nc" id="L77">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L80">        addMouseListener(new MouseAdapter() {</span>
+            @Override
+            public void mousePressed(MouseEvent e) {
+<span class="nc bnc" id="L83" title="All 2 branches missed.">                if (SwingUtilities.isLeftMouseButton(e)) {</span>
+<span class="nc" id="L84">                    start();</span>
+                }
+<span class="nc" id="L86">            }</span>
+        });
+<span class="nc" id="L88">        bindStartKey(KeyEvent.VK_SPACE, &quot;comenzarEspacio&quot;);</span>
+<span class="nc" id="L89">        bindStartKey(KeyEvent.VK_ENTER, &quot;comenzarEnter&quot;);</span>
+        // El parpadeo solo corre mientras la portada se ve.
+<span class="nc" id="L91">        addHierarchyListener(e -&gt; {</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">            if ((e.getChangeFlags() &amp; HierarchyEvent.SHOWING_CHANGED) != 0) {</span>
+<span class="nc" id="L93">                updatePulse();</span>
+            }
+<span class="nc" id="L95">        });</span>
+<span class="nc" id="L96">    }</span>
+
+    /** Asocia la tecla (al soltarla) con pasar al registro, solo mientras la portada se ve. */
+    private void bindStartKey(int keyCode, String name) {
+<span class="nc" id="L100">        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(keyCode, 0, true), name);</span>
+<span class="nc" id="L101">        getActionMap().put(name, new AbstractAction() {</span>
+            @Override
+            public boolean isEnabled() {
+<span class="nc" id="L104">                return isShowing();</span>
+            }
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+<span class="nc" id="L109">                start();</span>
+<span class="nc" id="L110">            }</span>
+        });
+<span class="nc" id="L112">    }</span>
+
+    private void start() {
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        if (isShowing()) {</span>
+<span class="nc" id="L116">            gui.showRegister();</span>
+        }
+<span class="nc" id="L118">    }</span>
+
+    private void updatePulse() {
+<span class="nc bnc" id="L121" title="All 2 branches missed.">        if (isShowing()) {</span>
+<span class="nc" id="L122">            pulseStartNanos = System.nanoTime();</span>
+<span class="nc" id="L123">            pulseTimer.start();</span>
+        } else {
+<span class="nc" id="L125">            pulseTimer.stop();</span>
+        }
+<span class="nc" id="L127">    }</span>
+
+    /** El texto va centrado abajo; su fuente y su margen crecen con la ventana (con tope). */
+    @Override
+    public void doLayout() {
+<span class="nc" id="L132">        super.doLayout();</span>
+<span class="nc" id="L133">        hintFont = HINT_FONTS.computeIfAbsent(scaled(HINT_FONT_SIZE), size -&gt; new Font(HINT_FONT_FAMILY, Font.PLAIN, size));</span>
+<span class="nc" id="L134">        FontMetrics metrics = getFontMetrics(hintFont);</span>
+        // Incluye la sombra, para que el repintado del parpadeo la cubra.
+<span class="nc" id="L136">        int shadow = scaled(HINT_SHADOW_OFFSET);</span>
+<span class="nc" id="L137">        int width = metrics.stringWidth(HINT_TEXT) + shadow;</span>
+<span class="nc" id="L138">        int height = metrics.getHeight() + shadow;</span>
+<span class="nc" id="L139">        int x = (getWidth() - width) / 2;</span>
+<span class="nc" id="L140">        int y = getHeight() - scaled(HINT_BOTTOM_MARGIN) - height;</span>
+<span class="nc" id="L141">        hintBounds = new Rectangle(x, y, width, height);</span>
+<span class="nc" id="L142">    }</span>
+
+    @Override
+    protected void paintComponent(Graphics g) {
+<span class="nc" id="L146">        super.paintComponent(g);</span>
+<span class="nc bnc" id="L147" title="All 4 branches missed.">        if (hintFont == null || hintBounds.isEmpty()) {</span>
+<span class="nc" id="L148">            return;</span>
+        }
+<span class="nc" id="L150">        Graphics2D g2 = (Graphics2D) g.create();</span>
+<span class="nc" id="L151">        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);</span>
+<span class="nc" id="L152">        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);</span>
+<span class="nc" id="L153">        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, pulseAlpha()));</span>
+
+<span class="nc" id="L155">        g2.setFont(hintFont);</span>
+<span class="nc" id="L156">        FontMetrics metrics = g2.getFontMetrics();</span>
+<span class="nc" id="L157">        int textX = hintBounds.x;</span>
+<span class="nc" id="L158">        int textY = hintBounds.y + metrics.getAscent();</span>
+<span class="nc" id="L159">        int shadow = scaled(HINT_SHADOW_OFFSET);</span>
+<span class="nc" id="L160">        g2.setColor(Theme.TEXT_SHADOW);</span>
+<span class="nc" id="L161">        g2.drawString(HINT_TEXT, textX + shadow, textY + shadow);</span>
+<span class="nc" id="L162">        g2.setColor(Theme.TEXT_ON_DARK);</span>
+<span class="nc" id="L163">        g2.drawString(HINT_TEXT, textX, textY);</span>
+<span class="nc" id="L164">        g2.dispose();</span>
+<span class="nc" id="L165">    }</span>
+
+    /** @return opacidad del parpadeo: sube y baja suavemente entre {@value #PULSE_MIN_ALPHA} y 1 */
+    private float pulseAlpha() {
+<span class="nc" id="L169">        double seconds = (System.nanoTime() - pulseStartNanos) / 1e9;</span>
+<span class="nc" id="L170">        double wave = (Math.cos(2 * Math.PI * seconds / PULSE_PERIOD_SECONDS) + 1) / 2;</span>
+<span class="nc" id="L171">        return (float) (PULSE_MIN_ALPHA + (1 - PULSE_MIN_ALPHA) * wave);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
