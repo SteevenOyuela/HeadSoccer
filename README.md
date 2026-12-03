@@ -1,10 +1,10 @@
 <div align="center">
 
-# ⚽ HEADSOCCER — DOPOSoccer 2026-2
+# ⚽ DOPOSOCCER 2026-2
 
 ### Fútbol de cabezones 1 vs 1 con poderes por país, tienda de personajes e IA con personalidad
 
-<img src="HeadSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_1.jpg" alt="Pantalla de inicio de HeadSoccer" width="720"/>
+<img src="DOPOSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_1.jpg" alt="Pantalla de inicio de DOPOSoccer" width="720"/>
 
 ![Java](https://img.shields.io/badge/Java-25-orange?logo=openjdk&logoColor=white)
 ![Swing](https://img.shields.io/badge/GUI-Java%20Swing-blue)
@@ -18,11 +18,11 @@
 
 ## 📘 Descripción General
 
-**HeadSoccer** es un proyecto académico de la **Escuela Colombiana de Ingeniería Julio Garavito** (curso DOPO, 2026-2) que implementa en **Java + Swing** un juego de fútbol de cabezones **1 vs 1**. Cada jugador elige un **personaje**, un **país** (que le da su **tiro de poder** y un **efecto** sobre el rival), un **estadio**, un **balón** y el **tipo de partido**.
+**DOPOSoccer** es un proyecto académico de la **Escuela Colombiana de Ingeniería Julio Garavito** (curso DOPO, 2026-2) que implementa en **Java + Swing** un juego de fútbol de cabezones **1 vs 1**. Cada jugador elige un **personaje**, un **país** (que le da su **tiro de poder** y un **efecto** sobre el rival), un **estadio**, un **balón** y el **tipo de partido**.
 
-El juego se puede jugar **Jugador vs Jugador** en el mismo teclado o **Jugador vs Máquina** contra cuatro perfiles de inteligencia artificial. Al ganar partidos se obtienen **monedas** para comprar personajes en la **tienda** y **mejorar las estadísticas** del jugador. Además, el partido se puede **guardar en pausa y abrirse después** exactamente donde quedó.
+El juego se puede jugar **Jugador vs Jugador** en el mismo teclado o **Jugador vs Máquina** contra cuatro perfiles de inteligencia artificial. Al ganar partidos se obtienen **monedas** para comprar personajes en la **tienda** y **mejorar las estadísticas** del jugador. Además, el partido se puede **guardar en pausa y abrirse después** exactamente donde quedó, la cancha se juega en **tres resoluciones** y al terminar aparece la pantalla de **resultados** con **revancha** inmediata.
 
-> 📄 Enunciado: `DOPOSoccer 2026-2.pdf` · 🧩 Diagrama UML: `ProyectoFinal(HeadSoccer).asta`
+> 📄 Enunciado: `DOPOSoccer 2026-2.pdf` · 🧩 Diagrama UML: `ProyectoFinal(DOPOSoccer).asta`
 
 ---
 
@@ -50,6 +50,7 @@ El juego se puede jugar **Jugador vs Jugador** en el mismo teclado o **Jugador v
 - ❤️ Las patadas al rival y los tiros de poder **quitan vida**. Si la vida llega a 0 hay **nocaut**: 3 s aturdido.
 - ⏱️ Partidos **por tiempo** (1 a 99 minutos) o **por goles**. Si el tiempo se acaba empatado… ¡**MUERTE SÚBITA**! El siguiente gol gana.
 - 🤖 Contra la máquina, el Jugador 1 puede usar **los dos** juegos de teclas.
+- ⏸️ `P` o `Esc` pausan el partido. 🔇 `M` **silencia todo el juego** (o devuelve el sonido) en cualquier pantalla.
 - 🎵 **Banda sonora:** música en los menús y durante el partido, un efecto al marcar gol y una canción propia de cada personaje al elegirlo.
 
 ---
@@ -61,27 +62,27 @@ El juego se puede jugar **Jugador vs Jugador** en el mismo teclado o **Jugador v
 <th>País</th><th>Tiro</th><th>Daño</th><th>Efecto sobre el rival</th><th>Trayectoria</th>
 </tr>
 <tr>
-<td><img src="HeadSoccer%28VisualStudioCode%29/resources/flagResources/banderaColombia.jpg" width="40"/> Colombia</td>
+<td><img src="DOPOSoccer%28VisualStudioCode%29/resources/flagResources/banderaColombia.jpg" width="40"/> Colombia</td>
 <td>🔻 Encogimiento</td><td>35</td><td>Encogido 4 s</td><td>Globo que cae en picada</td>
 </tr>
 <tr>
-<td><img src="HeadSoccer%28VisualStudioCode%29/resources/flagResources/banderaCoreaDelSur.jpg" width="40"/> Corea del Sur</td>
+<td><img src="DOPOSoccer%28VisualStudioCode%29/resources/flagResources/banderaCoreaDelSur.jpg" width="40"/> Corea del Sur</td>
 <td>💙 Aura Azul</td><td>40</td><td>Empuje 1.5 s hacia su propio arco</td><td>Recto, 900 px/s, sin gravedad</td>
 </tr>
 <tr>
-<td><img src="HeadSoccer%28VisualStudioCode%29/resources/flagResources/banderaCamerun.jpg" width="40"/> Camerún</td>
+<td><img src="DOPOSoccer%28VisualStudioCode%29/resources/flagResources/banderaCamerun.jpg" width="40"/> Camerún</td>
 <td>⚡ Rayo</td><td>60</td><td>Electrocutado 3 s (sin salto, 50 % de velocidad)</td><td>Recto con zigzag</td>
 </tr>
 <tr>
-<td><img src="HeadSoccer%28VisualStudioCode%29/resources/flagResources/banderaNigeria.jpg" width="40"/> Nigeria</td>
+<td><img src="DOPOSoccer%28VisualStudioCode%29/resources/flagResources/banderaNigeria.jpg" width="40"/> Nigeria</td>
 <td>🌪️ Tornado</td><td>40</td><td>Inconsciente 3 s (lanzado al aire)</td><td>Rasante, rebotando bajo</td>
 </tr>
 <tr>
-<td><img src="HeadSoccer%28VisualStudioCode%29/resources/flagResources/banderaEstadosUnidos.jpg" width="40"/> Estados Unidos</td>
-<td>🎭 Ilusión</td><td>30</td><td>Confusión 3 s</td><td>El real va recto + 7 balones falsos en abanico</td>
+<td><img src="DOPOSoccer%28VisualStudioCode%29/resources/flagResources/banderaEstadosUnidos.jpg" width="40"/> Estados Unidos</td>
+<td>🎭 Ilusión</td><td>30</td><td>Confusión 2.5 s</td><td>El real va recto + 7 balones falsos en abanico</td>
 </tr>
 <tr>
-<td><img src="HeadSoccer%28VisualStudioCode%29/resources/flagResources/banderaAlemania.jpg" width="40"/> Alemania</td>
+<td><img src="DOPOSoccer%28VisualStudioCode%29/resources/flagResources/banderaAlemania.jpg" width="40"/> Alemania</td>
 <td>🔥 Bola de Fuego</td><td>45</td><td>Quemado 3 s (−5 de vida por segundo)</td><td>Recto, 1000 px/s, poca gravedad</td>
 </tr>
 </table>
@@ -144,6 +145,22 @@ Cada nivel (1 a 10) da **+10 %** sobre el valor base. El precio empieza en **500
 
 ---
 
+## 🖥️ Resolución de la cancha
+
+En **Detalles del partido**, debajo de *Por tiempo* y *Por goles*, la lista **Resolución** ofrece las tres resoluciones de la cancha: **1024 × 640** (pequeña), **1280 × 800** (mediana) y **1536 × 960** (grande). Al pulsar **PLAY**, la ventana toma ese tamaño y todo (cancha, jugadores, HUD y efectos) se escala sin deformarse. Si una resolución no cabe en la pantalla, la lista lo indica y la ventana se reduce con la misma proporción. La ventana también se puede maximizar o redimensionar a mano.
+
+---
+
+## 🏁 Resultado del partido
+
+Al terminar (por goles, por tiempo, en muerte súbita o por rendición) aparece **MATCH RESULTS**:
+- 🏆 El **ganador en el podio**, en su pose de patada.
+- 📊 El **marcador**, el tipo de partido y el estadio.
+- 🪙 Las **monedas ganadas contándose** hasta su valor, el total del perfil, las victorias y la racha.
+- 🔁 **REPLAY** (o `Enter`): **revancha** con la misma configuración (contra la máquina, el mismo rival). **MENU** (o `Esc`): volver al menú.
+
+---
+
 ## 🗺️ Flujo de pantallas
 
 ```
@@ -151,16 +168,16 @@ Inicio → Registro → Menú principal
                       ├── 🛒 Tienda / 🎒 Inventario / 📈 Mejoras
                       ├── 📂 Abrir partido
                       └── 👥 PvP / 🤖 PvM
-                             → Personaje → País → Jugadores → Estadio → Detalles del partido → ⚽ ¡A jugar!
+                             → Personaje → País → Jugadores → Estadio → Detalles del partido → ⚽ ¡A jugar! → 🏁 Resultados
 ```
 
 <div align="center">
 
 | Registro | Menú principal |
 |:---:|:---:|
-| <img src="HeadSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_1_1.jpg" width="380"/> | <img src="HeadSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_2.jpg" width="380"/> |
+| <img src="DOPOSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_1_1.jpg" width="380"/> | <img src="DOPOSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_2.jpg" width="380"/> |
 | **Selección de personaje** | **Selección de estadio** |
-| <img src="HeadSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_4.jpg" width="380"/> | <img src="HeadSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_5.jpg" width="380"/> |
+| <img src="DOPOSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_4.jpg" width="380"/> | <img src="DOPOSoccer%28VisualStudioCode%29/resources/layerResources/Imagen_Capa_5.jpg" width="380"/> |
 
 </div>
 
@@ -223,14 +240,14 @@ Interfaz en **Java Swing** con `CardLayout`. Ventana **redimensionable** (base 1
 ```
 HeadSoccer/
 ├── 📄 DOPOSoccer 2026-2.pdf            # Enunciado
-├── 🧩 ProyectoFinal(HeadSoccer).asta   # Diagrama UML (Astah)
+├── 🧩 ProyectoFinal(DOPOSoccer).asta   # Diagrama UML (Astah)
 ├── 📚 Retrospectiva/                   # Documentación final (PDF) y sus capturas
 │   ├── DOPOSoccerException.MurilloI-OyuelaM.pdf
 │   ├── DiagramasDeEscenario.MurilloI-OyuelaM.pdf
 │   ├── MiniCiclosDOPOSoocer.MurilloI-OyuelaM.pdf
 │   ├── ResourcesDOPOSoccerException/   # 28 capturas, una por excepción
 │   └── ResourcesDiagramasEscenario/    # 14 capturas del juego por diagrama
-└── 📂 HeadSoccer(VisualStudioCode)/
+└── 📂 DOPOSoccer(VisualStudioCode)/
     ├── src/
     │   ├── domain/          # Lógica, física, poderes, efectos e IA
     │   ├── persistence/     # Archivos de perfiles y partidos
@@ -240,10 +257,12 @@ HeadSoccer/
     │   ├── characterResources/  # 6 poses por personaje
     │   ├── flagResources/       # Banderas
     │   ├── iconsResources/      # Íconos de poderes, estadísticas, moneda y sellos
-    │   └── layerResources/      # Fondos de pantallas y estadios
+    │   ├── layerResources/      # Fondos de pantallas y estadios
+    │   └── Musica/              # Música del lobby y del partido, gol y canción de cada personaje
     ├── lib/                 # JUnit, Hamcrest y JaCoCo
     ├── bin/                 # Clases compiladas
-    └── HeadSoccer.jar
+    ├── DOPOSoccer(25).jar   # Ejecutable para Java 25
+    └── DOPOSoccer(21).jar   # Ejecutable para Java 21
 ```
 
 ---
@@ -251,18 +270,18 @@ HeadSoccer/
 ## ⚙️ Cómo ejecutar el proyecto
 
 ### 📋 Requisitos
-- ☕ **JDK 25** o superior (el `HeadSoccer.jar` y `bin/` están compilados con Java 25).
+- ☕ **JDK 21** o superior para `DOPOSoccer(21).jar`; **JDK 25** o superior para `DOPOSoccer(25).jar` y `bin/` (compilados con Java 25).
 - 🪟 Los comandos de abajo usan `;` como separador del classpath (Windows). En Linux/macOS cambia `;` por `:`.
 
 ### ▶️ Opción rápida: el `.jar`
 ```sh
-cd "HeadSoccer(VisualStudioCode)"
-java -jar HeadSoccer.jar
+cd "DOPOSoccer(VisualStudioCode)"
+java -jar "DOPOSoccer(21).jar"
 ```
 
 ### 🔨 Compilar y ejecutar desde el código
 ```sh
-cd "HeadSoccer(VisualStudioCode)"
+cd "DOPOSoccer(VisualStudioCode)"
 javac -encoding UTF-8 -d bin -cp "lib/*" src/domain/*.java src/persistence/*.java src/presentation/*.java src/test/*.java
 java -cp bin presentation.HeadSoccerGUI
 ```
@@ -276,7 +295,7 @@ java -cp "bin;lib/*" org.junit.runner.JUnitCore test.HeadSoccerCycle1Test test.H
 
 ## 🧪 Pruebas
 
-**18 clases de prueba y 266 pruebas**, todas en verde ✅ (`OK (266 tests)`).
+**18 clases de prueba y 277 pruebas**, todas en verde ✅ (`OK (277 tests)`). Cobertura del dominio: **91 %** de instrucciones y **81 %** de ramas (reporte JaCoCo en `coverage/index.html`).
 
 | Suite | Qué valida |
 |---|---|
@@ -288,7 +307,7 @@ java -cp "bin;lib/*" org.junit.runner.JUnitCore test.HeadSoccerCycle1Test test.H
 | `HeadSoccerEffectTest` | Efectos sobre el rival |
 | `HeadSoccerVisualTest` | Íconos, partículas y descripciones |
 | `HeadSoccerShopTest` | Tienda, inventario y archivo de perfiles |
-| `HeadSoccerMatchSettingsTest` | Configuración del partido |
+| `HeadSoccerMatchSettingsTest` | Configuración del partido, resoluciones y revancha |
 | `HeadSoccerSuddenDeathTest` | Muerte súbita |
 | `HeadSoccerPlayerCollisionTest` | Choque entre jugadores |
 | `HeadSoccerUpgradeTest` | Mejora de estadísticas |
@@ -370,7 +389,7 @@ Proyecto desarrollado por:
 
 ## 📌 Conclusión
 
-**HeadSoccer** combina física de juego, poderes por país, inteligencia artificial y una economía de monedas sobre una arquitectura por capas limpia. Su diseño con fachada, estrategias y repositorios permite crecer (nuevos países, efectos o perfiles de IA) sin modificar el núcleo del juego.
+**DOPOSoccer** combina física de juego, poderes por país, inteligencia artificial y una economía de monedas sobre una arquitectura por capas limpia. Su diseño con fachada, estrategias y repositorios permite crecer (nuevos países, efectos o perfiles de IA) sin modificar el núcleo del juego.
 
 <div align="center">
 

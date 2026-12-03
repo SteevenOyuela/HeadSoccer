@@ -1,0 +1,464 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HeadSoccerGUI.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">HeadSoccerGUI.java</span></div><h1>HeadSoccerGUI.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.DOPOSoccerException;
+import domain.HeadSoccer;
+import domain.Log;
+import domain.Profile;
+import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
+import java.awt.KeyboardFocusManager;
+import java.awt.Rectangle;
+import java.awt.Window;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.File;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
+import persistence.FileMatchRepository;
+import persistence.FileProfileRepository;
+
+/**
+ * Ventana principal. Navega entre pantallas usando CardLayout. Se puede maximizar y
+ * redimensionar (nunca por debajo del tamaño base); cada pantalla se reacomoda en doLayout y el
+ * partido se escala sin deformarse.
+ */
+public class HeadSoccerGUI extends JFrame {
+
+    /** Tamaño de diseño de la ventana (con bordes): todo se ve exactamente así en este tamaño. */
+    public static final int BASE_WIDTH = 1024;
+    public static final int BASE_HEIGHT = 640;
+
+    /**
+     * Archivo de guardado de los perfiles, dentro de la carpeta del proyecto
+     * ({@link ImageLoader#projectFile}), en su propia carpeta de datos.
+     */
+    public static final String PROFILES_FILE = &quot;profilesData/perfiles.dat&quot;;
+
+    /**
+     * Registro de errores para los programadores ({@link Log}), dentro de la carpeta del proyecto
+     * con la misma regla que {@link #PROFILES_FILE}.
+     */
+    public static final String LOG_FILE = &quot;logs/headsoccer.log&quot;;
+
+    /**
+     * Carpeta donde empiezan los diálogos de guardar y abrir partido ({@link MatchFileChooser}),
+     * dentro de la carpeta del proyecto con la misma regla que {@link #PROFILES_FILE}.
+     */
+    public static final String SAVED_MATCHES_DIR = &quot;savedMatches&quot;;
+
+    /** Tecla que silencia o devuelve el sonido en todo el juego. */
+    public static final int MUTE_KEY = KeyEvent.VK_M;
+    static final String MUTED_TEXT = &quot;SONIDO DESACTIVADO  ·  M para activarlo&quot;;
+    static final String UNMUTED_TEXT = &quot;SONIDO ACTIVADO  ·  M para silenciarlo&quot;;
+
+    /** Evita apilar un diálogo de error por cuadro si el mismo fallo se repite en el Timer. */
+    private static volatile boolean showingUnexpectedError;
+
+    public static final String START = &quot;START&quot;;
+    public static final String REGISTER = &quot;REGISTER&quot;;
+    public static final String MENU = &quot;MENU&quot;;
+    public static final String CHARACTER_SELECT = &quot;CHARACTER_SELECT&quot;;
+    public static final String COUNTRY_SELECT = &quot;COUNTRY_SELECT&quot;;
+    public static final String PLAYER_SELECT = &quot;PLAYER_SELECT&quot;;
+    public static final String STADIUM_SELECT = &quot;STADIUM_SELECT&quot;;
+    public static final String MATCH_SETTINGS = &quot;MATCH_SETTINGS&quot;;
+    public static final String MATCH = &quot;MATCH&quot;;
+    public static final String MATCH_RESULT = &quot;MATCH_RESULT&quot;;
+    public static final String SHOP = &quot;SHOP&quot;;
+    public static final String INVENTORY = &quot;INVENTORY&quot;;
+    public static final String UPGRADE = &quot;UPGRADE&quot;;
+
+    private HeadSoccer domain;
+    private CardLayout cardLayout;
+    private JPanel pnlMainContainer;
+    private StartPanel pnlStart;
+    private RegisterPanel pnlRegister;
+    private MenuPanel pnlMenu;
+    private CharacterSelectPanel pnlCharacterSelect;
+    private CountrySelectPanel pnlCountrySelect;
+    private PlayerSelectPanel pnlPlayerSelect;
+    private StadiumSelectPanel pnlStadiumSelect;
+    private MatchSettingsPanel pnlMatchSettings;
+    private MatchPanel pnlMatch;
+    private MatchResultPanel pnlMatchResult;
+    private ShopPanel pnlShop;
+    private InventoryPanel pnlInventory;
+    private UpgradePanel pnlUpgrade;
+<span class="nc" id="L94">    private final ToastLabel muteToast = new ToastLabel();</span>
+    /** true mientras M está presionada, para que la repetición de la tecla no cambie el sonido otra vez. */
+    private boolean muteKeyDown;
+
+    public HeadSoccerGUI() {
+<span class="nc" id="L99">        super(&quot;DOPOSoccer&quot;);</span>
+<span class="nc" id="L100">        prepareElements();</span>
+<span class="nc" id="L101">        prepareActions();</span>
+<span class="nc" id="L102">    }</span>
+
+    public void prepareElements() {
+        // Redimensionable para que funcionen Maximizar/Restaurar y el doble clic en la barra de
+        // título; Windows recuerda solo el tamaño y la posición previos al restaurar.
+<span class="nc" id="L107">        setSize(BASE_WIDTH, BASE_HEIGHT);</span>
+<span class="nc" id="L108">        setMinimumSize(new Dimension(BASE_WIDTH, BASE_HEIGHT));</span>
+<span class="nc" id="L109">        setResizable(true);</span>
+<span class="nc" id="L110">        setLocationRelativeTo(null);</span>
+<span class="nc" id="L111">        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);</span>
+
+<span class="nc" id="L113">        domain = new HeadSoccer();</span>
+        // La imagen de la moneda se usa en el menú, la tienda, el inventario y las mejoras.
+<span class="nc" id="L115">        CoinIcon.preload();</span>
+        // Los sellos de la tienda y el inventario, para que la primera vez no se trabe.
+<span class="nc" id="L117">        StampImage.preloadAll();</span>
+        // Persistencia en archivos: las monedas y los personajes comprados se guardan entre
+        // sesiones, y los partidos se pueden salvar y abrir. El dominio solo conoce las interfaces.
+<span class="nc" id="L120">        domain.useProfileRepository(new FileProfileRepository(ImageLoader.projectFile(PROFILES_FILE).getPath()));</span>
+<span class="nc" id="L121">        domain.useMatchRepository(new FileMatchRepository());</span>
+
+<span class="nc" id="L123">        cardLayout = new CardLayout();</span>
+<span class="nc" id="L124">        pnlMainContainer = new JPanel(cardLayout);</span>
+<span class="nc" id="L125">        pnlStart = new StartPanel(this);</span>
+<span class="nc" id="L126">        pnlRegister = new RegisterPanel(this);</span>
+<span class="nc" id="L127">        pnlMenu = new MenuPanel(this);</span>
+<span class="nc" id="L128">        pnlCharacterSelect = new CharacterSelectPanel(this);</span>
+<span class="nc" id="L129">        pnlCountrySelect = new CountrySelectPanel(this);</span>
+<span class="nc" id="L130">        pnlPlayerSelect = new PlayerSelectPanel(this);</span>
+<span class="nc" id="L131">        pnlStadiumSelect = new StadiumSelectPanel(this);</span>
+<span class="nc" id="L132">        pnlMatchSettings = new MatchSettingsPanel(this);</span>
+<span class="nc" id="L133">        pnlMatch = new MatchPanel(this);</span>
+<span class="nc" id="L134">        pnlMatchResult = new MatchResultPanel(this);</span>
+<span class="nc" id="L135">        pnlShop = new ShopPanel(this);</span>
+<span class="nc" id="L136">        pnlInventory = new InventoryPanel(this);</span>
+<span class="nc" id="L137">        pnlUpgrade = new UpgradePanel(this);</span>
+<span class="nc" id="L138">        pnlMainContainer.add(pnlStart, START);</span>
+<span class="nc" id="L139">        pnlMainContainer.add(pnlRegister, REGISTER);</span>
+<span class="nc" id="L140">        pnlMainContainer.add(pnlMenu, MENU);</span>
+<span class="nc" id="L141">        pnlMainContainer.add(pnlCharacterSelect, CHARACTER_SELECT);</span>
+<span class="nc" id="L142">        pnlMainContainer.add(pnlCountrySelect, COUNTRY_SELECT);</span>
+<span class="nc" id="L143">        pnlMainContainer.add(pnlPlayerSelect, PLAYER_SELECT);</span>
+<span class="nc" id="L144">        pnlMainContainer.add(pnlStadiumSelect, STADIUM_SELECT);</span>
+<span class="nc" id="L145">        pnlMainContainer.add(pnlMatchSettings, MATCH_SETTINGS);</span>
+<span class="nc" id="L146">        pnlMainContainer.add(pnlMatch, MATCH);</span>
+<span class="nc" id="L147">        pnlMainContainer.add(pnlMatchResult, MATCH_RESULT);</span>
+<span class="nc" id="L148">        pnlMainContainer.add(pnlShop, SHOP);</span>
+<span class="nc" id="L149">        pnlMainContainer.add(pnlInventory, INVENTORY);</span>
+<span class="nc" id="L150">        pnlMainContainer.add(pnlUpgrade, UPGRADE);</span>
+<span class="nc" id="L151">        setContentPane(pnlMainContainer);</span>
+
+<span class="nc" id="L153">        showScreen(START);</span>
+<span class="nc" id="L154">    }</span>
+
+    public void prepareActions() {
+<span class="nc" id="L157">        addWindowListener(new WindowAdapter() {</span>
+            @Override
+            public void windowClosing(WindowEvent e) {
+<span class="nc" id="L160">                requestExit();</span>
+<span class="nc" id="L161">            }</span>
+        });
+        // M silencia o devuelve el sonido en cualquier pantalla, salvo mientras se escribe en un
+        // campo de texto (el nombre del registro). Mantenerla presionada cambia una sola vez.
+<span class="nc" id="L165">        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e -&gt; {</span>
+<span class="nc bnc" id="L166" title="All 4 branches missed.">            if (e.getKeyCode() != MUTE_KEY || !isActive()) {</span>
+<span class="nc" id="L167">                return false;</span>
+            }
+<span class="nc bnc" id="L169" title="All 2 branches missed.">            if (e.getID() == KeyEvent.KEY_RELEASED) {</span>
+<span class="nc" id="L170">                muteKeyDown = false;</span>
+<span class="nc bnc" id="L171" title="All 6 branches missed.">            } else if (e.getID() == KeyEvent.KEY_PRESSED &amp;&amp; !muteKeyDown &amp;&amp; e.getModifiersEx() == 0</span>
+<span class="nc bnc" id="L172" title="All 2 branches missed.">                    &amp;&amp; !(e.getComponent() instanceof JTextComponent)) {</span>
+<span class="nc" id="L173">                muteKeyDown = true;</span>
+<span class="nc" id="L174">                toggleMute();</span>
+            }
+<span class="nc" id="L176">            return false;</span>
+        });
+<span class="nc" id="L178">    }</span>
+
+    /** Silencia o devuelve todo el sonido del juego y lo avisa con un letrero arriba al centro. */
+    public void toggleMute() {
+<span class="nc" id="L182">        boolean nowMuted = MusicPlayer.toggleMute();</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">        muteToast.show(getLayeredPane(), nowMuted ? MUTED_TEXT : UNMUTED_TEXT);</span>
+<span class="nc" id="L184">    }</span>
+
+    /** Pide confirmación y, si el usuario acepta, cierra la ventana y termina la aplicación. */
+    public void requestExit() {
+<span class="nc" id="L188">        int option = JOptionPane.showConfirmDialog(this,</span>
+                &quot;¿Desea salir de DOPOSoccer?&quot;, &quot;Salir&quot;,
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+<span class="nc bnc" id="L191" title="All 2 branches missed.">        if (option == JOptionPane.YES_OPTION) {</span>
+<span class="nc" id="L192">            dispose();</span>
+<span class="nc" id="L193">            Log.close();</span>
+<span class="nc" id="L194">            System.exit(0);</span>
+        }
+<span class="nc" id="L196">    }</span>
+
+    public void showScreen(String screenName) {
+<span class="nc" id="L199">        cardLayout.show(pnlMainContainer, screenName);</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">        if (MATCH.equals(screenName)) {</span>
+<span class="nc" id="L201">            MusicPlayer.enterMatch();</span>
+        } else {
+<span class="nc" id="L203">            MusicPlayer.enterLobby();</span>
+        }
+<span class="nc" id="L205">    }</span>
+
+    /** Muestra el registro del usuario (segunda pantalla, después de la portada). */
+    public void showRegister() {
+<span class="nc" id="L209">        showScreen(REGISTER);</span>
+<span class="nc" id="L210">        pnlRegister.prepareRegistration();</span>
+<span class="nc" id="L211">    }</span>
+
+    /**
+     * Muestra la selección de personaje (turno del Jugador 1) con la modalidad elegida en el menú
+     * (su botón). El tipo de partido se elige al final, en los detalles del partido.
+     */
+    public void showCharacterSelect(String modality) {
+<span class="nc" id="L218">        pnlCharacterSelect.prepareSelection(modality);</span>
+<span class="nc" id="L219">        showScreen(CHARACTER_SELECT);</span>
+<span class="nc" id="L220">    }</span>
+
+    /**
+     * Muestra la tienda con las monedas y las compras actuales del perfil.
+     * @param returnScreen pantalla a la que vuelve su botón &quot;Volver&quot;: {@link #MENU},
+     *        {@link #INVENTORY} si se abrió desde el inventario, {@link #CHARACTER_SELECT} si se
+     *        abrió desde el espacio &quot;+ Tienda&quot; de la selección, o {@link #UPGRADE} si se abrió
+     *        desde las mejoras
+     */
+    public void showShop(String returnScreen) {
+<span class="nc" id="L230">        pnlShop.prepareShop(returnScreen);</span>
+<span class="nc" id="L231">        showScreen(SHOP);</span>
+<span class="nc" id="L232">    }</span>
+
+    /**
+     * Muestra la mejora de estadísticas con las monedas y los niveles actuales del perfil.
+     * @param returnScreen pantalla a la que vuelve RETURN: {@link #MENU} o {@link #PLAYER_SELECT}
+     *        (que conserva lo elegido)
+     */
+    public void showUpgrade(String returnScreen) {
+<span class="nc" id="L240">        pnlUpgrade.prepareUpgrades(returnScreen);</span>
+<span class="nc" id="L241">        showScreen(UPGRADE);</span>
+<span class="nc" id="L242">    }</span>
+
+    /** Vuelve de la tienda a las mejoras, con las monedas al día y el mismo destino de RETURN. */
+    public void resumeUpgrade() {
+<span class="nc" id="L246">        pnlUpgrade.refreshState();</span>
+<span class="nc" id="L247">        showScreen(UPGRADE);</span>
+<span class="nc" id="L248">    }</span>
+
+    /** Muestra el inventario con los personajes actuales del perfil. */
+    public void showInventory() {
+<span class="nc" id="L252">        pnlInventory.prepareInventory();</span>
+<span class="nc" id="L253">        showScreen(INVENTORY);</span>
+<span class="nc" id="L254">    }</span>
+
+    /**
+     * Vuelve de la tienda a la selección de personaje en el mismo turno y con lo ya elegido,
+     * mostrando los personajes recién comprados.
+     */
+    public void resumeCharacterSelect() {
+<span class="nc" id="L261">        pnlCharacterSelect.resumeCurrentTurn();</span>
+<span class="nc" id="L262">        showScreen(CHARACTER_SELECT);</span>
+<span class="nc" id="L263">    }</span>
+
+    /** Vuelve de la selección de país al último turno de la selección de personaje. */
+    public void backToCharacterSelect() {
+<span class="nc" id="L267">        pnlCharacterSelect.resumeLastTurn();</span>
+<span class="nc" id="L268">        showScreen(CHARACTER_SELECT);</span>
+<span class="nc" id="L269">    }</span>
+
+    /**
+     * Muestra la selección de país (turno del Jugador 1) con la modalidad del menú y los
+     * personajes elegidos.
+     * @param player2CharacterId id del personaje del Jugador 2; null contra la máquina
+     */
+    public void showCountrySelect(String modality, String player1CharacterId, String player2CharacterId) {
+<span class="nc" id="L277">        pnlCountrySelect.prepareSelection(modality, player1CharacterId, player2CharacterId);</span>
+<span class="nc" id="L278">        showScreen(COUNTRY_SELECT);</span>
+<span class="nc" id="L279">    }</span>
+
+    /** Vuelve de la selección de jugadores al último turno de la selección de país. */
+    public void backToCountrySelect() {
+<span class="nc" id="L283">        pnlCountrySelect.resumeLastTurn();</span>
+<span class="nc" id="L284">        showScreen(COUNTRY_SELECT);</span>
+<span class="nc" id="L285">    }</span>
+
+    /**
+     * Muestra la selección de jugadores con la modalidad del menú, los personajes y los países
+     * elegidos.
+     * @param player1CharacterId id del dominio del personaje del Jugador 1
+     * @param player2CharacterId id del dominio del personaje del Jugador 2; null contra la máquina
+     * @param player2Country     país del Jugador 2; null contra la máquina (lo sortea el dominio)
+     */
+    public void showPlayerSelect(String modality, String player1CharacterId, String player2CharacterId,
+            String player1Country, String player2Country) {
+<span class="nc" id="L296">        showScreen(PLAYER_SELECT);</span>
+<span class="nc" id="L297">        pnlPlayerSelect.prepareSelection(modality, player1CharacterId, player2CharacterId,</span>
+                player1Country, player2Country);
+<span class="nc" id="L299">    }</span>
+
+    /** Vuelve de la selección de estadio a la de jugadores, conservando lo que ya se eligió. */
+    public void backToPlayerSelect() {
+<span class="nc" id="L303">        showScreen(PLAYER_SELECT);</span>
+<span class="nc" id="L304">        pnlPlayerSelect.resumeSelection();</span>
+<span class="nc" id="L305">    }</span>
+
+    /** Muestra la selección de estadio con la configuración reunida en la selección de jugadores. */
+    public void showStadiumSelect(MatchSetup setup) {
+<span class="nc" id="L309">        pnlStadiumSelect.prepareSelection(setup);</span>
+<span class="nc" id="L310">        showScreen(STADIUM_SELECT);</span>
+<span class="nc" id="L311">    }</span>
+
+    /** Muestra los detalles del partido (balón, duración o goles) con el estadio ya elegido. */
+    public void showMatchSettings(MatchSetup setup) {
+<span class="nc" id="L315">        pnlMatchSettings.prepareSettings(setup);</span>
+<span class="nc" id="L316">        showScreen(MATCH_SETTINGS);</span>
+<span class="nc" id="L317">    }</span>
+
+    /** Vuelve de los detalles del partido a la selección de estadio, conservando lo elegido. */
+    public void backToStadiumSelect() {
+<span class="nc" id="L321">        showScreen(STADIUM_SELECT);</span>
+<span class="nc" id="L322">    }</span>
+
+    /**
+     * Pone la ventana en la resolución de la cancha elegida (sin maximizar y centrada). Si la
+     * pantalla es más pequeña, la ventana queda del tamaño que quepa ({@link FieldResolution#fittedTo}).
+     */
+    public void applyResolution(FieldResolution resolution) {
+<span class="nc" id="L329">        Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();</span>
+<span class="nc" id="L330">        Dimension size = resolution.fittedTo(usable.width, usable.height);</span>
+<span class="nc bnc" id="L331" title="All 2 branches missed.">        boolean maximized = (getExtendedState() &amp; MAXIMIZED_BOTH) != 0;</span>
+<span class="nc bnc" id="L332" title="All 6 branches missed.">        if (!maximized &amp;&amp; getWidth() == size.width &amp;&amp; getHeight() == size.height) {</span>
+<span class="nc" id="L333">            return;</span>
+        }
+<span class="nc" id="L335">        setExtendedState(NORMAL);</span>
+<span class="nc" id="L336">        setSize(size);</span>
+<span class="nc" id="L337">        setLocationRelativeTo(null);</span>
+<span class="nc" id="L338">        validate();</span>
+<span class="nc" id="L339">    }</span>
+
+    /** Detiene el bucle de juego si está activo (por ejemplo, al volver al menú). */
+    public void stopMatchLoop() {
+<span class="nc" id="L343">        pnlMatch.stopMatchLoop();</span>
+<span class="nc" id="L344">    }</span>
+
+    /**
+     * Muestra el partido actual del dominio (recién creado o recién abierto de un archivo) y
+     * arranca el bucle.
+     */
+    public void showMatch() {
+<span class="nc" id="L351">        refresh();</span>
+<span class="nc" id="L352">        showScreen(MATCH);</span>
+<span class="nc" id="L353">        pnlMatch.startMatchLoop();</span>
+<span class="nc" id="L354">    }</span>
+
+    /**
+     * Abre un partido guardado (desde el menú o desde la pausa del partido): elige el archivo,
+     * confirma si se va a perder un partido en curso y, si el dominio lo acepta, muestra el
+     * partido EN PAUSA, reconstruido con lo que diga la fachada (personajes, estadio, balón,
+     * nombres y HUD). Si el dominio lo rechaza, muestra su mensaje y no cambia de pantalla.
+     * @param parent componente sobre el que se centran los diálogos
+     */
+    public void openSavedMatch(Component parent) {
+<span class="nc" id="L364">        File file = MatchFileChooser.chooseOpenFile(parent);</span>
+<span class="nc bnc" id="L365" title="All 2 branches missed.">        if (file == null) {</span>
+<span class="nc" id="L366">            return;</span>
+        }
+<span class="nc bnc" id="L368" title="All 4 branches missed.">        if (domain.getCurrentMatch() != null &amp;&amp; !domain.isMatchOver()) {</span>
+<span class="nc" id="L369">            int option = JOptionPane.showConfirmDialog(parent,</span>
+                    &quot;Se perderá el partido actual. ¿Abrir el archivo?&quot;, &quot;Abrir partido&quot;,
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+<span class="nc bnc" id="L372" title="All 2 branches missed.">            if (option != JOptionPane.YES_OPTION) {</span>
+<span class="nc" id="L373">                return;</span>
+            }
+        }
+        try {
+<span class="nc" id="L377">            domain.openMatch(file.getPath());</span>
+<span class="nc" id="L378">        } catch (DOPOSoccerException e) {</span>
+<span class="nc" id="L379">            JOptionPane.showMessageDialog(parent, e.getMessage(), &quot;Abrir partido&quot;, JOptionPane.WARNING_MESSAGE);</span>
+<span class="nc" id="L380">            return;</span>
+<span class="nc" id="L381">        }</span>
+<span class="nc" id="L382">        showMatch();</span>
+<span class="nc" id="L383">    }</span>
+
+    /**
+     * Al terminar un partido (por el marcador, el reloj o una rendición): muestra el resultado
+     * con el ganador, el marcador y las monedas ganadas, ya pagadas en el perfil.
+     */
+    public void showMatchResult() {
+<span class="nc" id="L390">        stopMatchLoop();</span>
+<span class="nc" id="L391">        refresh();</span>
+<span class="nc" id="L392">        pnlMatchResult.prepareResult();</span>
+<span class="nc" id="L393">        showScreen(MATCH_RESULT);</span>
+<span class="nc" id="L394">    }</span>
+
+    /** Al terminar un partido: vuelve al menú con las monedas y victorias del perfil ya actualizadas. */
+    public void returnToMenuAfterMatch() {
+<span class="nc" id="L398">        stopMatchLoop();</span>
+<span class="nc" id="L399">        refresh();</span>
+<span class="nc" id="L400">        showScreen(MENU);</span>
+<span class="nc" id="L401">    }</span>
+
+    /** Actualiza las vistas con el estado actual del dominio. */
+    public void refresh() {
+<span class="nc" id="L405">        Profile profile = domain.getActiveProfile();</span>
+<span class="nc" id="L406">        pnlMenu.updateProfileHeader(profile.getUsername(), profile.getCoins(), profile.getWins(),</span>
+<span class="nc" id="L407">                profile.getWinStreak());</span>
+<span class="nc" id="L408">        pnlMatch.updateHUD();</span>
+<span class="nc" id="L409">        pnlMatch.repaint();</span>
+<span class="nc" id="L410">    }</span>
+
+    /**
+     * @return tamaño del área de contenido cuando la ventana mide {@link #BASE_WIDTH} ×
+     *         {@link #BASE_HEIGHT}, es decir, sin los bordes de la ventana que contiene a
+     *         {@code component}. Las pantallas lo usan como tamaño lógico de su diseño.
+     */
+    public static Dimension baseContentSize(Component component) {
+<span class="nc" id="L418">        Window window = SwingUtilities.getWindowAncestor(component);</span>
+<span class="nc bnc" id="L419" title="All 2 branches missed.">        Insets insets = window != null ? window.getInsets() : new Insets(0, 0, 0, 0);</span>
+<span class="nc" id="L420">        return new Dimension(BASE_WIDTH - insets.left - insets.right, BASE_HEIGHT - insets.top - insets.bottom);</span>
+    }
+
+    public HeadSoccer getDomain() {
+<span class="nc" id="L424">        return domain;</span>
+    }
+
+    /**
+     * Manejador de las excepciones que nadie atrapó, en cualquier hilo (incluidos el de Swing y el
+     * Timer del partido, que corre en él): deja el detalle en el log y muestra al usuario solo
+     * {@link DOPOSoccerException#UNEXPECTED_ERROR}.
+     */
+    private static void handleUncaught(Thread thread, Throwable error) {
+<span class="nc" id="L433">        Log.record(&quot;Error inesperado (hilo &quot; + thread.getName() + &quot;)&quot;, error);</span>
+<span class="nc bnc" id="L434" title="All 2 branches missed.">        if (showingUnexpectedError) {</span>
+<span class="nc" id="L435">            return;</span>
+        }
+<span class="nc" id="L437">        showingUnexpectedError = true;</span>
+<span class="nc" id="L438">        Runnable dialog = () -&gt; {</span>
+            try {
+<span class="nc" id="L440">                JOptionPane.showMessageDialog(null, DOPOSoccerException.UNEXPECTED_ERROR, &quot;Error&quot;,</span>
+                        JOptionPane.ERROR_MESSAGE);
+            } finally {
+<span class="nc" id="L443">                showingUnexpectedError = false;</span>
+            }
+<span class="nc" id="L445">        };</span>
+<span class="nc bnc" id="L446" title="All 2 branches missed.">        if (SwingUtilities.isEventDispatchThread()) {</span>
+<span class="nc" id="L447">            dialog.run();</span>
+        } else {
+<span class="nc" id="L449">            SwingUtilities.invokeLater(dialog);</span>
+        }
+<span class="nc" id="L451">    }</span>
+
+    public static void main(String[] args) {
+        // Antes que todo lo demás, para que quede registrado cualquier fallo del arranque.
+<span class="nc" id="L455">        Log.useLogFile(ImageLoader.projectFile(LOG_FILE).getPath());</span>
+<span class="nc" id="L456">        Thread.setDefaultUncaughtExceptionHandler(HeadSoccerGUI::handleUncaught);</span>
+<span class="nc" id="L457">        SwingUtilities.invokeLater(() -&gt; {</span>
+<span class="nc" id="L458">            HeadSoccerGUI gui = new HeadSoccerGUI();</span>
+<span class="nc" id="L459">            gui.refresh();</span>
+<span class="nc" id="L460">            gui.setVisible(true);</span>
+<span class="nc" id="L461">        });</span>
+<span class="nc" id="L462">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

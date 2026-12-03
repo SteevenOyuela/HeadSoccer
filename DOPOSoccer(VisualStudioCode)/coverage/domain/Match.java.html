@@ -1,0 +1,700 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Match.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">domain</a> &gt; <span class="el_source">Match.java</span></div><h1>Match.java</h1><pre class="source lang-java linenums">package domain;
+
+import java.awt.Rectangle;
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Partido en curso: estado, estadio, marcador, reloj y los dos jugadores.
+ */
+public class Match implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final int NO_INICIADA = 0;
+    public static final int EN_JUEGO = 1;
+    public static final int PAUSADA = 2;
+    public static final int FINALIZADA = 3;
+
+    /** Aceleración de la gravedad en px/s². */
+    public static final float GRAVITY = 1200.0f;
+    /** Espacio mínimo (px) entre dos jugadores que chocan de lado: quedan nariz contra nariz. */
+    public static final float MIN_PLAYER_GAP = 2.0f;
+    /** Rapidez (px/s) con que un jugador apoyado en la cabeza del rival se resbala hacia su lado. */
+    public static final float HEAD_SLIDE_SPEED = 240.0f;
+    /** Distancia entre cada jugador y el borde interior de su portería al iniciar. */
+    public static final int SPAWN_OFFSET = 120;
+
+    /** Tipos de partido: gana quien más anote en el tiempo, o el primero en llegar a la meta de goles. */
+    public static final String BY_TIME = &quot;Por Tiempo&quot;;
+    public static final String BY_GOALS = &quot;Por Goles&quot;;
+
+    /** Ganador de un partido empatado (o aún sin terminar). */
+    public static final int NO_WINNER = 0;
+    /** Tipos de golpe que registra {@link #recordHit} (para que la interfaz muestre el daño). */
+    public static final String HIT_KICK = &quot;Patada&quot;;
+    public static final String HIT_POWER_SHOT = &quot;Tiro de poder&quot;;
+    public static final String HIT_BURN = &quot;Quemadura&quot;;
+    /** Altura (desde el borde superior de la cancha) desde la que cae el balón en cada saque. */
+    public static final int BALL_DROP_HEIGHT = 60;
+    /** Segundos que se muestran el aviso de gol y el destello de la explosión. */
+    public static final float GOAL_CELEBRATION_TIME = 1.0f;
+    public static final float EXPLOSION_FLASH_TIME = 0.5f;
+    /** Segundos que se muestra el aviso de muerte súbita (el juego queda quieto mientras tanto). */
+    public static final float SUDDEN_DEATH_ANNOUNCE_TIME = 1.5f;
+    /** En Jugador vs Máquina, la máquina es el jugador 2 (juega a la derecha). */
+    public static final int MACHINE_PLAYER_ID = 2;
+
+    /**
+     * Único lugar que decide el lado de cada jugador: el J1 (usuario registrado) juega a la
+     * IZQUIERDA, defiende el arco izquierdo y ataca el derecho; el J2 (o la máquina), al revés.
+     * Todo lo que depende del lado (saque, mirada inicial, gol, empuje, IA, teclas y HUD) lo usa;
+     * para cambiar los lados basta con cambiar esta línea.
+     * @param playerId 1 o 2
+     * @return true si el jugador juega en la mitad izquierda
+     */
+    public static boolean isLeftSide(int playerId) {
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        return playerId == 1;</span>
+    }
+
+    /**
+     * @param playerId 1 o 2
+     * @return +1 si el jugador ataca hacia la derecha (+x, juega a la izquierda), −1 si ataca hacia
+     *         la izquierda
+     */
+    public static int attackDirection(int playerId) {
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        return isLeftSide(playerId) ? 1 : -1;</span>
+    }
+
+    /** @return el id del rival (1 ↔ 2) */
+    public static int rivalId(int playerId) {
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        return playerId == 1 ? 2 : 1;</span>
+    }
+
+    /**
+     * Identificador único del partido (UUID en texto). Viaja en el archivo de guardado: el perfil
+     * recuerda los ids ya pagados, así abrir dos veces el mismo partido no paga dos veces.
+     */
+    private final String id;
+    private int estado;
+    private boolean isGameOver;
+    private String modality;
+    private String aiProfile;
+    /** Cerebro de la máquina según su perfil; null entre dos jugadores. */
+    private MachineBrain machineBrain;
+    private String matchType;
+    /** Minutos de juego (partido por tiempo) o goles para ganar (partido por goles). */
+    private int targetValue;
+    private Stadium stadium;
+    private ScoreBoard scoreBoard;
+    private Timer timer;
+    private Player player1;
+    private Player player2;
+    /** 1 o 2 cuando el partido termina con ganador; {@link #NO_WINNER} si empata o sigue en juego. */
+    private int winnerId;
+    private Ball ball;
+    private float goalCelebrationRemaining;
+    /**
+     * Muerte súbita: un partido por tiempo que llegó a 0 empatado sigue hasta el siguiente gol,
+     * que lo gana. El reloj ya no avanza.
+     */
+    private boolean suddenDeath;
+    private float suddenDeathAnnounceRemaining;
+    private int lastScorerId;
+    /** Último golpe que hizo daño: contador (sube con cada golpe), golpeado, daño y tipo. */
+    private int lastHitSequence;
+    private int lastHitTargetId;
+    private int lastHitDamage;
+    private String lastHitKind;
+    private float explosionFlashRemaining;
+    private float explosionX;
+    private float explosionY;
+    /** Balones falsos de Ilusión que están en la cancha. */
+<span class="fc" id="L116">    private final List&lt;DecoyBall&gt; decoyBalls = new ArrayList&lt;&gt;();</span>
+
+    /**
+     * @param aiProfile   perfil de la máquina (solo en Jugador vs Máquina; puede ser null)
+     * @param matchType   {@link #BY_TIME} o {@link #BY_GOALS}
+     * @param targetValue minutos de juego o goles para ganar, según el tipo
+     */
+    public Match(String modality, String aiProfile, String matchType, int targetValue, Stadium stadium,
+            Character character1, Character character2) {
+<span class="fc" id="L125">        this(modality, aiProfile, matchType, targetValue, stadium, character1, character2, new Soccer());</span>
+<span class="fc" id="L126">    }</span>
+
+    /**
+     * @param ball balón del partido ({@link Soccer}, {@link Basket} o {@link Bomb})
+     */
+    public Match(String modality, String aiProfile, String matchType, int targetValue, Stadium stadium,
+<span class="fc" id="L132">            Character character1, Character character2, Ball ball) {</span>
+<span class="fc" id="L133">        this.id = UUID.randomUUID().toString();</span>
+<span class="fc" id="L134">        this.ball = ball;</span>
+<span class="fc" id="L135">        this.modality = modality;</span>
+<span class="fc" id="L136">        this.aiProfile = aiProfile;</span>
+<span class="fc" id="L137">        this.matchType = matchType;</span>
+<span class="fc" id="L138">        this.targetValue = targetValue;</span>
+<span class="fc" id="L139">        this.stadium = stadium;</span>
+<span class="fc" id="L140">        this.scoreBoard = new ScoreBoard();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        this.timer = BY_TIME.equals(matchType) ? new Timer(targetValue * 60) : new Timer();</span>
+<span class="fc" id="L142">        this.estado = NO_INICIADA;</span>
+<span class="fc" id="L143">        this.isGameOver = false;</span>
+<span class="fc" id="L144">        this.player1 = new Player(1, character1, 0, 0);</span>
+<span class="fc" id="L145">        this.player2 = new Player(2, character2, 0, 0);</span>
+<span class="fc" id="L146">    }</span>
+
+    /** Pone el partido en juego con marcador 0 - 0, el reloj al inicio y cada jugador en su lado. */
+    public void startMatch() {
+<span class="fc" id="L150">        scoreBoard.resetScore();</span>
+<span class="fc" id="L151">        timer.reset();</span>
+<span class="fc" id="L152">        kickoff();</span>
+<span class="fc" id="L153">        goalCelebrationRemaining = 0;</span>
+<span class="fc" id="L154">        suddenDeath = false;</span>
+<span class="fc" id="L155">        suddenDeathAnnounceRemaining = 0;</span>
+<span class="fc" id="L156">        explosionFlashRemaining = 0;</span>
+<span class="fc" id="L157">        isGameOver = false;</span>
+<span class="fc" id="L158">        winnerId = NO_WINNER;</span>
+<span class="fc" id="L159">        estado = EN_JUEGO;</span>
+<span class="fc" id="L160">    }</span>
+
+    /** Saque: jugadores en su lado y el balón quieto sobre el centro de la cancha, listo para caer. */
+    public void kickoff() {
+<span class="fc" id="L164">        resetPlayers();</span>
+<span class="fc" id="L165">        resetBall();</span>
+<span class="fc" id="L166">    }</span>
+
+    /**
+     * Pone el balón sobre el centro de la cancha (cae por la gravedad), sin marca de tiro de poder.
+     * Los balones falsos de Ilusión desaparecen.
+     */
+    public void resetBall() {
+<span class="fc" id="L173">        Rectangle field = stadium.getLimitesCancha();</span>
+<span class="fc" id="L174">        ball.resetPosition((float) field.getCenterX(), field.y + BALL_DROP_HEIGHT);</span>
+<span class="fc" id="L175">        decoyBalls.clear();</span>
+<span class="fc" id="L176">    }</span>
+
+    /**
+     * Ubica a cada jugador en su mitad ({@link #isLeftSide}), apoyado en el suelo, frente a su
+     * portería y mirando hacia el centro: el jugador 1 (el usuario registrado) a la izquierda y el
+     * jugador 2 a la derecha.
+     */
+    public void resetPlayers() {
+<span class="fc" id="L184">        Rectangle field = stadium.getLimitesCancha();</span>
+<span class="fc" id="L185">        float groundY = field.y + field.height;</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        for (Player player : new Player[] { player1, player2 }) {</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">            float x = isLeftSide(player.getPlayerId())</span>
+<span class="fc" id="L188">                    ? field.x + Stadium.GOAL_WIDTH + SPAWN_OFFSET</span>
+<span class="fc" id="L189">                    : field.x + field.width - Stadium.GOAL_WIDTH - SPAWN_OFFSET - player.getWidth();</span>
+<span class="fc" id="L190">            player.resetPosition(x, groundY - player.getHeight());</span>
+        }
+<span class="fc" id="L192">    }</span>
+
+    /** Pausa el partido en juego: el reloj, los jugadores y el balón se congelan. */
+    public void pauseMatch() {
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        if (estado == EN_JUEGO) {</span>
+<span class="fc" id="L197">            estado = PAUSADA;</span>
+        }
+<span class="fc" id="L199">    }</span>
+
+    /** Reanuda un partido en pausa justo donde quedó. */
+    public void resumeMatch() {
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">        if (estado == PAUSADA) {</span>
+<span class="fc" id="L204">            estado = EN_JUEGO;</span>
+        }
+<span class="fc" id="L206">    }</span>
+
+    /** Pausa el partido si está en juego o lo reanuda si está en pausa; terminado, no hace nada. */
+    public void togglePause() {
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (estado == PAUSADA) {</span>
+<span class="fc" id="L211">            resumeMatch();</span>
+        } else {
+<span class="fc" id="L213">            pauseMatch();</span>
+        }
+<span class="fc" id="L215">    }</span>
+
+    public boolean isPaused() {
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        return estado == PAUSADA;</span>
+    }
+
+    /**
+     * Avanza la simulación física de ambos jugadores; no hace nada si el partido no está en juego
+     * (sin iniciar, en pausa o terminado). Durante la celebración de un gol el juego queda quieto
+     * (también el reloj) y, al terminar, sigue desde el saque.
+     * @param dt segundos transcurridos desde el paso anterior
+     */
+    public void updateLogic(float dt) {
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        if (estado != EN_JUEGO) {</span>
+<span class="fc" id="L229">            return;</span>
+        }
+<span class="fc" id="L231">        Rectangle field = stadium.getLimitesCancha();</span>
+<span class="fc" id="L232">        float groundY = field.y + field.height;</span>
+<span class="fc" id="L233">        explosionFlashRemaining = Math.max(0, explosionFlashRemaining - dt);</span>
+<span class="fc bfc" id="L234" title="All 2 branches covered.">        if (goalCelebrationRemaining &gt; 0) {</span>
+<span class="fc" id="L235">            goalCelebrationRemaining = Math.max(0, goalCelebrationRemaining - dt);</span>
+<span class="fc" id="L236">            return;</span>
+        }
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        if (suddenDeathAnnounceRemaining &gt; 0) {</span>
+<span class="fc" id="L239">            suddenDeathAnnounceRemaining = Math.max(0, suddenDeathAnnounceRemaining - dt);</span>
+<span class="fc" id="L240">            return;</span>
+        }
+        // La máquina decide antes de la física: sus órdenes se aplican en este mismo cuadro, como
+        // las teclas que la interfaz aplica antes de avanzar la lógica.
+<span class="fc bfc" id="L244" title="All 2 branches covered.">        if (machineBrain != null) {</span>
+<span class="fc" id="L245">            machineBrain.update(this, dt);</span>
+        }
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (Player player : new Player[] { player1, player2 }) {</span>
+<span class="fc" id="L248">            player.getCharacter().updateTimers(dt);</span>
+<span class="fc" id="L249">            player.updatePhysics(dt, GRAVITY, groundY, field.x, field.x + field.width);</span>
+<span class="fc" id="L250">            player.applyFriction(stadium.getFriccionSuelo());</span>
+            // La barra de poder carga solo en juego (no en pausa ni en la celebración del gol),
+            // también si el jugador está aturdido. Los efectos avanzan en el mismo bloque.
+<span class="fc" id="L253">            player.chargePower(dt);</span>
+<span class="fc" id="L254">            player.updateEffect(dt, this);</span>
+        }
+<span class="fc" id="L256">        separatePlayers(dt, field);</span>
+<span class="fc" id="L257">        updateBall(dt, field, groundY);</span>
+<span class="fc" id="L258">        updateDecoyBalls(dt, field);</span>
+<span class="fc bfc" id="L259" title="All 4 branches covered.">        if (isTimeMatch() &amp;&amp; !suddenDeath) {</span>
+<span class="fc" id="L260">            timer.tick(dt);</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            if (timer.isTimeUp()) {</span>
+<span class="fc" id="L262">                endRegularTime();</span>
+            }
+        }
+<span class="fc" id="L265">    }</span>
+
+    /**
+     * Los jugadores son sólidos entre sí: nunca se atraviesan ni se enciman.
+     * &lt;ul&gt;
+     * &lt;li&gt;De lado: se separan en x (mitad cada uno; si uno está contra el borde, el otro se mueve
+     * todo) hasta quedar a {@link #MIN_PLAYER_GAP} y se anula la velocidad con que se acercaban.
+     * Así quedan &quot;nariz contra nariz&quot;.&lt;/li&gt;
+     * &lt;li&gt;Desde arriba: si uno cae sobre la cabeza del otro, queda apoyado en ella (sin poder
+     * saltar desde ahí) y se resbala hacia su lado a {@link #HEAD_SLIDE_SPEED}. Así, la única
+     * forma de pasar al otro lado es saltándolo.&lt;/li&gt;
+     * &lt;/ul&gt;
+     */
+    private void separatePlayers(float dt, Rectangle field) {
+        // Con los centros iguales, queda a la izquierda el que juega a la izquierda (isLeftSide).
+<span class="fc" id="L280">        float c1 = centerX(player1);</span>
+<span class="fc" id="L281">        float c2 = centerX(player2);</span>
+<span class="pc bpc" id="L282" title="3 of 6 branches missed.">        Player left = c1 &lt; c2 || (c1 == c2 &amp;&amp; isLeftSide(1)) ? player1 : player2;</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        Player right = left == player1 ? player2 : player1;</span>
+<span class="fc" id="L284">        float overlapY = Math.min(left.getPosY() + left.getHeight(), right.getPosY() + right.getHeight())</span>
+<span class="fc" id="L285">                - Math.max(left.getPosY(), right.getPosY());</span>
+<span class="fc" id="L286">        float overlapX = left.getPosX() + left.getWidth() + MIN_PLAYER_GAP - right.getPosX();</span>
+<span class="fc bfc" id="L287" title="All 4 branches covered.">        if (overlapX &lt;= 0 || overlapY &lt;= 0) {</span>
+<span class="fc" id="L288">            return;</span>
+        }
+<span class="fc" id="L290">        float minX = field.x;</span>
+<span class="fc" id="L291">        float maxX = field.x + field.width;</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        Player upper = left.getPosY() &lt;= right.getPosY() ? left : right;</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        Player lower = upper == left ? right : left;</span>
+<span class="fc" id="L294">        float bodyOverlapX = overlapX - MIN_PLAYER_GAP;</span>
+<span class="pc bpc" id="L295" title="1 of 6 branches missed.">        if (bodyOverlapX &gt; 0 &amp;&amp; overlapY &lt; bodyOverlapX &amp;&amp; upper.getVelocityY() &gt;= 0</span>
+<span class="pc bpc" id="L296" title="1 of 2 branches missed.">                &amp;&amp; upper.getPosY() &lt; lower.getPosY()) {</span>
+<span class="fc" id="L297">            upper.restOn(lower.getPosY());</span>
+<span class="pc bpc" id="L298" title="1 of 2 branches missed.">            upper.shiftX((upper == left ? -1 : 1) * HEAD_SLIDE_SPEED * dt, minX, maxX);</span>
+<span class="fc" id="L299">            return;</span>
+        }
+<span class="fc" id="L301">        float movedLeft = -left.shiftX(-overlapX / 2, minX, maxX);</span>
+<span class="fc" id="L302">        float movedRight = right.shiftX(overlapX - movedLeft, minX, maxX);</span>
+<span class="fc" id="L303">        float missing = overlapX - movedLeft - movedRight;</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">        if (missing &gt; 0) {</span>
+<span class="fc" id="L305">            left.shiftX(-missing, minX, maxX);</span>
+        }
+<span class="fc" id="L307">        left.stopMovingToward(1);</span>
+<span class="fc" id="L308">        right.stopMovingToward(-1);</span>
+<span class="fc" id="L309">    }</span>
+
+    /**
+     * Se acabó el tiempo: si alguien va ganando, el partido termina; si van empatados, empieza la
+     * muerte súbita con su aviso y un saque desde el centro (como después de un gol).
+     */
+    private void endRegularTime() {
+<span class="fc" id="L316">        int leader = leaderId();</span>
+<span class="fc bfc" id="L317" title="All 2 branches covered.">        if (leader != NO_WINNER) {</span>
+<span class="fc" id="L318">            finish(leader);</span>
+<span class="fc" id="L319">            return;</span>
+        }
+<span class="fc" id="L321">        suddenDeath = true;</span>
+<span class="fc" id="L322">        suddenDeathAnnounceRemaining = SUDDEN_DEATH_ANNOUNCE_TIME;</span>
+<span class="fc" id="L323">        ball.clearPowerShot();</span>
+<span class="fc" id="L324">        kickoff();</span>
+<span class="fc" id="L325">    }</span>
+
+    /**
+     * Física del balón, en este orden:
+     * &lt;ol&gt;
+     * &lt;li&gt;sale el tiro de poder pendiente de una patada (dada entre cuadros);&lt;/li&gt;
+     * &lt;li&gt;física normal ({@link Ball#updatePhysics});&lt;/li&gt;
+     * &lt;li&gt;si hay tiro: su trayectoria ({@link Skill#updateShot}) y el tiempo de la marca;&lt;/li&gt;
+     * &lt;li&gt;rebotes contra la cancha y los travesaños;&lt;/li&gt;
+     * &lt;li&gt;impacto del tiro en el rival ({@link #applyPowerShotImpact});&lt;/li&gt;
+     * &lt;li&gt;cabeceos, y sale el tiro pendiente de un cabeceo con aura;&lt;/li&gt;
+     * &lt;li&gt;la explosión de la bomba y los goles (un gol con la marca puesta cuenta sin daño).&lt;/li&gt;
+     * &lt;/ol&gt;
+     * El impacto se revisa antes de los cabeceos para que el cabezazo del rival no borre la marca
+     * sin aplicarle el daño. Sin marca, el balón sigue exactamente la física normal.
+     */
+    private void updateBall(float dt, Rectangle field, float groundY) {
+<span class="fc" id="L342">        launchPendingPowerShot();</span>
+<span class="fc" id="L343">        ball.updatePhysics(dt, GRAVITY, stadium.getFriccionSuelo());</span>
+<span class="fc" id="L344">        Skill shot = ball.getPowerShotSkill();</span>
+<span class="fc bfc" id="L345" title="All 2 branches covered.">        if (shot != null) {</span>
+<span class="fc" id="L346">            shot.updateShot(ball, dt, field, groundY);</span>
+        }
+<span class="fc" id="L348">        ball.updatePowerShot(dt);</span>
+<span class="fc" id="L349">        ball.checkCollision(field, stadium.getIzq(), stadium.getDer());</span>
+<span class="fc" id="L350">        applyPowerShotImpact();</span>
+<span class="fc" id="L351">        player1.head(ball);</span>
+<span class="fc" id="L352">        player2.head(ball);</span>
+<span class="fc" id="L353">        launchPendingPowerShot();</span>
+        // Los cabeceos pueden empujar el balón contra los bordes: se vuelve a encerrar en la cancha.
+<span class="fc" id="L355">        ball.checkCollision(field, stadium.getIzq(), stadium.getDer());</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">        if (ball.hasExpired()) {</span>
+<span class="fc" id="L357">            explosionX = ball.getPosX();</span>
+<span class="fc" id="L358">            explosionY = ball.getPosY();</span>
+<span class="fc" id="L359">            explosionFlashRemaining = EXPLOSION_FLASH_TIME;</span>
+<span class="fc" id="L360">            ball.onTimerExpired(player1.getCharacter(), player2.getCharacter(),</span>
+<span class="fc" id="L361">                    centerX(player1), centerX(player2));</span>
+<span class="fc" id="L362">            resetBall();</span>
+<span class="fc" id="L363">            return;</span>
+        }
+<span class="fc" id="L365">        checkGoal();</span>
+<span class="fc" id="L366">    }</span>
+
+    /**
+     * Si el balón lleva una marca nueva (el aura se gastó al tocarlo), el tiro sale hacia donde
+     * mira su dueño. Lo lanza el partido y no el jugador: así {@link Player} no depende de
+     * {@link Match}, y el tiro reemplaza el impulso de la patada o del cabeceo que lo provocó.
+     */
+    private void launchPendingPowerShot() {
+<span class="fc bfc" id="L374" title="All 2 branches covered.">        if (!ball.isPowerShotLaunchPending()) {</span>
+<span class="fc" id="L375">            return;</span>
+        }
+<span class="fc" id="L377">        Player shooter = getPlayer(ball.getPowerShotOwnerId());</span>
+<span class="fc" id="L378">        ball.setPowerShotLaunched();</span>
+<span class="fc bfc" id="L379" title="All 2 branches covered.">        ball.getPowerShotSkill().launch(ball, shooter.isFacingRight() ? 1 : -1, this);</span>
+<span class="fc" id="L380">    }</span>
+
+    /**
+     * Impacto del tiro de poder (regla 5): si el balón marcado toca el cuerpo del rival del
+     * tirador, el rival recibe {@code DañoTiro × multiplicadorKick} del tirador y, si no quedó
+     * aturdido (nocaut), el efecto del tiro ({@link Skill#createEffect}), que reemplaza al que
+     * tuviera (regla 8). El balón rebota hacia atrás con la mitad de su velocidad horizontal y la
+     * marca se borra. La fachada también lo revisa antes de que el rival patee, para que su
+     * patada no borre la marca de un balón que ya le estaba pegando.
+     * @return true si hubo impacto
+     */
+    public boolean applyPowerShotImpact() {
+<span class="fc" id="L392">        Skill shot = ball.getPowerShotSkill();</span>
+<span class="pc bpc" id="L393" title="1 of 4 branches missed.">        if (shot == null || !ball.hasPowerShot()) {</span>
+<span class="fc" id="L394">            return false;</span>
+        }
+<span class="fc" id="L396">        Player shooter = getPlayer(ball.getPowerShotOwnerId());</span>
+<span class="fc" id="L397">        Player rival = getPlayer(rivalId(shooter.getPlayerId()));</span>
+<span class="fc bfc" id="L398" title="All 2 branches covered.">        if (!touches(ball, rival.getBounds())) {</span>
+<span class="fc" id="L399">            return false;</span>
+        }
+<span class="fc" id="L401">        int damage = rival.getCharacter().takeDamage(</span>
+<span class="fc" id="L402">                shot.computeDamage(shooter.getCharacter().getStats().getKickMultiplier()));</span>
+<span class="fc" id="L403">        recordHit(rival.getPlayerId(), damage, HIT_POWER_SHOT);</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">        if (!rival.getCharacter().isStunned()) {</span>
+<span class="fc" id="L405">            rival.applyEffect(shot.createEffect(), this);</span>
+        }
+<span class="fc" id="L407">        ball.setVelocity(-ball.getVelocityX() / 2, ball.getVelocityY());</span>
+<span class="fc" id="L408">        ball.clearPowerShot();</span>
+<span class="fc" id="L409">        return true;</span>
+    }
+
+    /**
+     * Patada del jugador indicado, igual para el teclado (desde la fachada) y para la máquina:
+     * primero se revisa el impacto de un tiro de poder que ya le estaba pegando (para que la
+     * patada no borre su marca), luego patea ({@link Player#kick}) y se registra el daño al rival.
+     * @param playerId 1 o 2
+     * @return daño que la patada le hizo al rival (0 si no lo tocó)
+     * @throws DOPOSoccerException PLAYER_STUNNED o ACTION_BLOCKED_BY_EFFECT (ver {@link Player#kick})
+     */
+    public int kickBy(int playerId) throws DOPOSoccerException {
+<span class="fc" id="L421">        Player kicker = getPlayer(playerId);</span>
+<span class="fc" id="L422">        int rivalId = rivalId(playerId);</span>
+<span class="fc" id="L423">        applyPowerShotImpact();</span>
+<span class="fc" id="L424">        int damage = kicker.kick(ball, getPlayer(rivalId));</span>
+<span class="fc" id="L425">        recordHit(rivalId, damage, HIT_KICK);</span>
+<span class="fc" id="L426">        return damage;</span>
+    }
+
+    /** @return true si el círculo del balón toca el rectángulo */
+    private static boolean touches(Ball ball, Rectangle box) {
+<span class="fc" id="L431">        float closestX = Math.max(box.x, Math.min(ball.getPosX(), box.x + box.width));</span>
+<span class="fc" id="L432">        float closestY = Math.max(box.y, Math.min(ball.getPosY(), box.y + box.height));</span>
+<span class="fc" id="L433">        float dx = ball.getPosX() - closestX;</span>
+<span class="fc" id="L434">        float dy = ball.getPosY() - closestY;</span>
+<span class="fc bfc" id="L435" title="All 2 branches covered.">        return dx * dx + dy * dy &lt; ball.getRadius() * ball.getRadius();</span>
+    }
+
+    /** Los balones falsos avanzan y rebotan; los que cumplieron su tiempo desaparecen. */
+    private void updateDecoyBalls(float dt, Rectangle field) {
+<span class="fc bfc" id="L440" title="All 2 branches covered.">        for (DecoyBall decoy : decoyBalls) {</span>
+<span class="fc" id="L441">            decoy.update(dt, field);</span>
+<span class="fc" id="L442">        }</span>
+<span class="fc" id="L443">        decoyBalls.removeIf(DecoyBall::hasExpired);</span>
+<span class="fc" id="L444">    }</span>
+
+    /** Agrega un balón falso (lo crea el tiro Ilusión). */
+    void addDecoyBall(DecoyBall decoy) {
+<span class="fc" id="L448">        decoyBalls.add(decoy);</span>
+<span class="fc" id="L449">    }</span>
+
+    /**
+     * Registra un golpe que hizo daño (patada, tiro de poder o quemadura): sube el contador y guarda
+     * a quién, cuánto y de qué tipo. La interfaz compara el contador para mostrar cada golpe una
+     * vez. Un daño de 0 (por ejemplo, contra un aturdido) no se registra.
+     * @param kind uno de {@link #HIT_KICK}, {@link #HIT_POWER_SHOT} o {@link #HIT_BURN}
+     */
+    public void recordHit(int targetId, int damage, String kind) {
+<span class="fc bfc" id="L458" title="All 2 branches covered.">        if (damage &lt;= 0) {</span>
+<span class="fc" id="L459">            return;</span>
+        }
+<span class="fc" id="L461">        lastHitSequence++;</span>
+<span class="fc" id="L462">        lastHitTargetId = targetId;</span>
+<span class="fc" id="L463">        lastHitDamage = damage;</span>
+<span class="fc" id="L464">        lastHitKind = kind;</span>
+<span class="fc" id="L465">    }</span>
+
+    /** @return cuántos golpes con daño hubo en el partido (0 si ninguno) */
+    public int getLastHitSequence() {
+<span class="fc" id="L469">        return lastHitSequence;</span>
+    }
+
+    /** @return jugador (1 o 2) que recibió el último golpe, o 0 si no hubo */
+    public int getLastHitTargetId() {
+<span class="fc" id="L474">        return lastHitTargetId;</span>
+    }
+
+    public int getLastHitDamage() {
+<span class="fc" id="L478">        return lastHitDamage;</span>
+    }
+
+    /** @return tipo del último golpe, o null si no hubo */
+    public String getLastHitKind() {
+<span class="fc" id="L483">        return lastHitKind;</span>
+    }
+
+    /** @return los balones falsos de Ilusión que hay en la cancha (de solo lectura) */
+    public List&lt;DecoyBall&gt; getDecoyBalls() {
+<span class="fc" id="L488">        return Collections.unmodifiableList(decoyBalls);</span>
+    }
+
+    /**
+     * Los balones falsos que haya duran al menos {@code seconds} más (la Confusión los mantiene
+     * mientras dura).
+     */
+    public void extendDecoys(float seconds) {
+<span class="fc bfc" id="L496" title="All 2 branches covered.">        for (DecoyBall decoy : decoyBalls) {</span>
+<span class="fc" id="L497">            decoy.extendLifetime(seconds);</span>
+<span class="fc" id="L498">        }</span>
+<span class="fc" id="L499">    }</span>
+
+    /** Quita todos los balones falsos (al terminar la Confusión). */
+    public void clearDecoys() {
+<span class="fc" id="L503">        decoyBalls.clear();</span>
+<span class="fc" id="L504">    }</span>
+
+    /**
+     * Gol cuando el balón cruza por completo la línea de una portería por debajo del travesaño.
+     * El gol en un arco es de quien lo ataca: el arco izquierdo lo defiende el jugador que juega a
+     * la izquierda ({@link #isLeftSide}) y lo anota su rival; el derecho, al revés.
+     */
+    private void checkGoal() {
+<span class="fc" id="L512">        Rectangle left = stadium.getIzq().getCoordenadasColision();</span>
+<span class="fc" id="L513">        Rectangle right = stadium.getDer().getCoordenadasColision();</span>
+<span class="fc" id="L514">        float r = ball.getRadius();</span>
+<span class="fc bfc" id="L515" title="All 2 branches covered.">        boolean belowCrossbar = ball.getPosY() - r &gt;= left.y;</span>
+<span class="pc bpc" id="L516" title="1 of 2 branches missed.">        int leftSideId = isLeftSide(1) ? 1 : 2;</span>
+<span class="fc bfc" id="L517" title="All 4 branches covered.">        if (belowCrossbar &amp;&amp; ball.getPosX() + r &lt;= left.x + left.width) {</span>
+<span class="fc" id="L518">            registerGoal(rivalId(leftSideId));</span>
+<span class="fc bfc" id="L519" title="All 4 branches covered.">        } else if (belowCrossbar &amp;&amp; ball.getPosX() - r &gt;= right.x) {</span>
+<span class="fc" id="L520">            registerGoal(leftSideId);</span>
+        }
+<span class="fc" id="L522">    }</span>
+
+    private static float centerX(Player player) {
+<span class="fc" id="L525">        return player.getPosX() + player.getWidth() / 2;</span>
+    }
+
+    /**
+     * Suma un gol al jugador indicado; en un partido por goles, llegar a la meta lo termina.
+     * En muerte súbita, el gol gana el partido.
+     * Si el partido sigue, hay un nuevo saque desde el centro. El que recibió el gol suma
+     * {@link Player#POWER_BONUS_ON_GOAL_CONCEDED} a su barra de poder, y el balón pierde la marca
+     * de tiro de poder (el gol cuenta normal).
+     * No hace nada si el partido no está en juego.
+     * @param playerId 1 o 2
+     */
+    public void registerGoal(int playerId) {
+<span class="pc bpc" id="L538" title="1 of 2 branches missed.">        if (estado != EN_JUEGO) {</span>
+<span class="nc" id="L539">            return;</span>
+        }
+<span class="fc" id="L541">        scoreBoard.addGoal(playerId);</span>
+<span class="fc" id="L542">        lastScorerId = playerId;</span>
+<span class="fc" id="L543">        getPlayer(rivalId(playerId)).addPowerBonus(Player.POWER_BONUS_ON_GOAL_CONCEDED);</span>
+<span class="fc" id="L544">        ball.clearPowerShot();</span>
+<span class="fc" id="L545">        goalCelebrationRemaining = GOAL_CELEBRATION_TIME;</span>
+<span class="fc bfc" id="L546" title="All 6 branches covered.">        if (suddenDeath || (!isTimeMatch() &amp;&amp; scoreBoard.getScore(playerId) &gt;= targetValue)) {</span>
+<span class="fc" id="L547">            finish(playerId);</span>
+        } else {
+<span class="fc" id="L549">            kickoff();</span>
+        }
+<span class="fc" id="L551">    }</span>
+
+    /**
+     * El jugador indicado abandona: el partido termina y gana el rival.
+     * @throws DOPOSoccerException SURRENDER_NOT_ALLOWED si el partido ya terminó
+     */
+    public void surrender(int playerId) throws DOPOSoccerException {
+<span class="fc bfc" id="L558" title="All 2 branches covered.">        if (estado == FINALIZADA) {</span>
+<span class="fc" id="L559">            throw new DOPOSoccerException(DOPOSoccerException.SURRENDER_NOT_ALLOWED);</span>
+        }
+<span class="fc" id="L561">        getPlayer(playerId);</span>
+<span class="fc" id="L562">        finish(rivalId(playerId));</span>
+<span class="fc" id="L563">    }</span>
+
+    /** @return el jugador que va ganando, o {@link #NO_WINNER} si van empatados */
+    private int leaderId() {
+<span class="fc" id="L567">        int difference = scoreBoard.getScorePlayer1() - scoreBoard.getScorePlayer2();</span>
+<span class="pc bpc" id="L568" title="1 of 4 branches missed.">        return difference &gt; 0 ? 1 : difference &lt; 0 ? 2 : NO_WINNER;</span>
+    }
+
+    /** Termina el partido; las auras que no se usaron, los efectos y los balones falsos desaparecen. */
+    private void finish(int winner) {
+<span class="fc" id="L573">        player1.consumeAura();</span>
+<span class="fc" id="L574">        player2.consumeAura();</span>
+<span class="fc" id="L575">        player1.clearEffect(this);</span>
+<span class="fc" id="L576">        player2.clearEffect(this);</span>
+<span class="fc" id="L577">        decoyBalls.clear();</span>
+<span class="fc" id="L578">        winnerId = winner;</span>
+<span class="fc" id="L579">        isGameOver = true;</span>
+<span class="fc" id="L580">        estado = FINALIZADA;</span>
+<span class="fc" id="L581">    }</span>
+
+    /**
+     * @param playerId 1 o 2
+     * @throws IllegalArgumentException si el id no es 1 ni 2
+     */
+    public Player getPlayer(int playerId) {
+<span class="fc bfc" id="L588" title="All 2 branches covered.">        if (playerId == 1) {</span>
+<span class="fc" id="L589">            return player1;</span>
+        }
+<span class="pc bpc" id="L591" title="1 of 2 branches missed.">        if (playerId == 2) {</span>
+<span class="fc" id="L592">            return player2;</span>
+        }
+<span class="nc" id="L594">        throw new IllegalArgumentException(&quot;El id de jugador debe ser 1 o 2: &quot; + playerId);</span>
+    }
+
+    public Ball getBall() {
+<span class="fc" id="L598">        return ball;</span>
+    }
+
+    /** @return segundos que quedan del aviso de gol (0 si no hay aviso) */
+    public float getGoalCelebrationRemaining() {
+<span class="fc" id="L603">        return goalCelebrationRemaining;</span>
+    }
+
+    /** @return true si el partido está en muerte súbita (por tiempo, terminó empatado el reloj) */
+    public boolean isSuddenDeath() {
+<span class="fc" id="L608">        return suddenDeath;</span>
+    }
+
+    /** @return segundos que quedan del aviso de muerte súbita (0 si no hay aviso) */
+    public float getSuddenDeathAnnounceRemaining() {
+<span class="fc" id="L613">        return suddenDeathAnnounceRemaining;</span>
+    }
+
+    public int getLastScorerId() {
+<span class="fc" id="L617">        return lastScorerId;</span>
+    }
+
+    /** @return segundos que quedan del destello de la explosión (0 si no hay destello) */
+    public float getExplosionFlashRemaining() {
+<span class="nc" id="L622">        return explosionFlashRemaining;</span>
+    }
+
+    public float getExplosionX() {
+<span class="nc" id="L626">        return explosionX;</span>
+    }
+
+    public float getExplosionY() {
+<span class="nc" id="L630">        return explosionY;</span>
+    }
+
+    /** @return identificador único del partido (no cambia al guardarlo ni al abrirlo) */
+    public String getId() {
+<span class="fc" id="L635">        return id;</span>
+    }
+
+    public int getEstado() {
+<span class="fc" id="L639">        return estado;</span>
+    }
+
+    public boolean isGameOver() {
+<span class="fc" id="L643">        return isGameOver;</span>
+    }
+
+    /** @return 1 o 2 si el partido terminó con ganador; {@link #NO_WINNER} si empató o sigue en juego */
+    public int getWinnerId() {
+<span class="fc" id="L648">        return winnerId;</span>
+    }
+
+    public String getModality() {
+<span class="fc" id="L652">        return modality;</span>
+    }
+
+    /** @return perfil de la máquina, o null si el partido es Jugador vs Jugador */
+    public String getAIProfile() {
+<span class="fc" id="L657">        return aiProfile;</span>
+    }
+
+    /** @return cerebro de la máquina, o null si el partido es Jugador vs Jugador */
+    public MachineBrain getMachineBrain() {
+<span class="fc" id="L662">        return machineBrain;</span>
+    }
+
+    /** Le da a la máquina su cerebro (lo crea la fachada según el perfil). */
+    void setMachineBrain(MachineBrain machineBrain) {
+<span class="fc" id="L667">        this.machineBrain = machineBrain;</span>
+<span class="fc" id="L668">    }</span>
+
+    public String getMatchType() {
+<span class="fc" id="L671">        return matchType;</span>
+    }
+
+    public boolean isTimeMatch() {
+<span class="fc" id="L675">        return BY_TIME.equals(matchType);</span>
+    }
+
+    /** @return minutos de juego si es por tiempo; 0 si es por goles */
+    public int getDurationMinutes() {
+<span class="pc bpc" id="L680" title="1 of 2 branches missed.">        return isTimeMatch() ? targetValue : 0;</span>
+    }
+
+    /** @return goles para ganar si es por goles; 0 si es por tiempo */
+    public int getTargetGoals() {
+<span class="pc bpc" id="L685" title="1 of 2 branches missed.">        return isTimeMatch() ? 0 : targetValue;</span>
+    }
+
+    public Stadium getStadium() {
+<span class="fc" id="L689">        return stadium;</span>
+    }
+
+    public ScoreBoard getScoreBoard() {
+<span class="fc" id="L693">        return scoreBoard;</span>
+    }
+
+    public Timer getTimer() {
+<span class="fc" id="L697">        return timer;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

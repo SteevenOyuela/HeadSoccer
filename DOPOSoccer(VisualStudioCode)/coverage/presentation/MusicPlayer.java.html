@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MusicPlayer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">JaCoCo Coverage Report</a> &gt; <a href="index.source.html" class="el_package">presentation</a> &gt; <span class="el_source">MusicPlayer.java</span></div><h1>MusicPlayer.java</h1><pre class="source lang-java linenums">package presentation;
+
+import domain.Log;
+import java.io.File;
+import java.io.IOException;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.BooleanControl;
+import javax.sound.sampled.Clip;
+import javax.sound.sampled.FloatControl;
+import javax.sound.sampled.LineEvent;
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.UnsupportedAudioFileException;
+
+/**
+ * Música de fondo y canciones de los personajes, en {@value #MUSIC_FOLDER} (archivos WAV). El
+ * lobby (todas las pantallas antes del partido) repite {@code Musica_Lobby}; el partido repite
+ * {@code Musica_Partido}; al elegir un personaje suena su canción una sola vez y después vuelve el
+ * lobby. Si no hay sonido o falta un archivo, el juego sigue sin música y se registra el aviso.
+ * Con {@link #toggleMute} (tecla M en cualquier pantalla) se silencia todo: la música sigue
+ * avanzando sin sonido y el efecto del gol no suena.
+ */
+public final class MusicPlayer {
+
+    /** Carpeta de las pistas, dentro de la carpeta del proyecto. */
+    public static final String MUSIC_FOLDER = ImageLoader.RESOURCES_FOLDER + &quot;Musica/&quot;;
+
+    private static final String LOBBY_TRACK = &quot;Musica_Lobby&quot;;
+    private static final String MATCH_TRACK = &quot;Musica_Partido&quot;;
+    private static final String GOAL_EFFECT = &quot;Gol&quot;;
+
+    private static Clip clip;
+<span class="nc" id="L33">    private static String currentTrack = &quot;&quot;;</span>
+    private static boolean oneShot;
+    private static boolean lobbyScreen;
+    /** Posición (en cuadros) donde quedó el lobby cuando una canción de personaje lo interrumpió. */
+    private static int lobbyFrame;
+    /** true mientras el juego está silenciado (tecla M). */
+    private static boolean muted;
+
+    private MusicPlayer() {
+    }
+
+    /** Pantalla previa al partido: suena el lobby, salvo que una canción de personaje esté sonando. */
+    public static synchronized void enterLobby() {
+<span class="nc" id="L46">        lobbyScreen = true;</span>
+<span class="nc bnc" id="L47" title="All 4 branches missed.">        if (!oneShot &amp;&amp; !LOBBY_TRACK.equals(currentTrack)) {</span>
+<span class="nc" id="L48">            play(LOBBY_TRACK, true);</span>
+        }
+<span class="nc" id="L50">    }</span>
+
+    /** Pantalla del partido: suena la música del partido en bucle. */
+    public static synchronized void enterMatch() {
+<span class="nc" id="L54">        lobbyScreen = false;</span>
+<span class="nc" id="L55">        lobbyFrame = 0;</span>
+<span class="nc" id="L56">        play(MATCH_TRACK, true);</span>
+<span class="nc" id="L57">    }</span>
+
+    /**
+     * Reproduce una canción de personaje una sola vez, sustituyendo a la que esté sonando.
+     * Sin canción (null) no cambia nada.
+     *
+     * @param song nombre del archivo en {@value #MUSIC_FOLDER}, sin extensión
+     */
+    public static synchronized void playSong(String song) {
+<span class="nc bnc" id="L66" title="All 2 branches missed.">        if (song != null) {</span>
+<span class="nc bnc" id="L67" title="All 4 branches missed.">            if (clip != null &amp;&amp; LOBBY_TRACK.equals(currentTrack)) {</span>
+<span class="nc" id="L68">                lobbyFrame = clip.getFramePosition();</span>
+            }
+<span class="nc" id="L70">            play(song, false);</span>
+        }
+<span class="nc" id="L72">    }</span>
+
+    /**
+     * Silencia o devuelve el sonido de todo el juego (música, canciones y efectos).
+     * @return true si quedó silenciado
+     */
+    public static synchronized boolean toggleMute() {
+<span class="nc bnc" id="L79" title="All 2 branches missed.">        muted = !muted;</span>
+<span class="nc" id="L80">        applyMute(clip);</span>
+<span class="nc" id="L81">        return muted;</span>
+    }
+
+    public static synchronized boolean isMuted() {
+<span class="nc" id="L85">        return muted;</span>
+    }
+
+    /**
+     * Silencia (o no) una pista según {@link #muted}: con el control MUTE si la línea lo tiene;
+     * si no, bajando la ganancia al mínimo.
+     */
+    private static void applyMute(Clip target) {
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        if (target == null) {</span>
+<span class="nc" id="L94">            return;</span>
+        }
+<span class="nc bnc" id="L96" title="All 2 branches missed.">        if (target.isControlSupported(BooleanControl.Type.MUTE)) {</span>
+<span class="nc" id="L97">            ((BooleanControl) target.getControl(BooleanControl.Type.MUTE)).setValue(muted);</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">        } else if (target.isControlSupported(FloatControl.Type.MASTER_GAIN)) {</span>
+<span class="nc" id="L99">            FloatControl gain = (FloatControl) target.getControl(FloatControl.Type.MASTER_GAIN);</span>
+<span class="nc bnc" id="L100" title="All 2 branches missed.">            gain.setValue(muted ? gain.getMinimum() : Math.min(0f, gain.getMaximum()));</span>
+        }
+<span class="nc" id="L102">    }</span>
+
+    /**
+     * Suena el efecto del gol encima de la música que esté sonando, sin cambiarla. Cada efecto
+     * tiene su propio canal y se libera al terminar.
+     */
+    public static synchronized void playGoal() {
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        if (muted) {</span>
+<span class="nc" id="L110">            return;</span>
+        }
+<span class="nc" id="L112">        File file = ImageLoader.projectFile(MUSIC_FOLDER + GOAL_EFFECT + &quot;.wav&quot;);</span>
+<span class="nc bnc" id="L113" title="All 2 branches missed.">        if (!file.isFile()) {</span>
+<span class="nc" id="L114">            Log.warning(&quot;MusicPlayer.playGoal&quot;, &quot;No se encontró el efecto &quot; + file.getPath());</span>
+<span class="nc" id="L115">            return;</span>
+        }
+<span class="nc" id="L117">        try (AudioInputStream in = AudioSystem.getAudioInputStream(file)) {</span>
+<span class="nc" id="L118">            Clip effect = AudioSystem.getClip();</span>
+<span class="nc" id="L119">            effect.open(in);</span>
+<span class="nc" id="L120">            effect.addLineListener(event -&gt; {</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">                if (event.getType() == LineEvent.Type.STOP) {</span>
+<span class="nc" id="L122">                    effect.close();</span>
+                }
+<span class="nc" id="L124">            });</span>
+<span class="nc" id="L125">            effect.start();</span>
+<span class="nc" id="L126">        } catch (IOException | UnsupportedAudioFileException | LineUnavailableException e) {</span>
+<span class="nc" id="L127">            Log.warning(&quot;MusicPlayer.playGoal&quot;, &quot;No se pudo reproducir &quot; + file.getPath() + &quot;: &quot; + e);</span>
+<span class="nc" id="L128">        }</span>
+<span class="nc" id="L129">    }</span>
+
+    private static void play(String track, boolean loop) {
+<span class="nc" id="L132">        play(track, loop, 0);</span>
+<span class="nc" id="L133">    }</span>
+
+    private static void play(String track, boolean loop, int startFrame) {
+<span class="nc" id="L136">        close();</span>
+<span class="nc" id="L137">        File file = ImageLoader.projectFile(MUSIC_FOLDER + track + &quot;.wav&quot;);</span>
+<span class="nc bnc" id="L138" title="All 2 branches missed.">        if (!file.isFile()) {</span>
+<span class="nc" id="L139">            Log.warning(&quot;MusicPlayer.play&quot;, &quot;No se encontró la música &quot; + file.getPath());</span>
+<span class="nc" id="L140">            return;</span>
+        }
+<span class="nc" id="L142">        try (AudioInputStream in = AudioSystem.getAudioInputStream(file)) {</span>
+<span class="nc" id="L143">            Clip newClip = AudioSystem.getClip();</span>
+<span class="nc" id="L144">            newClip.open(in);</span>
+<span class="nc" id="L145">            newClip.addLineListener(event -&gt; onLineEvent(newClip, event));</span>
+<span class="nc" id="L146">            clip = newClip;</span>
+<span class="nc" id="L147">            currentTrack = track;</span>
+<span class="nc bnc" id="L148" title="All 2 branches missed.">            oneShot = !loop;</span>
+<span class="nc" id="L149">            newClip.setFramePosition(startFrame);</span>
+<span class="nc" id="L150">            applyMute(newClip);</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">            if (loop) {</span>
+<span class="nc" id="L152">                newClip.loop(Clip.LOOP_CONTINUOUSLY);</span>
+            }
+<span class="nc" id="L154">            newClip.start();</span>
+<span class="nc" id="L155">        } catch (IOException | UnsupportedAudioFileException | LineUnavailableException e) {</span>
+<span class="nc" id="L156">            Log.warning(&quot;MusicPlayer.play&quot;, &quot;No se pudo reproducir &quot; + file.getPath() + &quot;: &quot; + e);</span>
+<span class="nc" id="L157">            close();</span>
+<span class="nc" id="L158">        }</span>
+<span class="nc" id="L159">    }</span>
+
+    /** Cuando una canción de personaje termina sola, vuelve el lobby si seguimos en sus pantallas. */
+    private static synchronized void onLineEvent(Clip source, LineEvent event) {
+<span class="nc bnc" id="L163" title="All 6 branches missed.">        if (event.getType() != LineEvent.Type.STOP || source != clip || !oneShot) {</span>
+<span class="nc" id="L164">            return;</span>
+        }
+<span class="nc" id="L166">        close();</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">        if (lobbyScreen) {</span>
+<span class="nc" id="L168">            play(LOBBY_TRACK, true, lobbyFrame);</span>
+<span class="nc" id="L169">            lobbyFrame = 0;</span>
+        }
+<span class="nc" id="L171">    }</span>
+
+    private static void close() {
+<span class="nc bnc" id="L174" title="All 2 branches missed.">        if (clip != null) {</span>
+<span class="nc" id="L175">            Clip old = clip;</span>
+<span class="nc" id="L176">            clip = null;</span>
+<span class="nc" id="L177">            currentTrack = &quot;&quot;;</span>
+<span class="nc" id="L178">            oneShot = false;</span>
+<span class="nc" id="L179">            old.stop();</span>
+<span class="nc" id="L180">            old.close();</span>
+        }
+<span class="nc" id="L182">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
